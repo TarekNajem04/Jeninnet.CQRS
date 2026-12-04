@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Analyzers.Tests;
 
-
 [TestClass]
 public class MisuseAnalyzerTests {
     private const string HEADER =

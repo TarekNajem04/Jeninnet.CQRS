@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-50's durable pending-request inbox: rows round-trip through
 /// SQLite, can be removed by id, and expire by TTL.

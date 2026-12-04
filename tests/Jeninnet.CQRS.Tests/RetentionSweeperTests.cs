@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Retention sweeper control flow: disabled and policy-less sweeps, a busy lease, per-store
 /// isolation, cancellation between stores, and the hosted loop's failure handling.

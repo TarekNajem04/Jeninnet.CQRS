@@ -33,7 +33,6 @@ public sealed class JobWorker : BackgroundService {
     private readonly IDeadLetterStore _deadLetters;
     private readonly TenantAccessor? _tenant;
     private readonly ILogger<JobWorker>? _logger;
-    private readonly string _owner;
 
     /// <summary>Initializes the worker.</summary>
     /// <param name="store">The durable job store.</param>
@@ -67,19 +66,19 @@ public sealed class JobWorker : BackgroundService {
         _tenant = tenant;
         _logger = logger;
         _options = Validate(options);
-        _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
+        Owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
             : _options.OwnerId;
     }
 
     /// <summary>Gets the worker lease owner id.</summary>
-    public string Owner => _owner;
+    public string Owner { get; }
 
     /// <summary>Leases and processes one due batch; exposed for tests and operators.</summary>
     /// <param name="cancellationToken">Stops between jobs.</param>
     public async Task<JobRunResult> RunOnceAsync(CancellationToken cancellationToken = default) {
         var leased = await _store.LeaseDueAsync(
-            _owner,
+            Owner,
             _options.BatchSize,
             _clock.GetUtcNow(),
             _options.LeaseDuration,
@@ -159,7 +158,7 @@ public sealed class JobWorker : BackgroundService {
         var cancellationRequested = 0;
         var leaseTask = MaintainLeaseAsync(job.JobId, jobCancellation, () => Interlocked.Exchange(ref leaseLost, 1), cancellationToken);
         var watchTask = WatchCancellationAsync(job.JobId, jobCancellation, () => Interlocked.Exchange(ref cancellationRequested, 1), cancellationToken);
-        var progress = new JobProgress(_store, job.JobId, _owner, job.Progress);
+        var progress = new JobProgress(_store, job.JobId, Owner, job.Progress);
         _metrics.RecordStarted(job.JobType);
 
         try {
@@ -177,7 +176,7 @@ public sealed class JobWorker : BackgroundService {
             }
 
             var completed = await _store
-                .CompleteAsync(job.JobId, _owner, JobStatus.Succeeded, 100, null, _clock.GetUtcNow(), CancellationToken.None)
+                .CompleteAsync(job.JobId, Owner, JobStatus.Succeeded, 100, null, _clock.GetUtcNow(), CancellationToken.None)
                 .ConfigureAwait(false);
 
             if(completed) {
@@ -224,7 +223,7 @@ public sealed class JobWorker : BackgroundService {
         if(job.Attempts < job.MaxAttempts) {
             var nextAttemptUtc = _clock.GetUtcNow() + Backoff(job.Attempts);
             var retried = await _store
-                .RetryAsync(job.JobId, _owner, error, nextAttemptUtc, CancellationToken.None)
+                .RetryAsync(job.JobId, Owner, error, nextAttemptUtc, CancellationToken.None)
                 .ConfigureAwait(false);
 
             if(retried) {
@@ -241,7 +240,7 @@ public sealed class JobWorker : BackgroundService {
 
     private async Task<JobOutcome> FailPermanentAsync(JobRecord job, Exception error, int progress) {
         var completed = await _store
-            .CompleteAsync(job.JobId, _owner, JobStatus.Failed, progress, error, _clock.GetUtcNow(), CancellationToken.None)
+            .CompleteAsync(job.JobId, Owner, JobStatus.Failed, progress, error, _clock.GetUtcNow(), CancellationToken.None)
             .ConfigureAwait(false);
 
         if(!completed) {
@@ -257,7 +256,7 @@ public sealed class JobWorker : BackgroundService {
 
     private async Task<JobOutcome> CompleteCanceledAsync(JobRecord job, int progress) {
         var completed = await _store
-            .CompleteAsync(job.JobId, _owner, JobStatus.Canceled, progress, null, _clock.GetUtcNow(), CancellationToken.None)
+            .CompleteAsync(job.JobId, Owner, JobStatus.Canceled, progress, null, _clock.GetUtcNow(), CancellationToken.None)
             .ConfigureAwait(false);
 
         if(completed) {
@@ -285,7 +284,7 @@ public sealed class JobWorker : BackgroundService {
                 await Task.Delay(heartbeat, cancellation.Token).ConfigureAwait(false);
 
                 if(!await _store
-                    .RenewLeaseAsync(jobId, _owner, _options.LeaseDuration, CancellationToken.None)
+                    .RenewLeaseAsync(jobId, Owner, _options.LeaseDuration, CancellationToken.None)
                     .ConfigureAwait(false)) {
                     onLost();
                     cancellation.Cancel(); // NOSONAR: The synchronous API is intentional for netstandard2.0/net462 compatibility.

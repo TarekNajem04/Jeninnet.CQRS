@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Store-contract tests for CQRS-11 against a real SQLite file (not mocks):
 /// round trip, overwrite, expiry, concurrent duplicate stores, and behavior replay.

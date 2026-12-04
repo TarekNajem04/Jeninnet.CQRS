@@ -35,7 +35,6 @@ public sealed class SchedulerWorker : BackgroundService {
     private readonly SchedulerMetrics _metrics;
     private readonly TenantAccessor? _tenant;
     private readonly ILogger<SchedulerWorker>? _logger;
-    private readonly string _owner;
 
     /// <summary>Initializes the worker.</summary>
     /// <param name="store">The persistent schedule store.</param>
@@ -63,19 +62,19 @@ public sealed class SchedulerWorker : BackgroundService {
         _tenant = tenant;
         _logger = logger;
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
-        _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
+        Owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
             : _options.OwnerId;
     }
 
     /// <summary>Gets the lease owner id.</summary>
-    public string Owner => _owner;
+    public string Owner { get; }
 
     /// <summary>Leases and processes one due batch; exposed for tests and operators.</summary>
     /// <param name="cancellationToken">Stops between rows.</param>
     public async Task<SchedulerBatchResult> RunOnceAsync(CancellationToken cancellationToken = default) {
         var leases = await _store.LeaseDueAsync(
-            _owner,
+            Owner,
             _options.BatchSize,
             _clock.GetUtcNow(),
             _options.LeaseDuration,

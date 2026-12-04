@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 [TestClass]
 public class DeferredDeliveryTests {
     public TestContext? TestContext { get; set; }

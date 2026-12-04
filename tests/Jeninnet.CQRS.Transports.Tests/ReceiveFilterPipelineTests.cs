@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// CQRS-56 consume pipeline: global and endpoint filters run in registration order before the
 /// handler, a rejecting filter drops the delivery, and retry/timeout policy applies inside the
@@ -30,7 +29,7 @@ public sealed class ReceiveFilterPipelineTests {
         services.AddSingleton<IMessageTransportHandler, RecordingHandler>();
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var options = new TransportMessageOptions {
             Headers = new Dictionary<string, string>(StringComparer.Ordinal) { ["trace"] = "abc-123" },
@@ -63,7 +62,7 @@ public sealed class ReceiveFilterPipelineTests {
         services.AddSingleton<IMessageTransportHandler, RecordingHandler>();
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
 
         // Act
@@ -92,7 +91,7 @@ public sealed class ReceiveFilterPipelineTests {
         services.AddSingleton<IMessageTransportHandler, RecordingHandler>();
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
 
         // Act
@@ -121,7 +120,7 @@ public sealed class ReceiveFilterPipelineTests {
             .WithRetry(3, TimeSpan.FromMilliseconds(1), 1.0));
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var handler = provider.GetRequiredService<FlakyHandler>();
 
@@ -150,7 +149,7 @@ public sealed class ReceiveFilterPipelineTests {
             .WithConsumptionTimeout(TimeSpan.FromMilliseconds(50)));
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 

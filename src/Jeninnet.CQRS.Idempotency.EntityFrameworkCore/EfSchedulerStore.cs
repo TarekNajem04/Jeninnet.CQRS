@@ -203,7 +203,7 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return records.Select(ToMessage).ToList();
+        return records.ConvertAll(ToMessage);
     }
 
     /// <inheritdoc />

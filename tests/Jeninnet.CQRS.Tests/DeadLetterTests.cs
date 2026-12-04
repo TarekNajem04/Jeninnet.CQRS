@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-26: a failing deferred command lands in the dead-letter
 /// store with its attempt count and error, replay re-stages it, success removes it, failure
@@ -154,7 +153,7 @@ public class DeadLetterTests {
         MSTestAssertions.That(() => afterInsert.Should().HaveCount(2));
         MSTestAssertions.That(() => afterInsert.Any(entry => entry.LastErrorMessage == "oldest").Should().BeFalse());
         MSTestAssertions.That(() => pruned.Should().Be(1));
-        MSTestAssertions.That(() => (store.ListAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Should().HaveCount(1));
+        MSTestAssertions.That(() => store.ListAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Should().HaveCount(1));
     }
 
     [TestMethod]

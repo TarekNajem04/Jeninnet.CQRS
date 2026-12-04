@@ -151,8 +151,8 @@ public sealed class EfSagaStore(
             .ConfigureAwait(false);
 
         return rows
-            .Select(row => new SagaSnapshot(row.SagaId, stateType, row.CurrentState, row.UpdatedAtUtc))
-            .ToList();
+            .ConvertAll(row => new SagaSnapshot(row.SagaId, stateType, row.CurrentState, row.UpdatedAtUtc))
+;
     }
 
     private static string TypeName(Type stateType) =>

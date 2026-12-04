@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Validation.Tests;
 
-
 [TestClass]
 public class CreateUserValidatorTests {
     [TestMethod]

@@ -34,7 +34,6 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     private readonly OutboxRelayMetrics _metrics;
     private readonly TenantAccessor? _tenant;
     private readonly ILogger<OutboxRelayWorker<TTransport>>? _logger;
-    private readonly string _owner;
 
     /// <summary>Initializes the relay worker.</summary>
     /// <param name="store">The leased outbox store. Never <see langword="null"/>.</param>
@@ -63,13 +62,13 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
         _tenant = tenant;
         _logger = logger;
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
-        _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
+        Owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
             : _options.OwnerId;
     }
 
     /// <summary>Gets the lease owner id used by this worker.</summary>
-    public string Owner => _owner;
+    public string Owner { get; }
 
     /// <summary>Gets the diagnostic transport name for this worker.</summary>
     public string TransportName => typeof(TTransport).Name;
@@ -81,7 +80,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     /// <param name="cancellationToken">Stops the batch between rows.</param>
     public async Task<OutboxRelayBatchResult> RelayOnceAsync(CancellationToken cancellationToken = default) { // NOSONAR: Complexity is inherent to this state machine/pipeline and is covered by tests.
         var leases = await _store.LeaseAsync(
-            _owner,
+            Owner,
             _options.BatchSize,
             _options.LeaseDuration,
             _clock.GetUtcNow(),
@@ -116,7 +115,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
                         TenantId = tenantId,
                     },
                     cancellationToken).ConfigureAwait(false);
-                await _store.CompleteLeaseAsync(lease.Key, _owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
                 _metrics.RecordPublished(TransportName, messageType);
                 published++;
             }
@@ -133,7 +132,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
                 if(poison) {
                     try {
                         await _deadLetters.RecordAsync(lease.Envelope, exception, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                        await _store.CompleteLeaseAsync(lease.Key, _owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                        await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
                         deadLettered++;
                     }
                     catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
@@ -192,7 +191,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
 
         await _store.FailLeaseAsync(
             lease.Key,
-            _owner,
+            Owner,
             exception,
             attempts,
             now + NextDelay(attempts),
@@ -203,7 +202,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     private async Task ReleaseAsync(IReadOnlyList<OutboxLease> leases, int startIndex, CancellationToken cancellationToken) {
         for(var index = startIndex; index < leases.Count; index++) {
             try {
-                await _store.ReleaseLeaseAsync(leases[index].Key, _owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                await _store.ReleaseLeaseAsync(leases[index].Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             }
             catch(Exception exception) {
                 // The lease expires on its own; a failed release must not mask the real error.

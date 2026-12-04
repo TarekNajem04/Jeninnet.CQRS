@@ -19,10 +19,10 @@ namespace Jeninnet.CQRS.Transport.RabbitMq;
 /// losing an outbox row.
 /// </remarks>
 public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDisposable {
-    private const string _causationHeader = "x-causation-id";
-    private const string _tenantHeader = "x-tenant-id";
-    private const string _partitionKeyHeader = "x-partition-key";
-    private const string _deliveryModeHeader = "x-cqrs-delivery-mode";
+    private const string CausationHeader = "x-causation-id";
+    private const string TenantHeader = "x-tenant-id";
+    private const string PartitionKeyHeader = "x-partition-key";
+    private const string DeliveryModeHeader = "x-cqrs-delivery-mode";
 
     private readonly RabbitMqTransportOptions _options;
     private readonly IMessageTransportHandler[] _handlers;
@@ -457,7 +457,7 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
         var timestamp = properties.Timestamp.UnixTime > 0
             ? DateTimeOffset.FromUnixTimeSeconds(properties.Timestamp.UnixTime)
             : DateTimeOffset.UtcNow;
-        var deliveryMode = headers.TryGetValue(_deliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
+        var deliveryMode = headers.TryGetValue(DeliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
             ? TransportDeliveryMode.Send
             : TransportDeliveryMode.Publish;
         var messageType = TransportHeaders.GetMessageType(headers) ?? properties.Type ?? string.Empty;
@@ -469,9 +469,9 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
             contentType,
             args.Body.ToArray(),
             properties.CorrelationId,
-            headers.TryGetValue(_causationHeader, out var causation) ? causation : null,
-            headers.TryGetValue(_tenantHeader, out var tenant) ? tenant : null,
-            headers.TryGetValue(_partitionKeyHeader, out var partitionKey) ? partitionKey : null,
+            headers.TryGetValue(CausationHeader, out var causation) ? causation : null,
+            headers.TryGetValue(TenantHeader, out var tenant) ? tenant : null,
+            headers.TryGetValue(PartitionKeyHeader, out var partitionKey) ? partitionKey : null,
             timestamp,
             headers,
             topology,
@@ -506,7 +506,7 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
 
         var channel = _publishChannel;
 
-        if(channel is null || !channel.IsOpen) {
+        if(channel?.IsOpen != true) {
             throw new InvalidOperationException("The RabbitMQ transport is reconnecting; the message was not published.");
         }
 

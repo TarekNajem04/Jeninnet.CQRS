@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-37 graceful drain: shutdown stops accepting work and lets the
 /// in-flight deferred command finish, while the rest stay staged; a drain timeout cancels the

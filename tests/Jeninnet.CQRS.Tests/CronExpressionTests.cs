@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Cron table tests for CQRS-38: wildcards, steps, ranges, lists, weekday normalization, and the
 /// combined DOM/DOW case <c>*/15 0-6 1,15 * 1-5</c>.

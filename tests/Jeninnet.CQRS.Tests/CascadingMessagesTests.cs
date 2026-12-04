@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-22: follow-up messages returned by a handler are dispatched
 /// only after the pipeline (and any transaction) completes, with bounded depth and cycle checks.

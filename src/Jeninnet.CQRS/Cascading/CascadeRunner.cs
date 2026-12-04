@@ -12,8 +12,8 @@ namespace Jeninnet.CQRS.Cascading;
 /// with bounded depth and cycle detection.
 /// </summary>
 internal static class CascadeRunner {
-    private static readonly AsyncLocal<int> Depth = new();
-    private static readonly AsyncLocal<List<Type>?> Chain = new();
+    private static readonly AsyncLocal<int> _depth = new();
+    private static readonly AsyncLocal<List<Type>?> _chain = new();
 
     internal static async Task RunAsync(object? result, Type rootMessageType, IServiceProvider provider, CancellationToken cancellationToken) {
         if(result is not ICascadingMessages cascades || cascades.Steps.Count is 0) {
@@ -24,15 +24,15 @@ internal static class CascadeRunner {
         Guard.NotNull(rootMessageType);
 
         var options = provider.GetService<CascadeOptions>() ?? new CascadeOptions();
-        var depth = Depth.Value + 1;
-        var chain = Chain.Value ??= [];
+        var depth = _depth.Value + 1;
+        var chain = _chain.Value ??= [];
 
         if(depth is 1) {
             chain.Add(rootMessageType);
         }
 
         var broker = provider.GetRequiredService<ICqrsBroker>();
-        Depth.Value = depth;
+        _depth.Value = depth;
 
         try {
             foreach(var step in cascades.Steps) {
@@ -55,11 +55,11 @@ internal static class CascadeRunner {
             }
         }
         finally {
-            Depth.Value = depth - 1;
+            _depth.Value = depth - 1;
 
             if(depth is 1) {
                 chain.Remove(rootMessageType);
-                Chain.Value = null;
+                _chain.Value = null;
             }
         }
     }

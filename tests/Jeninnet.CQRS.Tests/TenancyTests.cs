@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>A message used by the in-memory tenant header round-trip.</summary>
 /// <param name="Value">The payload value.</param>
 public sealed record TenantTestMessage(string Value);

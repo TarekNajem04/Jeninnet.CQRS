@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-24: startup validation reports captive dependencies,
 /// duplicates, and construction failures — and never treats a missing handler as an error.
@@ -32,9 +31,7 @@ public class HandlerValidationTests {
     [TestMethod]
     public void HealthyRegistrations_Pass() {
         // Arrange
-        var (provider, _) = Build(services => {
-            services.AddTransient<ICommandHandler<ValidCommand, string>, ValidHandler>();
-        });
+        var (provider, _) = Build(services => services.AddTransient<ICommandHandler<ValidCommand, string>, ValidHandler>());
 
         // Act
         var report = provider.GetRequiredService<IHandlerValidator>().Validate();
@@ -80,9 +77,7 @@ public class HandlerValidationTests {
     [TestMethod]
     public void UnresolvableHandler_IsReported() {
         // Arrange
-        var (provider, _) = Build(services => {
-            services.AddTransient<ICommandHandler<CaptureCommand, string>, NeedsMissingServiceHandler>();
-        });
+        var (provider, _) = Build(services => services.AddTransient<ICommandHandler<CaptureCommand, string>, NeedsMissingServiceHandler>());
 
         // Act
         var report = provider.GetRequiredService<IHandlerValidator>().Validate();

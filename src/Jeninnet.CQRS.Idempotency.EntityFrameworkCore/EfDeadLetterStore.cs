@@ -192,7 +192,7 @@ public sealed class EfDeadLetterStore(
         var removed = 0;
 
         if(expired.Count > 0) {
-            removed = await DeleteByTenantAsync(db, expired.Select(static candidate => (candidate.TenantId, candidate.Key)).ToList(), cancellationToken).ConfigureAwait(false);
+            removed = await DeleteByTenantAsync(db, expired.ConvertAll(static candidate => (candidate.TenantId, candidate.Key)), cancellationToken).ConfigureAwait(false);
 
             foreach(var candidate in expired) {
                 await _claimChecks.DeleteAsync(candidate.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
@@ -221,7 +221,7 @@ public sealed class EfDeadLetterStore(
             .ThenBy(static candidate => candidate.Key, StringComparer.Ordinal)
             .Take(excess)
             .ToList();
-        var removed = await DeleteByTenantAsync(db, evicted.Select(static candidate => (candidate.TenantId, candidate.Key)).ToList(), cancellationToken).ConfigureAwait(false);
+        var removed = await DeleteByTenantAsync(db, evicted.ConvertAll(static candidate => (candidate.TenantId, candidate.Key)), cancellationToken).ConfigureAwait(false);
 
         foreach(var candidate in evicted) {
             await _claimChecks.DeleteAsync(candidate.ClaimCheckKey, cancellationToken).ConfigureAwait(false);

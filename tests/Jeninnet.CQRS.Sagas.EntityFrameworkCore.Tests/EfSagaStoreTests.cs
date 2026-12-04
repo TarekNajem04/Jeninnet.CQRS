@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-48 on EF Core: a saga survives a host restart, an unknown
 /// correlation id creates the initial state, and two writers using the same version produce one

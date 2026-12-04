@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// CQRS-40 characterization for the in-memory idempotency lease: the explicit
 /// Free → Leased → Completed table, expiry/renewal, atomic acquisition, and the behavior's

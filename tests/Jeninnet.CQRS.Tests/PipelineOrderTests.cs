@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>Mutation-characterization tests for ordered pipeline execution.</summary>
 [TestClass]
 public sealed class PipelineOrderTests {

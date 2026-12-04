@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-23: typed exception actions observe a failure, typed
 /// exception handlers turn it into a response, most-specific wins, retries run first, and

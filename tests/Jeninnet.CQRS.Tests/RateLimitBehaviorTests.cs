@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 [TestClass]
 public class RateLimitBehaviorTests {
     private static RateLimitOptions Options(int permits, int queue = 0, int windowSeconds = 60) =>

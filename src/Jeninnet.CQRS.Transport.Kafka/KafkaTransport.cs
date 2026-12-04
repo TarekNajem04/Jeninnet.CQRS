@@ -27,12 +27,12 @@ namespace Jeninnet.CQRS.Transport.Kafka;
 /// </para>
 /// </remarks>
 public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDisposable {
-    private const string _messageIdHeader = "x-message-id";
-    private const string _correlationHeader = "x-correlation-id";
-    private const string _causationHeader = "x-causation-id";
-    private const string _tenantHeader = "x-tenant-id";
-    private const string _partitionKeyHeader = "x-partition-key";
-    private const string _deliveryModeHeader = "x-cqrs-delivery-mode";
+    private const string MessageIdHeader = "x-message-id";
+    private const string CorrelationHeader = "x-correlation-id";
+    private const string CausationHeader = "x-causation-id";
+    private const string TenantHeader = "x-tenant-id";
+    private const string PartitionKeyHeader = "x-partition-key";
+    private const string DeliveryModeHeader = "x-cqrs-delivery-mode";
 
     private readonly KafkaTransportOptions _options;
     private readonly IMessageTransportHandler[] _handlers;
@@ -279,7 +279,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
                     continue;
                 }
 
-                if(result is null || result.IsPartitionEOF) {
+                if(result?.IsPartitionEOF != false) {
                     continue;
                 }
 
@@ -371,10 +371,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         try {
             await admin.CreateTopicsAsync(specifications).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch(CreateTopicsException exception) {
-            if(exception.Results.Any(static result => result.Error.Code is not ErrorCode.TopicAlreadyExists)) {
-                throw;
-            }
+        catch(CreateTopicsException exception) when(!exception.Results.Any(static result => result.Error.Code is not ErrorCode.TopicAlreadyExists)) {
         }
     }
 
@@ -438,23 +435,23 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     private static TransportEnvelope CreateIncomingEnvelope(ConsumeResult<string, byte[]> result) {
         var headers = ConvertHeaders(result.Message.Headers);
         var messageType = TransportHeaders.GetMessageType(headers) ?? string.Empty;
-        var deliveryMode = headers.TryGetValue(_deliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
+        var deliveryMode = headers.TryGetValue(DeliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
             ? TransportDeliveryMode.Send
             : TransportDeliveryMode.Publish;
-        var partitionKey = result.Message.Key ?? (headers.TryGetValue(_partitionKeyHeader, out var key) ? key : null);
+        var partitionKey = result.Message.Key ?? (headers.TryGetValue(PartitionKeyHeader, out var key) ? key : null);
         var timestamp = result.Message.Timestamp.Type is TimestampType.NotAvailable
             ? DateTimeOffset.UtcNow
             : new DateTimeOffset(result.Message.Timestamp.UtcDateTime);
         var topology = new TransportTopology(result.Topic, result.Topic, result.Topic, result.Message.Key ?? string.Empty);
 
         return new TransportEnvelope(
-            headers.TryGetValue(_messageIdHeader, out var messageId) && !StringCompat.IsNullOrWhiteSpace(messageId) ? messageId : Guid.NewGuid().ToString("N"),
+            headers.TryGetValue(MessageIdHeader, out var messageId) && !StringCompat.IsNullOrWhiteSpace(messageId) ? messageId : Guid.NewGuid().ToString("N"),
             messageType,
             TransportHeaders.GetContentType(headers) ?? string.Empty,
             result.Message.Value ?? [],
-            headers.TryGetValue(_correlationHeader, out var correlationId) ? correlationId : null,
-            headers.TryGetValue(_causationHeader, out var causationId) ? causationId : null,
-            headers.TryGetValue(_tenantHeader, out var tenantId) ? tenantId : null,
+            headers.TryGetValue(CorrelationHeader, out var correlationId) ? correlationId : null,
+            headers.TryGetValue(CausationHeader, out var causationId) ? causationId : null,
+            headers.TryGetValue(TenantHeader, out var tenantId) ? tenantId : null,
             partitionKey,
             timestamp,
             headers,

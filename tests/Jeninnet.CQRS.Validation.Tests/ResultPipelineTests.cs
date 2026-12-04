@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Validation.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-12: validation failures become result values
 /// (ErrorOr / FluentResults) instead of throwing, and the handler is skipped.

@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 [TestClass]
 public class CqrsTestKitTests {
     public TestContext? TestContext { get; set; }

@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-29: two instances share one distributed cache, a cache
 /// outage falls through to the handler with throttled warnings, and concurrent misses for one

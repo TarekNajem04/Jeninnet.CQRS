@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-18/20: the deferred durability log survives
 /// restarts, replays through the pump, drops unresolvable types, and skips expired entries.
@@ -28,29 +27,25 @@ public class EfDeferredDeliveryTests {
 
         // Missing completes are a no-op; nothing is expired yet.
         await store.CompleteAsync("missing", cancellationToken).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false)).Should().Be(0); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false)).Should().Be(0)).ConfigureAwait(false);
 
         // A deterministic key is staged once and can be completed.
         var envelope = new DeferredEnvelope<DeferredPing>(new DeferredPing("once"), now, null);
-        await MSTestAssertions.ThatAsync(async () => { (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(1); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeTrue()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(1)).ConfigureAwait(false);
         await store.CompleteAsync("deterministic", cancellationToken).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0)).ConfigureAwait(false);
 
         // Expired rows prune; live rows survive.
-        await MSTestAssertions.ThatAsync(async () => {
-            (await efStore.TryStageAsync(
+        await MSTestAssertions.ThatAsync(async () => (await efStore.TryStageAsync(
                 "expired",
                 new DeferredEnvelope<DeferredPing>(new DeferredPing("old"), now.AddDays(-2), now.AddDays(-1)),
-                cancellationToken).ConfigureAwait(false)).Should().BeTrue();
-        }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => {
-            (await efStore.TryStageAsync(
+                cancellationToken).ConfigureAwait(false)).Should().BeTrue()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await efStore.TryStageAsync(
                 "live",
                 new DeferredEnvelope<DeferredPing>(new DeferredPing("live"), now, now.AddDays(1)),
-                cancellationToken).ConfigureAwait(false)).Should().BeTrue();
-        }).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false)).Should().BeTrue()).ConfigureAwait(false);
 
         var pruned = await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false);
         var remaining = await store.ListAsync(cancellationToken).ConfigureAwait(false);

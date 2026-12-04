@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// CQRS-64 retention: completed rows archive after their policy cutoff, dead letters wait for the
 /// grace period, dry-run reports the same counts without touching storage, and a completed outbox

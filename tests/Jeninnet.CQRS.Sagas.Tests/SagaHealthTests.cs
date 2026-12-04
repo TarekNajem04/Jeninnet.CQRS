@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-
 /// <summary>
 /// Characterization test for CQRS-49 health: an active saga older than the threshold is unhealthy,
 /// while a terminal row is ignored even when it is older.

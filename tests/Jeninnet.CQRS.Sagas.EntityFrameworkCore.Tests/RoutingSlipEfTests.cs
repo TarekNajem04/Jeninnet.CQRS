@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// CQRS-58 durable routing slips: progress survives a simulated crash after step two, the resumed
 /// host continues at step three, and the EF store rejects a stale version.

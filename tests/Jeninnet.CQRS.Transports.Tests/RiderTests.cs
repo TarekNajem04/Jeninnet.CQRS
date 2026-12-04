@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// CQRS-63 rider model: a message reaches only its routed transport, incomplete routes fail at
 /// startup, the host starts in registration order, stops in reverse, and emits per-rider metrics.
@@ -27,7 +26,7 @@ public sealed class RiderTests {
         services.Route<RiderMessageA>().To("a");
         services.Route<RiderMessageB>().To("b");
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var host = provider.GetRequiredService<CqrsRiderHost>();
         var router = provider.GetRequiredService<IMessageTransport>();
         await host.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
@@ -55,7 +54,7 @@ public sealed class RiderTests {
         services.AddCqrsRider("a", new LoggingTransport("a", []));
         services.Route<UnroutedMessage>();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var host = provider.GetRequiredService<CqrsRiderHost>();
 
         // Act
@@ -73,7 +72,7 @@ public sealed class RiderTests {
         services.AddCqrsRider("a", new LoggingTransport("a", []));
         services.ConfigureEndpoint<EndpointOnlyMessage>(endpoint => endpoint.Named("endpoint-only"));
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var host = provider.GetRequiredService<CqrsRiderHost>();
 
         // Act
@@ -113,7 +112,7 @@ public sealed class RiderTests {
         services.AddCqrsRider("a", new LoggingTransport("a", log));
         services.AddCqrsRider("b", new LoggingTransport("b", log));
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var host = provider.GetRequiredService<CqrsRiderHost>();
         var registry = provider.GetRequiredService<CqrsRiderRegistry>();
 

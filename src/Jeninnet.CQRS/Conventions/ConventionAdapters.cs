@@ -17,13 +17,13 @@ namespace Jeninnet.CQRS.Conventions;
 public sealed class ConventionCommandHandler<THandler, TCommand>(THandler handler) : ICommandHandler<TCommand>
     where THandler : class
     where TCommand : ICommand {
-    private static readonly Func<THandler, TCommand, CancellationToken, Task> Invoker = ConventionHandlerInvoker.BindVoid<THandler, TCommand>();
+    private static readonly Func<THandler, TCommand, CancellationToken, Task> _invoker = ConventionHandlerInvoker.BindVoid<THandler, TCommand>();
 
     private readonly THandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
     /// <inheritdoc />
     public async Task<Unit> HandleAsync(TCommand request, CancellationToken cancellationToken = default) {
-        await Invoker(_handler, request, cancellationToken).ConfigureAwait(false);
+        await _invoker(_handler, request, cancellationToken).ConfigureAwait(false);
 
         return Unit.Value;
     }
@@ -40,13 +40,13 @@ public sealed class ConventionCommandHandler<THandler, TCommand>(THandler handle
 public sealed class ConventionCommandHandler<THandler, TCommand, TResult>(THandler handler) : ICommandHandler<TCommand, TResult> // NOSONAR: Generic adapter/state-machine arity is part of the public contract.
     where THandler : class
     where TCommand : ICommand<TResult> {
-    private static readonly Func<THandler, TCommand, CancellationToken, Task<TResult>> Invoker = ConventionHandlerInvoker.BindResult<THandler, TCommand, TResult>();
+    private static readonly Func<THandler, TCommand, CancellationToken, Task<TResult>> _invoker = ConventionHandlerInvoker.BindResult<THandler, TCommand, TResult>();
 
     private readonly THandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
     /// <inheritdoc />
     public Task<TResult> HandleAsync(TCommand request, CancellationToken cancellationToken = default) =>
-        Invoker(_handler, request, cancellationToken);
+        _invoker(_handler, request, cancellationToken);
 }
 
 /// <summary>
@@ -60,13 +60,13 @@ public sealed class ConventionCommandHandler<THandler, TCommand, TResult>(THandl
 public sealed class ConventionQueryHandler<THandler, TQuery, TResult>(THandler handler) : IQueryHandler<TQuery, TResult> // NOSONAR: Generic adapter/state-machine arity is part of the public contract.
     where THandler : class
     where TQuery : IQuery<TResult> {
-    private static readonly Func<THandler, TQuery, CancellationToken, Task<TResult>> Invoker = ConventionHandlerInvoker.BindResult<THandler, TQuery, TResult>();
+    private static readonly Func<THandler, TQuery, CancellationToken, Task<TResult>> _invoker = ConventionHandlerInvoker.BindResult<THandler, TQuery, TResult>();
 
     private readonly THandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
     /// <inheritdoc />
     public Task<TResult> HandleAsync(TQuery request, CancellationToken cancellationToken = default) =>
-        Invoker(_handler, request, cancellationToken);
+        _invoker(_handler, request, cancellationToken);
 }
 
 /// <summary>
@@ -79,11 +79,11 @@ public sealed class ConventionQueryHandler<THandler, TQuery, TResult>(THandler h
 public sealed class ConventionNotificationHandler<THandler, TNotification>(THandler handler) : INotificationHandler<TNotification>
     where THandler : class
     where TNotification : INotification {
-    private static readonly Func<THandler, TNotification, CancellationToken, Task> Invoker = ConventionHandlerInvoker.BindVoid<THandler, TNotification>();
+    private static readonly Func<THandler, TNotification, CancellationToken, Task> _invoker = ConventionHandlerInvoker.BindVoid<THandler, TNotification>();
 
     private readonly THandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
     /// <inheritdoc />
     public Task HandleAsync(TNotification notification, CancellationToken cancellationToken) =>
-        Invoker(_handler, notification, cancellationToken);
+        _invoker(_handler, notification, cancellationToken);
 }

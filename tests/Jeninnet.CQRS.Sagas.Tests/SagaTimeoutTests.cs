@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-
 /// <summary>
 /// Characterization test for CQRS-49 timeout scheduling: the transition persists a timeout command
 /// through the deferred store, and advancing the fake clock moves the waiting saga to its timeout

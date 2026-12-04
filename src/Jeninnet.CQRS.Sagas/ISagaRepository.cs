@@ -54,16 +54,15 @@ public sealed record SagaRepositoryEntry<TState>(string SagaId, TState State, lo
 /// <param name="store">The underlying store.</param>
 public sealed class SagaRepository<TState>(ISagaStore store) : ISagaRepository<TState>
     where TState : class, ISagaState {
-    private readonly ISagaStore _store = store ?? throw new ArgumentNullException(nameof(store));
 
     /// <summary>Gets the underlying store; useful when the dispatcher and the repository share it.</summary>
-    public ISagaStore Store => _store;
+    public ISagaStore Store { get; } = store ?? throw new ArgumentNullException(nameof(store));
 
     /// <inheritdoc />
     public async Task<SagaRepositoryEntry<TState>?> LoadAsync(string sagaId, CancellationToken cancellationToken = default) {
         Guard.NotNullOrWhiteSpace(sagaId);
 
-        var record = await _store.LoadAsync(sagaId, typeof(TState), cancellationToken).ConfigureAwait(false);
+        var record = await Store.LoadAsync(sagaId, typeof(TState), cancellationToken).ConfigureAwait(false);
 
         if(record is null) {
             return null;
@@ -86,13 +85,13 @@ public sealed class SagaRepository<TState>(ISagaStore store) : ISagaRepository<T
         Guard.NotNull(state);
         Guard.NotNull(progress);
 
-        return _store.SaveAsync(sagaId, typeof(TState), state, expectedVersion, progress, cancellationToken);
+        return Store.SaveAsync(sagaId, typeof(TState), state, expectedVersion, progress, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task DeleteAsync(string sagaId, CancellationToken cancellationToken = default) {
         Guard.NotNullOrWhiteSpace(sagaId);
 
-        return _store.DeleteAsync(sagaId, typeof(TState), cancellationToken);
+        return Store.DeleteAsync(sagaId, typeof(TState), cancellationToken);
     }
 }

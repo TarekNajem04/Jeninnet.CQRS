@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// CQRS-59 job consumers: submit/run/status, progress, retry/backoff, terminal dead-lettering,
 /// cooperative cancellation, queued cancellation, and retention pruning.
@@ -166,9 +165,7 @@ public sealed class JobTests {
     [TestMethod]
     public async Task Retention_PrunesTerminalJobsOnlyAsync() {
         // Arrange
-        await using var host = BuildHost(services => {
-            services.AddJobHandler<ProgressJob, NoopJobHandler>();
-        });
+        await using var host = BuildHost(services => services.AddJobHandler<ProgressJob, NoopJobHandler>());
 
         var finishedId = await host.Queue.SubmitAsync(new ProgressJob("finished"), TestContext!.CancellationToken).ConfigureAwait(false);
         await host.Worker.RunOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
@@ -216,15 +213,15 @@ public sealed class JobTests {
         _ = await store.CreateAsync(record, cancellationToken).ConfigureAwait(false);
         await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.CreateAsync(record, cancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>()).ConfigureAwait(false);
 
-        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync("missing", cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.RenewLeaseAsync("missing", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.GetAsync("missing", cancellationToken).ConfigureAwait(false)).Should().BeNull()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.RenewLeaseAsync("missing", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
         await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.RenewLeaseAsync(record.JobId, "worker", TimeSpan.Zero, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteAsync("missing", "worker", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.CompleteAsync("missing", "worker", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
         await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.CompleteAsync(record.JobId, "worker", JobStatus.Running, 0, null, now, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.RetryAsync("missing", "worker", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.RequestCancellationAsync("missing", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.CountAsync(JobStatus.Canceled, cancellationToken).ConfigureAwait(false)).Should().Be(0L); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.CountAsync(JobStatus.Queued, cancellationToken).ConfigureAwait(false)).Should().Be(1L); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.RetryAsync("missing", "worker", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.RequestCancellationAsync("missing", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.CountAsync(JobStatus.Canceled, cancellationToken).ConfigureAwait(false)).Should().Be(0L)).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.CountAsync(JobStatus.Queued, cancellationToken).ConfigureAwait(false)).Should().Be(1L)).ConfigureAwait(false);
     }
 
     private static JobHost BuildHost(Action<IServiceCollection> configureServices, Action<JobOptions>? configureOptions = null) {

@@ -31,7 +31,7 @@ internal static class TimeProviderDelayExtensions {
 #if NETSTANDARD2_0 || NET462
     private static async Task DelayWithTimerAsync(TimeProvider timeProvider, TimeSpan delay, CancellationToken cancellationToken) {
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var timer = timeProvider.CreateTimer(static state => ((TaskCompletionSource<bool>)state).TrySetResult(true), completion, delay, Threading.Timeout.InfiniteTimeSpan);
+        await using var timer = timeProvider.CreateTimer(static state => ((TaskCompletionSource<bool>)state).TrySetResult(true), completion, delay, Threading.Timeout.InfiniteTimeSpan);
         using var registration = cancellationToken.Register(state => ((TaskCompletionSource<bool>)state).TrySetCanceled(cancellationToken), completion);
 
         try {

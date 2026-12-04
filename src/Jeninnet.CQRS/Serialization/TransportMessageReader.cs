@@ -14,10 +14,9 @@ namespace Jeninnet.CQRS.Serialization;
 /// </summary>
 /// <param name="serializers">The content-type registry.</param>
 public sealed class TransportMessageReader(IMessageSerializerRegistry serializers) {
-    private readonly IMessageSerializerRegistry _serializers = serializers ?? throw new ArgumentNullException(nameof(serializers));
 
     /// <summary>Gets the registry used by this reader.</summary>
-    public IMessageSerializerRegistry Serializers => _serializers;
+    public IMessageSerializerRegistry Serializers { get; } = serializers ?? throw new ArgumentNullException(nameof(serializers));
 
     /// <summary>
     /// Deserializes <paramref name="envelope"/> with the serializer selected by its content type.
@@ -32,7 +31,7 @@ public sealed class TransportMessageReader(IMessageSerializerRegistry serializer
         Guard.NotNull(envelope);
         Guard.NotNull(messageType);
 
-        return _serializers.Deserialize(envelope.Payload.Span, messageType, envelope.ContentType)
+        return Serializers.Deserialize(envelope.Payload.Span, messageType, envelope.ContentType)
             ?? throw new InvalidOperationException(
                 $"The '{envelope.ContentType}' serializer returned no message for '{messageType.FullName}'.");
     }

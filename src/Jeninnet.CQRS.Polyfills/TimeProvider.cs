@@ -13,10 +13,9 @@ namespace System;
 /// framework type instead of this shim.
 /// </summary>
 public abstract class TimeProvider {
-    private static readonly TimeProvider _system = new SystemTimeProvider();
 
     /// <summary>Gets a provider backed by the system clock.</summary>
-    public static TimeProvider System => _system;
+    public static TimeProvider System { get; } = new SystemTimeProvider();
 
     /// <summary>Initializes the provider.</summary>
     protected TimeProvider() {
@@ -64,8 +63,7 @@ public abstract class TimeProvider {
     public TimeSpan GetElapsedTime(long startingTimestamp, long endingTimestamp) =>
         TimeSpan.FromSeconds((endingTimestamp - startingTimestamp) / (double)TimestampFrequency);
 
-    private sealed class SystemTimeProvider : TimeProvider {
-    }
+    private sealed class SystemTimeProvider : TimeProvider;
 
     private sealed class TimerShim : Threading.ITimer {
         private readonly Threading.Timer _timer;

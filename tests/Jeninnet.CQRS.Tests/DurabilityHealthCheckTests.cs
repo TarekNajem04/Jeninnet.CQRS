@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-31 health contributions: deferred backlog and outbox lag
 /// flip at the documented boundaries, and absent stores contribute no checks.
@@ -25,13 +24,13 @@ public class DurabilityHealthCheckTests {
 
         // Act / Assert: 1 is healthy, 2 is degraded, 4 is unhealthy.
         await StageDeferredAsync(store, clock, 1);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["deferred"].Status.Should().Be(HealthStatus.Healthy));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["deferred"].Status.Should().Be(HealthStatus.Healthy));
 
         await StageDeferredAsync(store, clock, 1);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["deferred"].Status.Should().Be(HealthStatus.Degraded));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["deferred"].Status.Should().Be(HealthStatus.Degraded));
 
         await StageDeferredAsync(store, clock, 2);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["deferred"].Status.Should().Be(HealthStatus.Unhealthy));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["deferred"].Status.Should().Be(HealthStatus.Unhealthy));
     }
 
     [TestMethod]
@@ -43,18 +42,18 @@ public class DurabilityHealthCheckTests {
         var health = provider.GetRequiredService<HealthCheckService>();
 
         // Empty outbox is healthy.
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["outbox"].Status.Should().Be(HealthStatus.Healthy));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["outbox"].Status.Should().Be(HealthStatus.Healthy));
 
         // 5s old: healthy; adding a 20s-old entry makes the oldest 20s: degraded.
         await StageOutboxAsync(store, clock, 5);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["outbox"].Status.Should().Be(HealthStatus.Healthy));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["outbox"].Status.Should().Be(HealthStatus.Healthy));
 
         await StageOutboxAsync(store, clock, 20);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["outbox"].Status.Should().Be(HealthStatus.Degraded));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["outbox"].Status.Should().Be(HealthStatus.Degraded));
 
         // A 70s-old entry crosses the hard cap.
         await StageOutboxAsync(store, clock, 70);
-        MSTestAssertions.That(() => (health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult()).Entries["outbox"].Status.Should().Be(HealthStatus.Unhealthy));
+        MSTestAssertions.That(() => health.CheckHealthAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Entries["outbox"].Status.Should().Be(HealthStatus.Unhealthy));
     }
 
     [TestMethod]
@@ -113,7 +112,7 @@ public class DurabilityHealthCheckTests {
     private sealed record HealthNotification(string Name) : INotification;
 
     private sealed class ManualClock : TimeProvider {
-        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        private readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         public override DateTimeOffset GetUtcNow() => _now;
     }

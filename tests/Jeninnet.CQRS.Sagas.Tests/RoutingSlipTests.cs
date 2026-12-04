@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-
 /// <summary>
 /// CQRS-58 routing slips: ordered steps, reverse compensation, retry/timeout policy, compensation
 /// dead-lettering, and definition validation. The file-backed restart test lives in the EF suite.
@@ -121,9 +120,7 @@ public sealed class RoutingSlipTests {
         var log = new SlipLog();
         services.AddSingleton(log);
         services.AddRoutingSlip<SlipArguments>(
-            slip => slip.AddStep<SlowActivity>(options => {
-                options.Timeout = TimeSpan.FromMilliseconds(50);
-            }, "slow"),
+            slip => slip.AddStep<SlowActivity>(options => options.Timeout = TimeSpan.FromMilliseconds(50), "slow"),
             "timeout");
         await using var provider = services.BuildServiceProvider();
         var executor = provider.GetRequiredService<RoutingSlipExecutor>();

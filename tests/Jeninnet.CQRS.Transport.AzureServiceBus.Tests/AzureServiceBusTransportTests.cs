@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transport.AzureServiceBus.Tests;
 
-
 /// <summary>
 /// Azure Service Bus adapter tests: shared contract, session ordering, native scheduling, and
 /// dead-letter forwarding with the original headers. The emulator topology is provisioned through
@@ -17,8 +16,8 @@ namespace Jeninnet.CQRS.Transport.AzureServiceBus.Tests;
 /// </summary>
 [TestClass]
 public sealed class AzureServiceBusTransportTests : TransportContractTests {
-    private const string _fallbackPrefix = "t99";
-    private const string _sessionPrefix = "s01";
+    private const string FallbackPrefix = "t99";
+    private const string SessionPrefix = "s01";
     private static readonly JsonSerializerOptions _configJson = new() { WriteIndented = true };
     private static readonly Dictionary<string, string> _prefixes = new(StringComparer.Ordinal) {
         [nameof(TransportContractTests.Send_RoundTripsTheMessageAndPreservesEnvelopeFieldsAsync)] = "t01",
@@ -91,7 +90,7 @@ public sealed class AzureServiceBusTransportTests : TransportContractTests {
         var probe = new TransportProbe();
         var options = CreateOptions(sessionsEnabled: true);
         var deadLetters = new InMemoryDeadLetterStore(Options.Create(new DeadLetterOptions()));
-        IMessageTransport transport = new AzureServiceBusTransport(Options.Create(options), CreateSerializer(), [probe], new TransportNamingConvention(_sessionPrefix), deadLetters);
+        IMessageTransport transport = new AzureServiceBusTransport(Options.Create(options), CreateSerializer(), [probe], new TransportNamingConvention(SessionPrefix), deadLetters);
         await transport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         const int count = 20;
 
@@ -230,7 +229,7 @@ public sealed class AzureServiceBusTransportTests : TransportContractTests {
     }
 
     private string CurrentPrefix() =>
-        TestContext?.TestName is { } name && _prefixes.TryGetValue(name, out var prefix) ? prefix : _fallbackPrefix;
+        TestContext?.TestName is { } name && _prefixes.TryGetValue(name, out var prefix) ? prefix : FallbackPrefix;
 
     private static AzureServiceBusTransportOptions CreateOptions(bool sessionsEnabled = false) {
         var options = new AzureServiceBusTransportOptions {
@@ -273,20 +272,20 @@ public sealed class AzureServiceBusTransportTests : TransportContractTests {
         };
 
         var contractPrefixes = _prefixes.Values
-            .Append(_fallbackPrefix)
+            .Append(FallbackPrefix)
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var contractQueues = contractPrefixes
-            .Select(prefix => {
+            .ConvertAll(prefix => {
                 var topology = new TransportNamingConvention(prefix).Describe(typeof(TransportContractMessage));
 
                 return new { Name = topology.Queue, Properties = Properties(false) };
             })
-            .ToList();
+;
         var contractTopics = contractPrefixes
-            .Select(prefix => Topic(new TransportNamingConvention(prefix).Describe(typeof(TransportContractMessage)).Topic, false))
-            .ToList();
-        var session = new TransportNamingConvention(_sessionPrefix).Describe(typeof(TransportContractMessage));
+            .ConvertAll(prefix => Topic(new TransportNamingConvention(prefix).Describe(typeof(TransportContractMessage)).Topic, false))
+;
+        var session = new TransportNamingConvention(SessionPrefix).Describe(typeof(TransportContractMessage));
         contractQueues.Add(new { Name = session.Queue, Properties = Properties(true) });
         contractTopics.Add(Topic(session.Topic, true));
         var config = new {

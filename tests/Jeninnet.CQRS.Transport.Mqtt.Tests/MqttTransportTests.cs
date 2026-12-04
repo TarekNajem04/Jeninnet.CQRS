@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Mqtt.Tests;
 
-
 /// <summary>
 /// MQTT adapter tests: the shared transport contract against a Mosquitto container, tenant topic
 /// formatting, retained delivery, broker-restart reconnection, and DI selection. Container tests

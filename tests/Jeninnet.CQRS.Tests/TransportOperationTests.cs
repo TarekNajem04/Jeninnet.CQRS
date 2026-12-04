@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// The shared transport send/publish wrapper: observer ordering, fault reporting, and cancellation
 /// behavior must be identical for every broker.

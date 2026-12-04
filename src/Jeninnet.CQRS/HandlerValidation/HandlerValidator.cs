@@ -14,8 +14,8 @@ namespace Jeninnet.CQRS.HandlerValidation;
 /// given deployment.
 /// </summary>
 internal sealed class HandlerValidator(IServiceProvider provider, HandlerRegistrationSnapshot snapshot, IOptions<HandlerValidationOptions> options) : IHandlerValidator {
-    private static readonly string[] SingleHandlerContracts = ["ICommandHandler", "IQueryHandler", "IStreamQueryHandler"];
-    private static readonly string[] HandlerContracts = ["ICommandHandler", "IQueryHandler", "IStreamQueryHandler", "INotificationHandler", "IPipelineBehavior"];
+    private static readonly string[] _singleHandlerContracts = ["ICommandHandler", "IQueryHandler", "IStreamQueryHandler"];
+    private static readonly string[] _handlerContracts = ["ICommandHandler", "IQueryHandler", "IStreamQueryHandler", "INotificationHandler", "IPipelineBehavior"];
 
     private readonly IServiceProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
     private readonly HandlerRegistrationSnapshot _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
@@ -146,10 +146,10 @@ internal sealed class HandlerValidator(IServiceProvider provider, HandlerRegistr
     }
 
     private static bool IsHandlerContract(Type serviceType) =>
-        serviceType.IsGenericType && Unadorned(serviceType) is { } name && HandlerContracts.Contains(name, StringComparer.Ordinal);
+        serviceType.IsGenericType && Unadorned(serviceType) is { } name && _handlerContracts.Contains(name, StringComparer.Ordinal);
 
     private static bool IsSingleHandlerContract(Type serviceType) =>
-        serviceType.IsGenericType && Unadorned(serviceType) is { } name && SingleHandlerContracts.Contains(name, StringComparer.Ordinal);
+        serviceType.IsGenericType && Unadorned(serviceType) is { } name && _singleHandlerContracts.Contains(name, StringComparer.Ordinal);
 
     // Reflection appends the arity to generic type names ("ICommandHandler`2").
     private static string Unadorned(Type type) {

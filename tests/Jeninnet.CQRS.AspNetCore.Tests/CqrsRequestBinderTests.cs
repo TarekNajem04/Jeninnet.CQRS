@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.AspNetCore.Tests;
 
-
 /// <summary>
 /// Minimal-API request binding: JSON body, route values, query strings, simple conversions, and
 /// the invalid-body paths.

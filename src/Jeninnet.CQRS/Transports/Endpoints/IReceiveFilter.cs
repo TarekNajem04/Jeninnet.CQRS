@@ -30,5 +30,4 @@ public interface IReceiveFilter {
 /// with <c>AddReceiveFilter&lt;TMessage, TFilter&gt;()</c> or through an endpoint builder.
 /// </summary>
 /// <typeparam name="TMessage">The message type the filter applies to.</typeparam>
-public interface IReceiveFilter<TMessage> : IReceiveFilter {
-}
+public interface IReceiveFilter<TMessage> : IReceiveFilter;

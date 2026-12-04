@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// CQRS-57 in-memory inbox: the first claim wins, completion blocks duplicates, abandonment
 /// enables an immediate retry, expired pending rows are reclaimable, and pruning honors both the

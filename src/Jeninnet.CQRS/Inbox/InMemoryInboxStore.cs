@@ -129,7 +129,7 @@ public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore
     }
 
     private static string Key(string messageId, string? tenantId) =>
-        string.Concat(tenantId ?? string.Empty, ":", messageId);
+        $"{tenantId ?? string.Empty}:{messageId}";
 
     private sealed class Entry {
         internal string MessageId { get; init; } = string.Empty;

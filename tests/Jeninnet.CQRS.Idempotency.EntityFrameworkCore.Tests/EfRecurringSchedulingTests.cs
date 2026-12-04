@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization test for CQRS-38 on EF Core: a recurring occurrence and its cron metadata
 /// survive a host restart, and the first due instant fires exactly once.

@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 [TestClass]
 public class ProcessorTests {
     private static readonly string[] _expected = new[] { "Pre", "Handle", "Post" };

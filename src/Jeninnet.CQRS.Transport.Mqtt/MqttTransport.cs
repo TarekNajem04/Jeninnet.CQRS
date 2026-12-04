@@ -145,7 +145,7 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
             try {
                 var failed = _client;
 
-                if(failed is not null && failed.IsConnected) {
+                if(failed?.IsConnected == true) {
                     await failed.DisconnectAsync(
                         new MqttClientDisconnectOptionsBuilder()
                             .WithReason(MqttClientDisconnectOptionsReason.NormalDisconnection)
@@ -194,7 +194,7 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
                 client = _client;
             }
 
-            if(client is not null && client.IsConnected) {
+            if(client?.IsConnected == true) {
                 try {
                     await client.DisconnectAsync(
                         new MqttClientDisconnectOptionsBuilder()
@@ -359,7 +359,7 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
         lock(_sync) {
             Guard.NotDisposed(_disposed, this);
 
-            if(!_started || _client is null || !_client.IsConnected) {
+            if(!_started || _client?.IsConnected != true) {
                 throw new InvalidOperationException("The MQTT transport is not connected. The outbox relay can retry the message.");
             }
 

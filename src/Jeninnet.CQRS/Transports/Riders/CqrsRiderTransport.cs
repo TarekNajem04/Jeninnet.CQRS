@@ -12,17 +12,16 @@ namespace Jeninnet.CQRS.Transports;
 /// rider itself. <see cref="CqrsRiderHost"/> owns the deterministic lifecycle.
 /// </summary>
 public sealed class CqrsRiderTransport(CqrsRiderRegistry registry) : IMessageTransport {
-    private readonly CqrsRiderRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
 
     /// <summary>Gets the routing table used by this router.</summary>
-    public CqrsRiderRegistry Registry => _registry;
+    public CqrsRiderRegistry Registry { get; } = registry ?? throw new ArgumentNullException(nameof(registry));
 
     /// <inheritdoc />
     public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) {
         Guard.NotNull(message);
         Guard.NotNull(messageType);
 
-        return _registry.Resolve(messageType).Transport.SendAsync(message, messageType, options, cancellationToken);
+        return Registry.Resolve(messageType).Transport.SendAsync(message, messageType, options, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -30,7 +29,7 @@ public sealed class CqrsRiderTransport(CqrsRiderRegistry registry) : IMessageTra
         Guard.NotNull(message);
         Guard.NotNull(messageType);
 
-        return _registry.Resolve(messageType).Transport.PublishAsync(message, messageType, options, cancellationToken);
+        return Registry.Resolve(messageType).Transport.PublishAsync(message, messageType, options, cancellationToken);
     }
 
     /// <summary>

@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// CQRS-39 characterization for the EF store: the generated factory (represented here by a
 /// recording double) is consulted before reflection, applies upgrades through <c>TryWrap</c>,

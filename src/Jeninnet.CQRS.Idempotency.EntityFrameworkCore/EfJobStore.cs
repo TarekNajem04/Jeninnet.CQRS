@@ -15,7 +15,7 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 public sealed class EfJobStore(
     IDbContextFactory<IdempotencyDbContext> factory,
     TimeProvider? clock = null) : IJobStore {
-    private const int _maxLeaseAttempts = 5;
+    private const int MaxLeaseAttempts = 5;
 
     private readonly IDbContextFactory<IdempotencyDbContext> _factory = factory ?? throw new ArgumentNullException(nameof(factory));
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -71,7 +71,7 @@ public sealed class EfJobStore(
             throw new ArgumentOutOfRangeException(nameof(leaseDuration), leaseDuration, "Lease duration must be greater than zero.");
         }
 
-        for(var attempt = 0; attempt < _maxLeaseAttempts; attempt++) {
+        for(var attempt = 0; attempt < MaxLeaseAttempts; attempt++) {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var candidates = await db.Jobs
                 .Where(static record => record.Status == (int)JobStatus.Queued || record.Status == (int)JobStatus.Running)
@@ -107,7 +107,7 @@ public sealed class EfJobStore(
             try {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-                return due.Select(ToRecord).ToList();
+                return due.ConvertAll(ToRecord);
             }
             catch(DbUpdateConcurrencyException) {
                 // Another worker leased one of the rows; retry the whole pass.
@@ -182,7 +182,7 @@ public sealed class EfJobStore(
     public async Task<bool> RequestCancellationAsync(string jobId, DateTimeOffset now, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
 
-        for(var attempt = 0; attempt < _maxLeaseAttempts; attempt++) {
+        for(var attempt = 0; attempt < MaxLeaseAttempts; attempt++) {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var entity = await db.Jobs.FirstOrDefaultAsync(record => record.JobId == jobId, cancellationToken).ConfigureAwait(false);
 
@@ -247,7 +247,7 @@ public sealed class EfJobStore(
             throw new ArgumentOutOfRangeException(nameof(status), status, "Only terminal job statuses can be completed.");
         }
 
-        for(var attempt = 0; attempt < _maxLeaseAttempts; attempt++) {
+        for(var attempt = 0; attempt < MaxLeaseAttempts; attempt++) {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var entity = await db.Jobs.FirstOrDefaultAsync(record => record.JobId == jobId, cancellationToken).ConfigureAwait(false);
 
@@ -295,7 +295,7 @@ public sealed class EfJobStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentNullException.ThrowIfNull(error);
 
-        for(var attempt = 0; attempt < _maxLeaseAttempts; attempt++) {
+        for(var attempt = 0; attempt < MaxLeaseAttempts; attempt++) {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var entity = await db.Jobs.FirstOrDefaultAsync(record => record.JobId == jobId, cancellationToken).ConfigureAwait(false);
 

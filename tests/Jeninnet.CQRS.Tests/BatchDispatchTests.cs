@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-36 batch dispatch: every item runs, failures aggregate into
 /// one exception without stopping the batch, sequential is the default, and bounded parallelism

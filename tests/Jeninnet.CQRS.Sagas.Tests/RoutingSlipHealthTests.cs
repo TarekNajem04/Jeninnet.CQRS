@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-
 /// <summary>
 /// CQRS-58 health: a running or compensating routing slip older than the threshold is unhealthy;
 /// terminal rows are ignored.

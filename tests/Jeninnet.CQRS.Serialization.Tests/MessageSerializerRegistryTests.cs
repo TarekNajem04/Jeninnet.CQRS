@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Serialization.Tests;
 
-
 /// <summary>
 /// Content-type negotiation is the heart of the feature: the same message must round-trip through
 /// all three formats, and an unknown content type must fail with an actionable error rather than

@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// CQRS-56 endpoint topology: immutable configuration, startup validation, per-endpoint filters,
 /// and the adapter-facing registry that carries prefetch/concurrency to every transport.
@@ -29,7 +28,7 @@ public sealed class EndpointConfigurationTests {
             .WithConsumptionTimeout(TimeSpan.FromSeconds(5))
             .WithFilter<OrdersFilter>());
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var registry = provider.GetRequiredService<EndpointConfigurationRegistry>();
         var adapter = new RecordingAdapter(registry);
 
@@ -55,7 +54,7 @@ public sealed class EndpointConfigurationTests {
         var services = new ServiceCollection();
         services.ConfigureEndpoint<EndpointMessage>(endpoint => endpoint.Named("orders").WithPrefetch(-1));
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var hosted = provider.GetServices<IHostedService>().OfType<EndpointConfigurationHostedService>().Single();
 
         // Act
@@ -76,7 +75,7 @@ public sealed class EndpointConfigurationTests {
         services.ConfigureEndpoint<EndpointMessage>(endpoint => endpoint.Named("orders"));
         services.AddReceiveFilter<EndpointMessage, PassThroughFilter>("missing");
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var hosted = provider.GetServices<IHostedService>().OfType<EndpointConfigurationHostedService>().Single();
 
         // Act
@@ -97,7 +96,7 @@ public sealed class EndpointConfigurationTests {
         services.ConfigureEndpoint<EndpointMessage>(endpoint => endpoint.Named("shared"));
         services.ConfigureEndpoint<OtherEndpointMessage>(endpoint => endpoint.Named("shared"));
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var hosted = provider.GetServices<IHostedService>().OfType<EndpointConfigurationHostedService>().Single();
 
         // Act

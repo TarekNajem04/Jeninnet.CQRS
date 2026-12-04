@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-47: the transport relay publishes staged rows once, applies
 /// exponential backoff, dead-letters poison rows, preserves staged order, never lets two workers

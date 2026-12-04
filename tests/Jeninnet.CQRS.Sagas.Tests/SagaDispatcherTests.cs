@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-48: a two-event saga transitions and publishes its follow-up
 /// commands, out-of-order events are ignored, an unknown correlation id creates the initial
@@ -20,7 +19,7 @@ public sealed class SagaDispatcherTests {
     public async Task TwoEventSaga_TransitionsAndPublishesFollowUpCommandsAsync() {
         // Arrange
         var (provider, store, log) = Build();
-        using var _ = provider;
+        await using var _ = provider;
         var broker = provider.GetRequiredService<ICqrsBroker>();
 
         // Act: the first event creates the saga and reserves stock.
@@ -47,7 +46,7 @@ public sealed class SagaDispatcherTests {
     public async Task OutOfOrderEvent_IsIgnoredWithoutChangingStateAsync() {
         // Arrange
         var (provider, store, log) = Build();
-        using var _ = provider;
+        await using var _ = provider;
         var dispatcher = provider.GetRequiredService<SagaDispatcher>();
 
         // Act: payment arrives before the order exists; the transition table has no initial row.
@@ -83,7 +82,7 @@ public sealed class SagaDispatcherTests {
     public async Task UnknownCorrelationId_CreatesNewSagaInInitialStateAsync() {
         // Arrange
         var (provider, store, _) = Build();
-        using var _ = provider;
+        await using var _ = provider;
         var dispatcher = provider.GetRequiredService<SagaDispatcher>();
 
         // Act
@@ -107,10 +106,10 @@ public sealed class SagaDispatcherTests {
         var sharedStore = new InMemorySagaStore(serializer);
         var log = new List<string>();
 
-        var first = Build(sharedStore, log);
-        await using(var firstProvider = first.Provider) {
+        var (Provider, Store, Log) = Build(sharedStore, log);
+        await using(var firstProvider = Provider) {
             await firstProvider.GetRequiredService<ICqrsBroker>()
-                .PublishAsync(new OrderPlaced("restart-1"), TestContext!.CancellationToken).ConfigureAwait(false);
+                               .PublishAsync(new OrderPlaced("restart-1"), TestContext!.CancellationToken).ConfigureAwait(false);
         }
 
         // Act: the second host resumes the persisted row.
@@ -150,7 +149,7 @@ public sealed class SagaDispatcherTests {
     public async Task DispatchAsync_MissingCorrelation_ThrowsCorrelationExceptionAsync() {
         // Arrange
         var (provider, _, _) = Build();
-        using var _provider = provider;
+        await using var _provider = provider;
         var dispatcher = provider.GetRequiredService<SagaDispatcher>();
 
         // Act

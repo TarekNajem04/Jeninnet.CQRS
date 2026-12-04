@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// CQRS-63 rider health contribution: one entry per rider in the result data, degraded while the
 /// host has not started, healthy after every rider starts.
@@ -24,7 +23,7 @@ public sealed class CqrsRiderHealthTests {
         services.AddCqrsRider("beta", new PassiveTransport());
         services.AddCqrsRiderHealthChecks(tags: ["broker"]);
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var health = provider.GetRequiredService<HealthCheckService>();
         var host = provider.GetRequiredService<CqrsRiderHost>();
 

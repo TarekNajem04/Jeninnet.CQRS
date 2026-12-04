@@ -103,7 +103,7 @@ public sealed class CronExpression {
         var zone = timeZone ?? TimeZoneInfo.Utc;
         var utc = afterUtc.ToUniversalTime();
         var candidate = new DateTimeOffset(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, 0, TimeSpan.Zero).AddMinutes(1);
-        var limit = MAX_SEARCH_YEARS * 366 * 24 * 60;
+        const int limit = MAX_SEARCH_YEARS * 366 * 24 * 60;
 
         for(var index = 0; index < limit; index++) {
             var local = TimeZoneInfo.ConvertTime(candidate, zone);

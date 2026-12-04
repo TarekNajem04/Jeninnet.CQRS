@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-27: notifications staged inside a transaction are published
 /// only after commit, a rollback publishes nothing, publish failures stay pending for the

@@ -40,7 +40,7 @@ internal sealed class RequestClient<TRequest, TResponse>(
 
         try {
             using var timeoutSource = new CancellationTokenSource();
-            using var timeoutTimer = _clock.CreateTimer(
+            await using var timeoutTimer = _clock.CreateTimer(
                 _ => timeoutSource.Cancel(),
                 state: null,
                 timeout,

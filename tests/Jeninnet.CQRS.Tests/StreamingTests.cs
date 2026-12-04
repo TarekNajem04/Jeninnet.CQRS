@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 [TestClass]
 public class StreamingTests {
     private static IQueryDispatcher Dispatcher<TQuery, TItem>(IStreamQueryHandler<TQuery, TItem> handler)

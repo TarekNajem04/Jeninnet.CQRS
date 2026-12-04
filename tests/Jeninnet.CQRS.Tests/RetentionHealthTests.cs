@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>CQRS-64 retention health: degraded before the first sweep, healthy after one succeeds.</summary>
 [TestClass]
 public sealed class RetentionHealthTests {
@@ -54,7 +53,7 @@ public sealed class RetentionHealthTests {
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider {
-        private DateTimeOffset _now = now;
+        private readonly DateTimeOffset _now = now;
 
         public override DateTimeOffset GetUtcNow() => _now;
     }

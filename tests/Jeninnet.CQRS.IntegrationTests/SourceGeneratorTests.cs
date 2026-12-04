@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.IntegrationTests;
 
-
 [TestClass]
 public class SourceGeneratorTests {
     [TestMethod]

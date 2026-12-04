@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-36 message versioning: a v1 payload upgrades to v2 through
 /// one registered upgrader, an unknown version fails loudly instead of being silently accepted,

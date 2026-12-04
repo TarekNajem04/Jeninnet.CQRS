@@ -31,12 +31,12 @@ internal static class CqrsEndpointResults {
                     static group => group.Select(static error => error.Message ?? error.MessageId.Id).ToArray(),
                     StringComparer.Ordinal);
 
-            return Results.ValidationProblem(errors, title: "One or more validation errors occurred.", statusCode: StatusCodes.Status400BadRequest);
+            return Results.ValidationProblem(errors, statusCode: StatusCodes.Status400BadRequest, title: "One or more validation errors occurred.");
         }
 
         return InternalError();
     }
 
     private static IResult InternalError() =>
-        Results.Problem(title: "An unexpected error occurred.", statusCode: StatusCodes.Status500InternalServerError);
+        Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "An unexpected error occurred.");
 }

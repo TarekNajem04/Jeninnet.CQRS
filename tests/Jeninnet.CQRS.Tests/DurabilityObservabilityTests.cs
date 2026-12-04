@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-31 gauges: real store values with a store-type tag, and no
 /// instruments at all when no durability store is registered.
@@ -130,7 +129,7 @@ public class DurabilityObservabilityTests {
     private sealed record GaugeNotification(string Name) : INotification;
 
     private sealed class ManualClock : TimeProvider {
-        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        private readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         public override DateTimeOffset GetUtcNow() => _now;
     }

@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// CQRS-57 consumer inbox through the in-memory transport: the same broker message id runs the
 /// handler once, a failed handler releases the claim, tenants stay isolated, manual completion
@@ -26,7 +25,7 @@ public sealed class ConsumerInboxTests {
         services.AddSingleton<IMessageTransportHandler>(static provider => provider.GetRequiredService<CountingInboxHandler>());
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var handler = provider.GetRequiredService<CountingInboxHandler>();
         var store = provider.GetRequiredService<IInboxStore>();
@@ -53,7 +52,7 @@ public sealed class ConsumerInboxTests {
         services.AddSingleton<IMessageTransportHandler>(static provider => provider.GetRequiredService<FlakyInboxHandler>());
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var handler = provider.GetRequiredService<FlakyInboxHandler>();
         var store = provider.GetRequiredService<IInboxStore>();
@@ -82,7 +81,7 @@ public sealed class ConsumerInboxTests {
         services.AddSingleton<IMessageTransportHandler>(static provider => provider.GetRequiredService<CountingInboxHandler>());
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var handler = provider.GetRequiredService<CountingInboxHandler>();
 
@@ -103,7 +102,7 @@ public sealed class ConsumerInboxTests {
         services.AddSingleton<IMessageTransportHandler>(static provider => provider.GetRequiredService<ManualInboxHandler>());
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
         var handler = provider.GetRequiredService<ManualInboxHandler>();
 
@@ -145,7 +144,7 @@ public sealed class ConsumerInboxTests {
         services.AddSingleton<IMessageTransportHandler>(static provider => provider.GetRequiredService<CountingInboxHandler>());
         services.AddCqrsInMemoryTransport();
 
-        using var provider = services.BuildServiceProvider();
+        await using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
 
         // Act

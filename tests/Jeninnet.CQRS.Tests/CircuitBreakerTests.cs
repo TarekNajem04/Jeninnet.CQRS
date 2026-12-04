@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Circuit-breaker tests for <see cref="RetryBehavior{TRequest, TResponse}"/> (CQRS-15).
 /// The first four tests characterize the pre-hardening behavior; the rest prove the new

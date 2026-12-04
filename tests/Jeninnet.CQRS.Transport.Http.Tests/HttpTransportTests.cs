@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Http.Tests;
 
-
 /// <summary>
 /// HTTP adapter tests: the shared transport contract against an in-memory TestServer endpoint,
 /// plus authentication failures and HMAC verification. The TestServer owns receive-side dispatch,
@@ -14,8 +13,8 @@ namespace Jeninnet.CQRS.Transport.Http.Tests;
 /// </summary>
 [TestClass]
 public sealed class HttpTransportTests : TransportContractTests {
-    private const string _apiKey = "test-api-key";
-    private const string _hmacSecret = "test-hmac-secret";
+    private const string ApiKey = "test-api-key";
+    private const string HmacSecret = "test-hmac-secret";
 
     private static readonly ConcurrentDictionary<string, IMessageTransportHandler[]> _handlers = new(StringComparer.Ordinal);
     private static WebApplication? _app;
@@ -72,7 +71,7 @@ public sealed class HttpTransportTests : TransportContractTests {
     [TestMethod]
     public async Task ApiKeyFailure_IsAClearAuthenticationErrorAsync() {
         // Arrange
-        var transport = CreateSecureTransport("wrong-key", _hmacSecret);
+        var transport = CreateSecureTransport("wrong-key", HmacSecret);
         await transport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         try {
@@ -95,7 +94,7 @@ public sealed class HttpTransportTests : TransportContractTests {
     [TestMethod]
     public async Task HmacFailure_IsRejectedByTheReceiverAsync() {
         // Arrange
-        var transport = CreateSecureTransport(_apiKey, "wrong-secret");
+        var transport = CreateSecureTransport(ApiKey, "wrong-secret");
         await transport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         try {
@@ -116,7 +115,7 @@ public sealed class HttpTransportTests : TransportContractTests {
     [TestMethod]
     public async Task ValidApiKeyAndSignature_AreAcceptedAsync() {
         // Arrange
-        var transport = CreateSecureTransport(_apiKey, _hmacSecret);
+        var transport = CreateSecureTransport(ApiKey, HmacSecret);
         await transport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         try {
@@ -191,14 +190,14 @@ public sealed class HttpTransportTests : TransportContractTests {
         _ = id;
 
         if(!context.Request.Headers.TryGetValue(HttpTransportHeaders.ApiKey, out var providedKey) ||
-           !string.Equals(providedKey.ToString(), _apiKey, StringComparison.Ordinal)) {
+           !string.Equals(providedKey.ToString(), ApiKey, StringComparison.Ordinal)) {
             return Results.Unauthorized();
         }
 
         var payload = await ReadBodyAsync(context).ConfigureAwait(false);
         var headers = ReadHeaders(context);
 
-        if(!HttpTransportWire.VerifySignature(headers, payload, _hmacSecret)) {
+        if(!HttpTransportWire.VerifySignature(headers, payload, HmacSecret)) {
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
@@ -206,7 +205,7 @@ public sealed class HttpTransportTests : TransportContractTests {
     }
 
     private static async Task<byte[]> ReadBodyAsync(HttpContext context) {
-        using var buffer = new MemoryStream();
+        await using var buffer = new MemoryStream();
         await context.Request.Body.CopyToAsync(buffer, context.RequestAborted).ConfigureAwait(false);
 
         return buffer.ToArray();

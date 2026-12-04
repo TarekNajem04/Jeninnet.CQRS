@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-27 on the EF Core store: a staged notification survives a
 /// restart, is rebuilt from its persisted type and payload, and is delivered exactly once by
@@ -34,21 +33,21 @@ public class EfOutboxStoreTests {
         await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.FailLeaseAsync(key, "worker", new InvalidOperationException("boom"), 0, now, now, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
 
         // Missing or unowned rows are no-ops.
-        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteLeaseAsync("missing", "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteLeaseAsync(key, "other", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.FailLeaseAsync("missing", "worker", new InvalidOperationException("boom"), 1, now, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.ReleaseLeaseAsync("missing", "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.CompleteLeaseAsync("missing", "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.CompleteLeaseAsync(key, "other", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.FailLeaseAsync("missing", "worker", new InvalidOperationException("boom"), 1, now, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ReleaseLeaseAsync("missing", "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
 
         // A lease can only be released or failed by its owner.
         var leases = await store.LeaseAsync("worker", 10, TimeSpan.FromMinutes(1), now, cancellationToken).ConfigureAwait(false);
         MSTestAssertions.That(() => leases.Count.Should().Be(1));
-        await MSTestAssertions.ThatAsync(async () => { (await store.ReleaseLeaseAsync(key, "other", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.FailLeaseAsync(key, "other", new InvalidOperationException("boom"), 1, now, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.ReleaseLeaseAsync(key, "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ReleaseLeaseAsync(key, "other", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.FailLeaseAsync(key, "other", new InvalidOperationException("boom"), 1, now, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ReleaseLeaseAsync(key, "worker", now, cancellationToken).ConfigureAwait(false)).Should().BeTrue()).ConfigureAwait(false);
 
         // The unleased completion path removes the row.
         await store.CompleteAsync(key, cancellationToken).ConfigureAwait(false);
-        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0)).ConfigureAwait(false);
     }
 
     private static string NewDbFile() => Path.Combine(Path.GetTempPath(), $"cqrs27-{Guid.NewGuid():N}.db");

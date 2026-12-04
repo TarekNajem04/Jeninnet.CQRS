@@ -59,7 +59,7 @@ public sealed class EfRequestInbox(IDbContextFactory<IdempotencyDbContext> facto
         var rows = await db.RequestInbox.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return rows
-            .Select(row => new RequestInboxEntry(
+            .ConvertAll(row => new RequestInboxEntry(
                 row.RequestId,
                 Resolve(row.RequestType),
                 Resolve(row.ResponseType),
@@ -67,7 +67,7 @@ public sealed class EfRequestInbox(IDbContextFactory<IdempotencyDbContext> facto
                 row.CreatedAtUtc,
                 row.ExpiresAtUtc,
                 row.TenantId))
-            .ToList();
+;
     }
 
     /// <inheritdoc />

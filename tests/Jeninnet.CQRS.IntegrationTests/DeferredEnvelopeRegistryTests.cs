@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.IntegrationTests;
 
-
 /// <summary>
 /// CQRS-39 characterization: the generated registry rehydrates both deferred envelope shapes
 /// without reflection, and reports unknown command types so the store can use its fallback.

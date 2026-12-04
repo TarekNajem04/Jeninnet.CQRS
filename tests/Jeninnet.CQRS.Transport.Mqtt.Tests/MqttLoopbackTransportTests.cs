@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Mqtt.Tests;
 
-
 /// <summary>
 /// In-process MQTTnet broker run of the shared contract suite. It gives Docker-less hosts a real
 /// protocol round trip (connect, subscribe, QoS 1, acknowledgement) and lets CI debug adapter

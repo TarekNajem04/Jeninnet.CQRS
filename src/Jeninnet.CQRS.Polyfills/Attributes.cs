@@ -23,20 +23,17 @@ namespace System.Runtime.CompilerServices {
 
     /// <summary>Marks a member that must be set by an object initializer.</summary>
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
-    internal sealed class RequiredMemberAttribute : Attribute {
-    }
+    internal sealed class RequiredMemberAttribute : Attribute;
 
     /// <summary>Marks a constructor that sets all required members.</summary>
     [AttributeUsage(AttributeTargets.Constructor, AllowMultiple = false, Inherited = false)]
-    internal sealed class SetsRequiredMembersAttribute : Attribute {
-    }
+    internal sealed class SetsRequiredMembersAttribute : Attribute;
 }
 
 namespace System.Diagnostics.CodeAnalysis {
     /// <summary>Specifies that a parameter must not be null even when its type allows it.</summary>
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue, Inherited = false)]
-    internal sealed class DisallowNullAttribute : Attribute {
-    }
+    internal sealed class DisallowNullAttribute : Attribute;
 
     /// <summary>Specifies that an output is not null when the method returns the given value.</summary>
     [AttributeUsage(AttributeTargets.Parameter, Inherited = false)]
@@ -47,8 +44,7 @@ namespace System.Diagnostics.CodeAnalysis {
 
     /// <summary>Specifies that a parameter is non-null after the method returns.</summary>
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue, Inherited = false)]
-    internal sealed class NotNullAttribute : Attribute {
-    }
+    internal sealed class NotNullAttribute : Attribute;
 
     /// <summary>Indicates that a member requires dynamic code generation.</summary>
     [AttributeUsage(AttributeTargets.Constructor | AttributeTargets.Method | AttributeTargets.Class, Inherited = false)]

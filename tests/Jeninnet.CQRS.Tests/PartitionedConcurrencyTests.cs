@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-25: dispatches that share a partition key serialize while
 /// different keys run in parallel, and the partition map stays bounded without leaking permits.

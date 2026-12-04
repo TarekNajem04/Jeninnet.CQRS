@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-
 /// <summary>
 /// In-memory-specific behavior and the transport-selection contract: default remains
 /// in-process, registration selects in-memory, naming is stable, and the core assembly stays

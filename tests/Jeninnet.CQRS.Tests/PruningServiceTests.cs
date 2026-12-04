@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-
 /// <summary>
 /// The three background pruners: inbox, jobs, and request inbox. Each must perform one prune pass
 /// on its configured interval and stop cleanly when the host shuts down.

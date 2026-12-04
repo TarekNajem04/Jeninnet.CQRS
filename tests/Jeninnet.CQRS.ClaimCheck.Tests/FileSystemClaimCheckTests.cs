@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.ClaimCheck.Tests;
 
-
 /// <summary>Runs the shared claim-check contract against the file-system provider.</summary>
 [TestClass]
 public sealed class FileSystemClaimCheckTests : ClaimCheckContractTests {

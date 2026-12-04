@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.ClaimCheck.Contracts;
 
-
 /// <summary>
 /// Reusable contract every <see cref="IClaimCheckStore"/> provider must satisfy. The
 /// file-system, Azure Blob, and Amazon S3 suites derive from it; each supplies a fresh store and

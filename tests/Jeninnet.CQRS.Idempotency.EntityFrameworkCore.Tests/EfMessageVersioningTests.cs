@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-
 /// <summary>
 /// Characterization tests for CQRS-36 on the durable deferred row: a v1 row upgrades through the
 /// registered upgrader before execution, and a row newer than the reader surfaces as an

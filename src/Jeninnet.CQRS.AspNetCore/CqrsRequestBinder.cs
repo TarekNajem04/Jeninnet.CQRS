@@ -65,13 +65,13 @@ internal static class CqrsRequestBinder {
     }
 
     private static IResult InvalidBody(string detail) =>
-        Results.Problem(title: "Invalid request.", detail: detail, statusCode: StatusCodes.Status400BadRequest);
+        Results.Problem(detail: detail, statusCode: StatusCodes.Status400BadRequest, title: "Invalid request.");
 
     private static void Apply(JsonObject payload, Type requestType, string name, string[] values) {
         var property = requestType.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
 
         // Unknown route/query keys are ignored: only message properties are bindable.
-        if(property is null || !property.CanWrite || values.Length is 0) {
+        if(property?.CanWrite != true || values.Length is 0) {
             return;
         }
 
