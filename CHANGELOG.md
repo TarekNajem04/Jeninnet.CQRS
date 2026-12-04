@@ -60,8 +60,7 @@ feature scope and no breaking source-level changes.
 
 ### Repository hygiene
 
-- Kept maintainer-only evidence and comparisons in the local `private/` workspace; the public tree
-  and ignore rules contain no maintainer-only paths.
+- Kept maintainer-only evidence and comparisons outside the public tree; ignore rules and tracked files contain no maintainer-only paths.
 - Paused external contributions during stabilization; see `CONTRIBUTING.md`.
 
 ---

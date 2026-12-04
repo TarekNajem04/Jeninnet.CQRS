@@ -48,7 +48,7 @@ Before adding a new polyfill:
 1. Confirm the missing API is truly required by supported target frameworks.
 2. Prefer the real BCL API on frameworks that already provide it (`#if` by target framework where
    appropriate).
-3. Keep the shim private/internal and source-linked; do not turn it into a public compatibility
+3. Keep the shim internal and source-linked; do not turn it into a public compatibility
    package unless there is a deliberate product decision.
 4. Add or update tests in the consuming/runtime test projects so the compatibility path is
    exercised.
