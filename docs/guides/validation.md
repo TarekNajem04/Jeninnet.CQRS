@@ -30,6 +30,7 @@ Register validation and validators in DI. The validation behavior runs in the pi
 - Validation packages are framework-blocked to `net10.0;net11.0` as documented by ADRs.
 - The adapter must match the result type used by the handler/application boundary.
 - Validation is a boundary concern; domain invariants still belong in the domain.
+- `ValidationBehavior` executes each unique validator once. Full `IValidator<T>` validators run through the async path; legacy sync-only/async-only registrations remain supported.
 
 ## Links
 

@@ -50,6 +50,8 @@ public class ValidationBehaviorContractTests {
         var ex = await Assert.ThrowsExactlyAsync<ValidationException>(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
         MSTestAssertions.That(() => v.Calls.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors.Count.Should().Be(1));
+        MSTestAssertions.That(() => ex.Errors[0].MemberName.Should().Be("Name"));
+        MSTestAssertions.That(() => ex.Errors[0].Message.Should().Be("required"));
     }
 
     [TestMethod]

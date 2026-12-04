@@ -25,7 +25,12 @@ Package references:
 
 ## Package guide
 
-﻿
+`ValidationBehavior<TRequest, TResponse>` runs registered validators before the handler.
+
+- Full validators (`IValidator<T>`) execute once through `ValidateAsync` (covers sync and async rules).
+- Legacy `ISyncValidator<T>`-only and `IAsyncValidator<T>`-only registrations remain supported.
+- When the same validator type is registered through multiple interfaces, execution is de-duplicated by concrete type.
+- Default failure mode throws `ValidationException`; result mode maps failures through a configured result adapter.
 
 ## Related packages
 
