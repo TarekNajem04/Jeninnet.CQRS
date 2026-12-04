@@ -2,10 +2,7 @@
 
     <PropertyGroup>
         <Description>Durable Entity Framework Core idempotency store for the Jeninnet CQRS pipeline.</Description>
-        <!-- Microsoft.EntityFrameworkCore 11 ships a net11.0 leg only, so this
-             package stays net11-only (same override shape as the WebApi sample). -->
-        <DisableGlobalFramework>true</DisableGlobalFramework>
-        <TargetFrameworks>net11.0</TargetFrameworks>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
 
     <ItemGroup>

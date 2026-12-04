@@ -37,7 +37,7 @@ dotnet run --project tests/Benchmarks/CqrsBenchmarks -c Release -- --filter "*Di
 ```
 
 BenchmarkDotNet 0.16 is still a preview because the 0.15 line does not recognize the .NET 11
-runtime. The suite targets `net11.0` because the EF Core SQLite store is net11-only.
+runtime. The suite targets `net11.0` and uses the EF Core SQLite store.
 
 ## CI gate
 
@@ -52,3 +52,4 @@ runtime. The suite targets `net11.0` because the EF Core SQLite store is net11-o
 The CI job runs `dotnet run --project tests/Benchmarks/CqrsBenchmarks --configuration Release --
 --filter "*Dispatch*"` under a 20-minute timeout, then the comparison. Keep `baseline.json`
 updated when a change intentionally moves the numbers, and call that out in the PR.
+

@@ -30,7 +30,7 @@ same handlers and behaviors compile on every target.
 
 The following packages deliberately do not add `net462`:
 
-- **EF Core stores** — EF Core 11 is net11-only (ADR-0004).
+- **EF Core stores** — EF Core targets `net10.0;net11.0` with framework-specific package versions (ADR-0004).
 - **Validation and the three result adapters** — blocked by
   `Jeninnet.Validation.Abstractions` (ADR-0001/0002).
 - **FluentValidation bridge** — FluentValidation 12 is net8-only (ADR-0003).

@@ -100,8 +100,8 @@ Each sample has run instructions in its own `README.md`.
 | Transports (RabbitMQ, Kafka, Azure Service Bus, AWS SQS/SNS, MQTT, HTTP) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
-| `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | `net11.0` only | EF Core 11 ships a `net11.0` leg only (ADR-0004). |
-| `Jeninnet.CQRS.Sagas.EntityFrameworkCore` | `net11.0` only | EF Core 11 ships a `net11.0` leg only (ADR-0004). |
+| `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | `net10.0;net11.0` | EF Core uses framework-specific package versions; no `netstandard2.0`/`net462` asset (ADR-0004). |
+| `Jeninnet.CQRS.Sagas.EntityFrameworkCore` | `net10.0;net11.0` | EF Core uses framework-specific package versions; no `netstandard2.0`/`net462` asset (ADR-0004). |
 | `Jeninnet.CQRS.Validation` + three result adapters | `net10.0`, `net11.0` | Blocked by `Jeninnet.Validation.Abstractions` (ADR-0001/0002); no net462/netstandard2.0. |
 | `Jeninnet.CQRS.FluentValidation` | `net10.0`, `net11.0` | FluentValidation 12 is net8-only (ADR-0003). |
 | `Jeninnet.CQRS.AspNetCore` | `net10.0`, `net11.0` | ASP.NET Core shared framework has no netstandard2.0/net462 (ADR-0005). |

@@ -33,6 +33,14 @@ feature scope and no breaking source-level changes.
 - Verified every GitHub Actions reference against its upstream release; no workflow change was
   required.
 
+### Framework support
+
+- Confirmed .NET 11 support across packable packages. `Jeninnet.CQRS.Contracts` now ships
+  `netstandard2.0;net10.0;net11.0` assets.
+- `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` and `Jeninnet.CQRS.Sagas.EntityFrameworkCore`
+  now multi-target `net10.0;net11.0`, selecting EF Core `10.0.15` for `net10.0` and `11.0.0` for
+  `net11.0`. Roslyn analyzers/generators remain `netstandard2.0` by host requirement.
+
 ### Analyzer and compiler cleanliness
 
 - Fixed every `RCS1075` empty-`Exception` catch at source by logging or narrowing the failure path.

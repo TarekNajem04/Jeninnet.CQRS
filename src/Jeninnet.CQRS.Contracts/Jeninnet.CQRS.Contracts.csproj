@@ -3,7 +3,7 @@
     <PropertyGroup>
         <Description>Zero-dependency message contracts for Jeninnet CQRS producers and consumers.</Description>
         <DisableGlobalFramework>true</DisableGlobalFramework>
-        <TargetFrameworks>netstandard2.0</TargetFrameworks>
+        <TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
 
     <ItemGroup>
