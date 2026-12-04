@@ -4,17 +4,19 @@ A focused sample that demonstrates CQRS validation behavior with `Jeninnet.Valid
 
 ## What it shows
 
-- Invalid command is rejected before the handler runs.
-- Valid command executes the handler once.
+- Invalid command is rejected before the handler runs (handler execution count stays zero).
+- Nested object and collection validation errors are returned.
 - A full `IValidator<T>` registered through multiple contracts executes once (no duplicate execution).
-- Async-only validators run through the async path.
+- Async validation path runs and observes cancellation.
+- Valid command executes the handler once.
+- Localized validation message changes by culture (English/Arabic).
 
 ## Run
 
 ```powershell
-dotnet run --project samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release
+dotnet run --project samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release --framework net10.0
 ```
 
 ## Notes
 
-This is a scaffold for the CQRS-100 showcase. It will be expanded to cover the full validation integration surface (generated/fluent rules, localization, ProblemDetails/result mapping, OpenAPI/JSON schema/client rules, and AOT smoke) as the validation integration tasks progress.
+This sample is a focused validation-integration showcase. It does not yet cover OpenAPI/JSON Schema/client-rules metadata export or a NativeAOT publish gate; those require additional Validation packages and a dedicated host.
