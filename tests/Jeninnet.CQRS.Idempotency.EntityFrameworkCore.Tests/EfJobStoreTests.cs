@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-59 durable job store: lease, progress, retry, cancellation, completion, and retention

@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Serialization.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// A representative camelCase JSON envelope contract uses camelCase web defaults and a shaped envelope.

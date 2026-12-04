@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>A message used by the in-memory tenant header round-trip.</summary>
 /// <param name="Value">The payload value.</param>

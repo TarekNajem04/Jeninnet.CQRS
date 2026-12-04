@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Http.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// HTTP adapter tests: the shared transport contract against an in-memory TestServer endpoint,

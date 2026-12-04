@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization tests for CQRS-28 on the EF Core stores: large payloads move to the

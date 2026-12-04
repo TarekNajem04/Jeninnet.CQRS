@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-56 endpoint topology: immutable configuration, startup validation, per-endpoint filters,

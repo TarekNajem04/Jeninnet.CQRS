@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Store-contract tests for CQRS-11 against a real SQLite file (not mocks):

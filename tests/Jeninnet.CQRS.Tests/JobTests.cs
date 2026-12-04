@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-59 job consumers: submit/run/status, progress, retry/backoff, terminal dead-lettering,

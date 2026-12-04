@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-57 in-memory inbox: the first claim wins, completion blocks duplicates, abandonment

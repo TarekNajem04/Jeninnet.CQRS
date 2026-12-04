@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-57 consumer inbox through the in-memory transport: the same broker message id runs the

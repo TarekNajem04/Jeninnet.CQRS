@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// The shared transport send/publish wrapper: observer ordering, fault reporting, and cancellation

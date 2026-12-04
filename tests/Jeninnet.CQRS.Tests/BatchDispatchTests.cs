@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization tests for CQRS-36 batch dispatch: every item runs, failures aggregate into

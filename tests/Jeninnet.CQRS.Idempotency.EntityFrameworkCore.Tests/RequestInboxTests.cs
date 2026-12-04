@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization tests for CQRS-50's durable pending-request inbox: rows round-trip through

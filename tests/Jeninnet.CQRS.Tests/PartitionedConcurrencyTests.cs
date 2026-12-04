@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization tests for CQRS-25: dispatches that share a partition key serialize while

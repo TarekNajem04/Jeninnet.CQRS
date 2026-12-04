@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-40 characterization for the in-memory idempotency lease: the explicit

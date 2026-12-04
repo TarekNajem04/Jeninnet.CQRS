@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization tests for CQRS-22: follow-up messages returned by a handler are dispatched

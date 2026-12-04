@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-56 consume pipeline: global and endpoint filters run in registration order before the

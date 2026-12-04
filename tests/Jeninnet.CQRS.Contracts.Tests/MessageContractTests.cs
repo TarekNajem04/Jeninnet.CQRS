@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Contracts.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-65 standalone contracts: message marker types compile with no core reference, the

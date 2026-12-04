@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-58 routing slips: ordered steps, reverse compensation, retry/timeout policy, compensation

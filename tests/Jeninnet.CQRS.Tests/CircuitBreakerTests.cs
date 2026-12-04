@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Circuit-breaker tests for <see cref="RetryBehavior{TRequest, TResponse}"/> (CQRS-15).

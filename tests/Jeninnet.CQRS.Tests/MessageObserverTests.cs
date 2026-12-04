@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-60 message observers: send/publish/consume pre/post/fault ordering, observer exception

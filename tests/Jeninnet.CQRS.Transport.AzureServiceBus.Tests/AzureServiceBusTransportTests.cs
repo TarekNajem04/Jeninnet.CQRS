@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Transport.AzureServiceBus.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Azure Service Bus adapter tests: shared contract, session ordering, native scheduling, and

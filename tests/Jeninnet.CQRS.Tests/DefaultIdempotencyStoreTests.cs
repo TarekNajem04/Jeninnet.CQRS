@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>Mutation-characterization tests for the default in-memory idempotency store.</summary>
 [TestClass]

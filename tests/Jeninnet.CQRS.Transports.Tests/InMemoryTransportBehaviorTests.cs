@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// In-memory-specific behavior and the transport-selection contract: default remains

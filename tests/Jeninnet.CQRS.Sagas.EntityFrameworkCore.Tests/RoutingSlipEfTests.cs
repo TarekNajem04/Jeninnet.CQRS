@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-58 durable routing slips: progress survives a simulated crash after step two, the resumed

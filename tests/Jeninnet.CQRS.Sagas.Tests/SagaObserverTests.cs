@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-60 saga observers: one pre-event and one post-transition observation per dispatched event,

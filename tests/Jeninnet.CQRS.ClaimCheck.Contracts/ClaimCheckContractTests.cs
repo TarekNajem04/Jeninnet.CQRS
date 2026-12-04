@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.ClaimCheck.Contracts;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Reusable contract every <see cref="IClaimCheckStore"/> provider must satisfy. The

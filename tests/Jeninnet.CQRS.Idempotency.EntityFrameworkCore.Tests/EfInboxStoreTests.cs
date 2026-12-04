@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-57 durable consumer inbox: rows round-trip through SQLite, the second delivery of an id is

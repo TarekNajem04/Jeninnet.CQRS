@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>CQRS-64 saga retention: terminal sagas archive after the cutoff; active sagas stay.</summary>
 [TestClass]

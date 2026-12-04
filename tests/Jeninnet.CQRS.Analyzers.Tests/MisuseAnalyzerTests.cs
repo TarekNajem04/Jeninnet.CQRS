@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Analyzers.Tests;
 
-using Jeninnet.Assertions;
 
 [TestClass]
 public class MisuseAnalyzerTests {

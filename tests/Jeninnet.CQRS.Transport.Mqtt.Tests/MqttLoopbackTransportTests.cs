@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Mqtt.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// In-process MQTTnet broker run of the shared contract suite. It gives Docker-less hosts a real

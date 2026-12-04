@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Contracts;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Reusable contract every <see cref="ISagaRepository{TState}"/> must satisfy. The in-memory and

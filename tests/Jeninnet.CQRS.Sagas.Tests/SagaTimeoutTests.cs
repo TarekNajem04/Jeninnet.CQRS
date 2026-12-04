@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Characterization test for CQRS-49 timeout scheduling: the transition persists a timeout command

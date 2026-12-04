@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transport.Contracts;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Reusable contract every <see cref="IMessageTransport"/> must satisfy. Broker packages derive

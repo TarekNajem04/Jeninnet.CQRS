@@ -7,7 +7,6 @@
 
 namespace Jeninnet.CQRS.Sagas.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-58 metrics: a completed slip emits one completed counter and one step counter per step,

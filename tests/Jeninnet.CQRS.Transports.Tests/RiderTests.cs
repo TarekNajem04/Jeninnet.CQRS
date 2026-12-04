@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-63 rider model: a message reaches only its routed transport, incomplete routes fail at

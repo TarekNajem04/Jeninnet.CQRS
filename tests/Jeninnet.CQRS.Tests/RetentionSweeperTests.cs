@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// Retention sweeper control flow: disabled and policy-less sweeps, a busy lease, per-store

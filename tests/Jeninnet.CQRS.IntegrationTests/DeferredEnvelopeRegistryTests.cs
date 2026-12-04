@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.IntegrationTests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// CQRS-39 characterization: the generated registry rehydrates both deferred envelope shapes

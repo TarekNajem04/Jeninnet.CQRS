@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>A request payload for the transport round-trip tests.</summary>
 /// <param name="Value">The echoed value.</param>

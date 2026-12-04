@@ -6,7 +6,6 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
-using Jeninnet.Assertions;
 
 /// <summary>
 /// The three background pruners: inbox, jobs, and request inbox. Each must perform one prune pass
