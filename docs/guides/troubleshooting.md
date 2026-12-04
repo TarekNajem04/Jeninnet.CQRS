@@ -21,6 +21,16 @@
 - A validator exists for the message type and is registered in DI.
 - The result adapter package matches the handler result type.
 
+## Validation runs twice or async validator fails
+
+**Symptoms**: duplicate validation errors, or `AsyncValidatorInvokedSynchronouslyException`.
+
+**Checks**:
+
+- Use the latest `ValidationBehavior` (it executes full `IValidator<T>` contracts once through the async path).
+- Do not register the same validator in a way that bypasses the behavior's dedupe expectations; prefer normal DI registration.
+- If using result mode, ensure a result mapper is registered for the response type.
+
 ## Duplicate handling / retries
 
 **Symptoms**: handler runs more than once.
