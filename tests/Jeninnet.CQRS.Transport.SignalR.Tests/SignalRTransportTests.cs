@@ -64,11 +64,9 @@ public sealed class SignalRTransportTests : TransportContractTests {
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task Reconnect_ResumesDeliveryAfterHubRestartAsync() {
         // Arrange
-        if(OperatingSystem.IsWindows()) {
-            Assert.Inconclusive("Restarting the in-process Kestrel hub is not reliable on Windows; the Linux CI runner covers this scenario.");
-        }
 
         var probe = new TransportProbe();
         var serializer = CreateSerializer();

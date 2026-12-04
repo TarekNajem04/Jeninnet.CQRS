@@ -65,7 +65,7 @@ public sealed class SqsTransport : IMessageTransport, IAsyncDisposable, IDisposa
                         QueueName(subscription),
                         QueueName(subscription),
                         QueueName(subscription));
-                    var consumer = new SqsQueueConsumer(client, queueUrl, _core.Serializer, _core.ClaimChecks, _core.Options, topology, _core.Handlers[0], _core.ReceivePipeline);
+                    var consumer = new SqsQueueConsumer(client, queueUrl, _core.ClaimChecks, _core.Options, topology, _core.Handlers[0], _core.ReceivePipeline);
                     loops.Add(Task.Run(() => consumer.RunAsync(lifetime.Token), CancellationToken.None));
                 }
             }
@@ -233,3 +233,4 @@ public sealed class SqsTransport : IMessageTransport, IAsyncDisposable, IDisposa
         return _client ?? throw new InvalidOperationException("The SQS transport client is not available.");
     }
 }
+

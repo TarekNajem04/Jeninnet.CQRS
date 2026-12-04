@@ -19,14 +19,13 @@ namespace Jeninnet.CQRS.ClaimCheck.FileSystem;
 public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckStoreMaintenance {
     private const string FileExtension = ".claim";
     private const int MaxContentTypeBytes = 8 * 1024;
-    private readonly string _rootPath;
 
     /// <summary>Initializes a store over <paramref name="rootPath"/>.</summary>
     /// <param name="rootPath">The directory that holds claim files.</param>
     public FileSystemClaimCheckStore(string rootPath) {
         Guard.NotNullOrWhiteSpace(rootPath);
 
-        _rootPath = Path.GetFullPath(rootPath);
+        RootPath = Path.GetFullPath(rootPath);
     }
 
     /// <summary>Initializes a store from configured options.</summary>
@@ -36,7 +35,7 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
     }
 
     /// <summary>Gets the absolute directory that holds claim files.</summary>
-    public string RootPath => _rootPath;
+    public string RootPath { get; }
 
     /// <inheritdoc />
     public async Task<string> PutAsync(ReadOnlyMemory<byte> payload, string contentType, CancellationToken cancellationToken = default) {
@@ -52,10 +51,16 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
             Array.Reverse(lengthBytes);
         }
 
-        Directory.CreateDirectory(_rootPath);
+        Directory.CreateDirectory(RootPath);
 
         try {
-            using(var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true)) {
+            var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+#if NETSTANDARD2_0
+            using(stream)
+#else
+            await using (stream)
+#endif
+            {
                 await WriteAsync(stream, lengthBytes, cancellationToken).ConfigureAwait(false);
                 await WriteAsync(stream, contentTypeBytes, cancellationToken).ConfigureAwait(false);
 
@@ -122,10 +127,17 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
                 throw new InvalidDataException($"Claim-check file '{key}' is truncated.");
             }
 
-            using var payload = new MemoryStream();
-            await stream.CopyToAsync(payload, 81920, cancellationToken).ConfigureAwait(false);
+            var payload = new MemoryStream();
+#if NETSTANDARD2_0
+            using(payload)
+#else
+            await using (payload)
+#endif
+            {
+                await stream.CopyToAsync(payload, 81920, cancellationToken).ConfigureAwait(false);
 
-            return new ClaimCheckPayload(payload.ToArray(), Encoding.UTF8.GetString(contentTypeBytes));
+                return new ClaimCheckPayload(payload.ToArray(), Encoding.UTF8.GetString(contentTypeBytes));
+            }
         }
     }
 
@@ -140,11 +152,11 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
 
     /// <inheritdoc />
     public Task<int> CountAsync(CancellationToken cancellationToken = default) {
-        if(!Directory.Exists(_rootPath)) {
+        if(!Directory.Exists(RootPath)) {
             return Task.FromResult(0);
         }
 
-        var count = Directory.EnumerateFiles(_rootPath, "*" + FileExtension, SearchOption.TopDirectoryOnly).Count();
+        var count = Directory.EnumerateFiles(RootPath, "*" + FileExtension, SearchOption.TopDirectoryOnly).Count();
 
         return Task.FromResult(count);
     }
@@ -156,14 +168,14 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
         CancellationToken cancellationToken = default) {
         Guard.NotNull(referencedKeys);
 
-        if(!Directory.Exists(_rootPath)) {
+        if(!Directory.Exists(RootPath)) {
             return Task.FromResult(0);
         }
 
         var referenced = new HashSet<string>(referencedKeys, StringComparer.Ordinal);
         var deleted = 0;
 
-        foreach(var path in Directory.EnumerateFiles(_rootPath, "*" + FileExtension, SearchOption.TopDirectoryOnly)) {
+        foreach(var path in Directory.EnumerateFiles(RootPath, "*" + FileExtension, SearchOption.TopDirectoryOnly)) {
             cancellationToken.ThrowIfCancellationRequested();
 
             var key = Path.GetFileNameWithoutExtension(path);
@@ -193,7 +205,7 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
         return Task.FromResult(deleted);
     }
 
-    private string GetPath(string key) => Path.Combine(_rootPath, key + FileExtension);
+    private string GetPath(string key) => Path.Combine(RootPath, key + FileExtension);
 
     private static async Task<bool> ReadExactlyAsync(Stream stream, byte[] buffer, CancellationToken cancellationToken) {
         var offset = 0;

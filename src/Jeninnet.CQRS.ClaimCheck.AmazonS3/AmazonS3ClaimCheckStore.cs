@@ -37,16 +37,23 @@ public sealed class AmazonS3ClaimCheckStore : IClaimCheckStore, IClaimCheckStore
 
         var key = ClaimCheckKey.Compute(payload, contentType);
 
-        using var stream = new MemoryStream(payload.ToArray(), writable: false);
-        var request = new PutObjectRequest {
-            BucketName = _bucketName,
-            Key = key,
-            InputStream = stream,
-            ContentType = contentType,
-            AutoCloseStream = false,
-        };
+        var stream = new MemoryStream(payload.ToArray(), writable: false);
+#if NETSTANDARD2_0
+        using(stream)
+#else
+        await using (stream)
+#endif
+        {
+            var request = new PutObjectRequest {
+                BucketName = _bucketName,
+                Key = key,
+                InputStream = stream,
+                ContentType = contentType,
+                AutoCloseStream = false,
+            };
 
-        await _client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
+            await _client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
+        }
 
         return key;
     }
@@ -59,13 +66,19 @@ public sealed class AmazonS3ClaimCheckStore : IClaimCheckStore, IClaimCheckStore
             using var response = await _client.GetObjectAsync(
                 new GetObjectRequest { BucketName = _bucketName, Key = key },
                 cancellationToken).ConfigureAwait(false);
-            using var payload = new MemoryStream();
+            var payload = new MemoryStream();
+#if NETSTANDARD2_0
+            using(payload)
+#else
+            await using (payload)
+#endif
+            {
+                await response.ResponseStream.CopyToAsync(payload, 81920, cancellationToken).ConfigureAwait(false);
 
-            await response.ResponseStream.CopyToAsync(payload, 81920, cancellationToken).ConfigureAwait(false);
-
-            return new ClaimCheckPayload(
-                payload.ToArray(),
-                response.Headers.ContentType ?? "application/octet-stream");
+                return new ClaimCheckPayload(
+                    payload.ToArray(),
+                    response.Headers.ContentType ?? "application/octet-stream");
+            }
         }
         catch(AmazonS3Exception exception) when(exception.StatusCode is HttpStatusCode.NotFound) {
             return null;

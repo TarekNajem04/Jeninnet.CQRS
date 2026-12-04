@@ -62,7 +62,7 @@ public sealed class AwsTransportTests : TransportContractTests {
         var prefix = UniquePrefix();
 
         return Task.FromResult<IMessageTransport>(new AwsTransport(
-            Options.Create(CreateOptions(prefix)),
+            Options.Create(CreateOptions()),
             serializer,
             handlers,
             new TransportNamingConvention(prefix),
@@ -77,7 +77,7 @@ public sealed class AwsTransportTests : TransportContractTests {
         var probe = new TransportProbe();
         var claimChecks = CreateClaimChecks();
         IMessageTransport transport = new AwsTransport(
-            Options.Create(CreateOptions(prefix)),
+            Options.Create(CreateOptions()),
             CreateSerializer(),
             [probe],
             new TransportNamingConvention(prefix),
@@ -106,7 +106,7 @@ public sealed class AwsTransportTests : TransportContractTests {
         // Arrange
         RequireDocker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.VisibilityTimeout = TimeSpan.FromSeconds(1);
         options.VisibilityRenewalInterval = TimeSpan.FromMilliseconds(250);
         var claimChecks = CreateClaimChecks();
@@ -157,7 +157,7 @@ public sealed class AwsTransportTests : TransportContractTests {
         // Arrange
         RequireDocker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.UseFifo = true;
         var probe = new TransportProbe();
         IMessageTransport transport = new AwsTransport(
@@ -230,7 +230,7 @@ public sealed class AwsTransportTests : TransportContractTests {
         MSTestAssertions.That(() => thrown.Should().BeOfType<ArgumentOutOfRangeException>());
     }
 
-    private static AwsTransportOptions CreateOptions(string prefix) {
+    private static AwsTransportOptions CreateOptions() {
         var options = new AwsTransportOptions {
             Region = "us-east-1",
             ServiceUrl = _serviceUrl ?? throw new InvalidOperationException("The LocalStack container is not available."),

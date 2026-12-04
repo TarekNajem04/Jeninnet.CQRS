@@ -22,8 +22,10 @@
 		-->
         <!--
             1591,1701,1702,1016,2012: as before.
+            NETSDK1187: external Jeninnet.Assertions 1.2.0 package ships qps-Ploc resource
+            metadata; no newer package version is available. Suppressed until upstream fixes it.
         -->
-        <NoWarn>$(NoWarn);1701;1702;1016;2012</NoWarn>
+        <NoWarn>$(NoWarn);1701;1702;1016;2012;NETSDK1187</NoWarn>
 
         <!--
 		  https://www.tabsoverspaces.com/233608-stopping-msbuild-appending-targetframework-to-outputpath

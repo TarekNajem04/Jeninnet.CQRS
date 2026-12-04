@@ -10,7 +10,6 @@ namespace Jeninnet.CQRS.Transport.Aws;
 internal sealed class SqsQueueConsumer( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
     AmazonSQSClient client,
     string queueUrl,
-    IMessageSerializer serializer,
     ClaimCheckPolicy claimChecks,
     AwsTransportOptions options,
     TransportTopology topology,
@@ -18,7 +17,6 @@ internal sealed class SqsQueueConsumer( // NOSONAR: Public options/records inten
     ReceiveFilterPipeline? receivePipeline = null) {
     private readonly AmazonSQSClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly string _queueUrl = queueUrl ?? throw new ArgumentNullException(nameof(queueUrl));
-    private readonly IMessageSerializer _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
     private readonly ClaimCheckPolicy _claimChecks = claimChecks ?? throw new ArgumentNullException(nameof(claimChecks));
     private readonly AwsTransportOptions _options = options ?? throw new ArgumentNullException(nameof(options));
     private readonly TransportTopology _topology = topology ?? throw new ArgumentNullException(nameof(topology));
@@ -73,7 +71,6 @@ internal sealed class SqsQueueConsumer( // NOSONAR: Public options/records inten
                 _topology,
                 ReadTimestamp(message),
                 _claimChecks,
-                _serializer,
                 cancellationToken).ConfigureAwait(false);
         }
         catch {

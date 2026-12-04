@@ -91,7 +91,9 @@ public class DistributedCachingBehaviorTests {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var executions = 0;
 
-        async Task<string> handler(CacheableQuery _, CancellationToken cancellationToken) {
+        async Task<string> handler(CacheableQuery query, CancellationToken cancellationToken) {
+            _ = query;
+            _ = cancellationToken;
             Interlocked.Increment(ref executions);
             entered.TrySetResult();
             await release.Task.ConfigureAwait(false);

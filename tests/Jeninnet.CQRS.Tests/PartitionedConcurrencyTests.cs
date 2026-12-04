@@ -47,7 +47,7 @@ public class PartitionedConcurrencyTests {
         var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task<string> Tracked(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Tracked(KeyedCommand command, CancellationToken _) {
             tracker.Enter(command.Label);
 
             if(command.Label is "first") {
@@ -88,7 +88,7 @@ public class PartitionedConcurrencyTests {
         var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task<string> Tracked(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Tracked(KeyedCommand command, CancellationToken _) {
             tracker.Enter(command.Label);
 
             if(command.Label is "first") {
@@ -129,7 +129,7 @@ public class PartitionedConcurrencyTests {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task<string> Tracked(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Tracked(KeyedCommand command, CancellationToken _) {
             tracker.Enter(command.Label);
             entered.TrySetResult();
             await release.Task.ConfigureAwait(false);
@@ -165,7 +165,7 @@ public class PartitionedConcurrencyTests {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task<string> Blocking(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Blocking(KeyedCommand command, CancellationToken _) {
             entered.TrySetResult();
             await release.Task.ConfigureAwait(false);
 
@@ -194,7 +194,7 @@ public class PartitionedConcurrencyTests {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task<string> Tracked(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Tracked(KeyedCommand command, CancellationToken _) {
             tracker.Enter(command.Label);
 
             if(command.Label is "holder") {
@@ -250,7 +250,7 @@ public class PartitionedConcurrencyTests {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var admitted = 0;
 
-        async Task<string> Tracked(KeyedCommand command, CancellationToken cancellationToken) {
+        async Task<string> Tracked(KeyedCommand command, CancellationToken _) {
             tracker.Enter(command.Label);
 
             if(Interlocked.Increment(ref admitted) <= 2) {

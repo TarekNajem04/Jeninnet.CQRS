@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Benchmarks;
 /// must never run, so this measures the hit path only.
 /// </summary>
 [MemoryDiagnoser]
-public class CacheHitBenchmarks {
+public class CacheHitBenchmarks : IDisposable {
     private MemoryCache _cache = null!;
     private CachingBehavior<CacheablePing, string> _behavior = null!;
     private readonly CacheablePing _query = new();
@@ -24,7 +24,13 @@ public class CacheHitBenchmarks {
     }
 
     [GlobalCleanup]
-    public void Cleanup() => _cache.Dispose();
+    public void Cleanup() => Dispose();
+
+    /// <summary>Disposes the benchmark cache.</summary>
+    public void Dispose() {
+        _cache.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [Benchmark]
     public Task<string> CacheHit() => _behavior.HandleAsync(_query, Miss, default);

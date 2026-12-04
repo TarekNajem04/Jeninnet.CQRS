@@ -23,12 +23,12 @@ internal sealed record AwsTransportBody(
 
 /// <summary>Encodes and decodes the SQS/SNS body, enforcing the AWS payload ceiling.</summary>
 internal static class AwsMessageCodec {
-    internal const string DeliveryModeHeader = "x-cqrs-delivery-mode";
-    internal const string MessageIdHeader = "x-message-id";
-    internal const string CorrelationHeader = "x-correlation-id";
-    internal const string CausationHeader = "x-causation-id";
-    internal const string TenantHeader = "x-tenant-id";
-    internal const string PartitionKeyHeader = "x-partition-key";
+    internal const string DELIVERY_MODE_HEADER = "x-cqrs-delivery-mode";
+    internal const string MESSAGE_ID_HEADER = "x-message-id";
+    internal const string CORRELATION_HEADER = "x-correlation-id";
+    internal const string CAUSATION_HEADER = "x-causation-id";
+    internal const string TENANT_HEADER = "x-tenant-id";
+    internal const string PARTITION_KEY_HEADER = "x-partition-key";
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -66,7 +66,6 @@ internal static class AwsMessageCodec {
         TransportTopology topology,
         DateTimeOffset timestamp,
         ClaimCheckPolicy claimChecks,
-        IMessageSerializer serializer,
         CancellationToken cancellationToken) {
         var decoded = JsonSerializer.Deserialize<AwsTransportBody>(body, _json)
             ?? throw new InvalidOperationException("The AWS message body is empty or corrupt.");
@@ -78,7 +77,7 @@ internal static class AwsMessageCodec {
         var headers = decoded.Headers is null
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : decoded.Headers.ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal);
-        var deliveryMode = headers.TryGetValue(DeliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
+        var deliveryMode = headers.TryGetValue(DELIVERY_MODE_HEADER, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
             ? TransportDeliveryMode.Send
             : TransportDeliveryMode.Publish;
         var messageType = TransportHeaders.GetMessageType(headers) ?? decoded.MessageType;

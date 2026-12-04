@@ -70,7 +70,7 @@ public sealed class SnsTransport : IMessageTransport, IAsyncDisposable, IDisposa
                     await EnsureSubscriptionAsync(sns, sqs, topicArn, queueUrl, queueArn, cancellationToken).ConfigureAwait(false);
 
                     var topology = new TransportTopology(topicName, queueName, topicName, topicName);
-                    var consumer = new SqsQueueConsumer(sqs, queueUrl, _core.Serializer, _core.ClaimChecks, _core.Options, topology, _core.Handlers[index], _core.ReceivePipeline);
+                    var consumer = new SqsQueueConsumer(sqs, queueUrl, _core.ClaimChecks, _core.Options, topology, _core.Handlers[index], _core.ReceivePipeline);
                     loops.Add(Task.Run(() => consumer.RunAsync(lifetime.Token), CancellationToken.None));
                 }
             }
@@ -333,3 +333,4 @@ public sealed class SnsTransport : IMessageTransport, IAsyncDisposable, IDisposa
         return _sns ?? throw new InvalidOperationException("The SNS transport client is not available.");
     }
 }
+

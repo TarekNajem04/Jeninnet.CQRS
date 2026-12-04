@@ -406,8 +406,8 @@ dotnet_naming_style.async_method.capitalization = pascal_case
 
 dotnet_naming_style.constant_all_upper.required_prefix = 
 dotnet_naming_style.constant_all_upper.required_suffix = 
-dotnet_naming_style.constant_all_upper.word_separator = _
-dotnet_naming_style.constant_all_upper.capitalization = all_upper
+dotnet_naming_style.constant_all_upper.word_separator = 
+dotnet_naming_style.constant_all_upper.capitalization = pascal_case
 csharp_prefer_static_anonymous_function = true:suggestion
 
 # ----------------------------------------------------------------------------

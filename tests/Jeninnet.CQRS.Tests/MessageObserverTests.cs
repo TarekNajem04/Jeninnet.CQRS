@@ -84,7 +84,7 @@ public sealed class MessageObserverTests {
                 current.EnableMeasurementEvents(instrument);
             }
         };
-        listener.SetMeasurementEventCallback<long>((instrument, value, _, _) => Interlocked.Add(ref faults, value));
+        listener.SetMeasurementEventCallback<long>((_, value, _, _) => Interlocked.Add(ref faults, value));
         listener.Start();
 
         var services = new ServiceCollection();

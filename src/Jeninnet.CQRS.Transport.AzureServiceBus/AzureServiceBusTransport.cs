@@ -19,12 +19,12 @@ namespace Jeninnet.CQRS.Transport.AzureServiceBus;
 /// detection is deliberately not relied on because idempotency is owned by CQRS.
 /// </remarks>
 public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposable, IDisposable {
-    private const string _messageIdHeader = "x-message-id";
-    private const string _correlationHeader = "x-correlation-id";
-    private const string _causationHeader = "x-causation-id";
-    private const string _tenantHeader = "x-tenant-id";
-    private const string _partitionKeyHeader = "x-partition-key";
-    private const string _deliveryModeHeader = "x-cqrs-delivery-mode";
+    private const string MessageIdHeader = "x-message-id";
+    private const string CorrelationIdHeader = "x-correlation-id";
+    private const string CausationIdHeader = "x-causation-id";
+    private const string TenantIdHeader = "x-tenant-id";
+    private const string PartitionKeyHeader = "x-partition-key";
+    private const string DeliveryModeHeader = "x-cqrs-delivery-mode";
 
     private readonly AzureServiceBusTransportOptions _options;
     private readonly IMessageTransportHandler[] _handlers;
@@ -415,22 +415,22 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
         }
 
         var messageType = TransportHeaders.GetMessageType(headers) ?? message.Subject ?? string.Empty;
-        var deliveryMode = headers.TryGetValue(_deliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
+        var deliveryMode = headers.TryGetValue(DeliveryModeHeader, out var mode) && string.Equals(mode, "send", StringComparison.Ordinal)
             ? TransportDeliveryMode.Send
             : TransportDeliveryMode.Publish;
-        var partitionKey = message.SessionId ?? (headers.TryGetValue(_partitionKeyHeader, out var partitionHeader) ? partitionHeader : null);
+        var partitionKey = message.SessionId ?? (headers.TryGetValue(PartitionKeyHeader, out var partitionHeader) ? partitionHeader : null);
         var topology = isQueue
             ? new TransportTopology(queue ?? string.Empty, queue ?? string.Empty, queue ?? string.Empty, queue ?? string.Empty)
             : new TransportTopology(topic ?? string.Empty, subscription ?? string.Empty, topic ?? string.Empty, topic ?? string.Empty);
 
         return new TransportEnvelope(
-            headers.TryGetValue(_messageIdHeader, out var messageId) && !StringCompat.IsNullOrWhiteSpace(messageId) ? messageId : message.MessageId ?? Guid.NewGuid().ToString("N"),
+            headers.TryGetValue(MessageIdHeader, out var messageId) && !StringCompat.IsNullOrWhiteSpace(messageId) ? messageId : message.MessageId ?? Guid.NewGuid().ToString("N"),
             messageType,
             message.ContentType ?? TransportHeaders.GetContentType(headers) ?? string.Empty,
             message.Body.ToArray(),
-            message.CorrelationId ?? (headers.TryGetValue(_correlationHeader, out var correlation) ? correlation : null),
-            headers.TryGetValue(_causationHeader, out var causation) ? causation : null,
-            headers.TryGetValue(_tenantHeader, out var tenant) ? tenant : null,
+            message.CorrelationId ?? (headers.TryGetValue(CorrelationIdHeader, out var correlation) ? correlation : null),
+            headers.TryGetValue(CausationIdHeader, out var causation) ? causation : null,
+            headers.TryGetValue(TenantIdHeader, out var tenant) ? tenant : null,
             partitionKey,
             message.EnqueuedTime,
             headers,

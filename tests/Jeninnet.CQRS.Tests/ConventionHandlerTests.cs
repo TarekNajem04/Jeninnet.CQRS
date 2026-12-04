@@ -120,7 +120,7 @@ public class ConventionHandlerTests {
 
         public int Calls { get; private set; }
 
-        public Task HandleAsync(ConventionVoidCommand command, CancellationToken cancellationToken) {
+        public Task HandleAsync(ConventionVoidCommand _, CancellationToken cancellationToken) {
             cancellationToken.ThrowIfCancellationRequested();
             Calls++;
 
@@ -158,7 +158,7 @@ public class ConventionHandlerTests {
 
         public int Calls { get; private set; }
 
-        public Task Handle(ConventionNotification notification) {
+        public Task Handle(ConventionNotification _) {
             Calls++;
 
             return Task.CompletedTask;
@@ -179,7 +179,7 @@ public class ConventionHandlerTests {
 
         public ContestedConventionHandler() => Last = this;
 
-        public Task<string> HandleAsync(ContestedCommand command) =>
+        public Task<string> HandleAsync(ContestedCommand _) =>
             Task.FromResult(_result);
     }
 
@@ -190,7 +190,7 @@ public class ConventionHandlerTests {
 
         public static MisleadingHelpers Instance { get; } = new();
 
-        public static Task HandleAsync(MisleadingCommand command) => Task.CompletedTask;
+        public static Task HandleAsync(MisleadingCommand _) => Task.CompletedTask;
 
         public Task<int> HandleAsync() => Task.FromResult(_bias);
 
@@ -200,7 +200,9 @@ public class ConventionHandlerTests {
             return Task.CompletedTask;
         }
 
+#pragma warning disable RCS1213, RCS1163 // Intentionally unused: proves convention scanner ignores non-conforming private signatures.
         private Task<Unit> HandleAsync(MisleadingCommand command, CancellationToken a, CancellationToken b) {
+#pragma warning restore RCS1213, RCS1163
             _ = a == b && _bias > 0;
 
             return Task.FromResult(Unit.Value);

@@ -21,11 +21,14 @@ public sealed record PersistedDeferredCommand(
 /// lines, and recovery asks the generated <see cref="IDeferredEnvelopeFactory"/> to rebuild each
 /// command. No <c>Type.GetType</c>, no <c>Activator</c>, no dynamic code.
 /// </summary>
-public sealed class FileDeferredStore(string path, IMessageSerializer serializer, IDeferredEnvelopeFactory factory) : IDeferredStore {
+public sealed class FileDeferredStore(string path, IMessageSerializer serializer, IDeferredEnvelopeFactory factory) : IDeferredStore, IDisposable {
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
     private readonly IMessageSerializer _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
     private readonly IDeferredEnvelopeFactory _factory = factory ?? throw new ArgumentNullException(nameof(factory));
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>Releases the synchronization gate.</summary>
+    public void Dispose() => _gate.Dispose();
 
     /// <inheritdoc />
     public async Task<string> StageAsync(IDeferredEnvelope envelope, CancellationToken cancellationToken = default) {
