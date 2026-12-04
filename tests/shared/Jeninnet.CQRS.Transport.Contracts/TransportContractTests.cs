@@ -70,7 +70,7 @@ public abstract class TransportContractTests {
         MSTestAssertions.That(() => envelope.Headers[TransportHeaders.MessageType].Should().Be(envelope.MessageType));
         MSTestAssertions.That(() => envelope.Headers[TransportHeaders.ContentType].Should().Be(serializer.ContentType));
         MSTestAssertions.That(() => string.IsNullOrWhiteSpace(envelope.ContentType).Should().BeFalse());
-        MSTestAssertions.That(() => (envelope.Timestamp == default(DateTimeOffset)).Should().BeFalse());
+        MSTestAssertions.That(() => (envelope.Timestamp == default).Should().BeFalse());
         MSTestAssertions.That(() => envelope.DeliveryMode.Should().Be(TransportDeliveryMode.Send));
         MSTestAssertions.That(() => envelope.MessageType.Should().Contain(nameof(TransportContractMessage)));
         MSTestAssertions.That(() => string.IsNullOrWhiteSpace(envelope.Topology.Exchange).Should().BeFalse());

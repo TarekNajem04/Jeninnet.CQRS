@@ -13,6 +13,7 @@ namespace Jeninnet.CQRS.Transport.Aws.Tests;
 /// when Docker is unavailable; CI runs them against LocalStack.
 /// </summary>
 [TestClass]
+[ResourceLock(WellKnownResources.EnvironmentVariables)]
 public sealed class AwsTransportTests : TransportContractTests {
     private static LocalStackContainer? _container;
     private static string? _serviceUrl;

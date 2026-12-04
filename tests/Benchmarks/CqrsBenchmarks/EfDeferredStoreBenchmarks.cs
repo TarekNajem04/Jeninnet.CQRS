@@ -16,6 +16,9 @@ public class EfDeferredStoreBenchmarks {
     private EfDeferredStore _store = null!;
     private DeferredEnvelope<Ping> _envelope = null!;
 
+    [BenchmarkCancellation]
+    public CancellationToken CancellationToken { get; set; }
+
     [GlobalSetup]
     public void Setup() {
         _file = Path.Combine(Path.GetTempPath(), $"cqrs-bench-{Guid.NewGuid():N}.db");

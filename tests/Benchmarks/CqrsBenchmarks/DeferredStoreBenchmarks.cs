@@ -14,6 +14,9 @@ public class DeferredStoreBenchmarks {
     private InMemoryDeferredStore _store = null!;
     private DeferredEnvelope<Ping> _envelope = null!;
 
+    [BenchmarkCancellation]
+    public CancellationToken CancellationToken { get; set; }
+
     [GlobalSetup]
     public void Setup() {
         _store = new InMemoryDeferredStore();
