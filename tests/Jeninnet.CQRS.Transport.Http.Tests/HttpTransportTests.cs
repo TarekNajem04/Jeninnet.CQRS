@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transport.Http.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// HTTP adapter tests: the shared transport contract against an in-memory TestServer endpoint,
 /// plus authentication failures and HMAC verification. The TestServer owns receive-side dispatch,

@@ -8,6 +8,9 @@
 `1.0.0-preview.2`, whose NuGet asset is `net10.0` only. The validation behavior and its
 `ISyncValidator` adapters cannot compile for `netstandard2.0` without that assembly.
 
+> Historical note: this ADR was written when the pin was `1.0.0-preview.2`. The current pin is
+> `1.0.0-preview.4`; the `net10.0`-only asset constraint is unchanged.
+
 ## Decision
 
 Keep `Jeninnet.CQRS.Validation` on `net10.0;net11.0`. Do not fork or reimplement the sibling

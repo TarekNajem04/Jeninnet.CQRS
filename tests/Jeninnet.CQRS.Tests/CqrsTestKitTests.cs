@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 [TestClass]
 public class CqrsTestKitTests {
     public TestContext? TestContext { get; set; }

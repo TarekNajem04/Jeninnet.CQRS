@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>A message used by the durable scheduler tests.</summary>
 /// <param name="Value">The payload value.</param>
 public sealed record ScheduledTestMessage(string Value);
@@ -107,25 +109,25 @@ public sealed class EfSchedulerTests {
         await host.Scheduler.ScheduleAsync(new ScheduledTestMessage("branches"), TimeSpan.Zero, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var listed = await store.ListAsync(cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(1, listed.Count);
-        Assert.AreEqual(1L, await store.CountDueAsync(now, cancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => listed.Count.Should().Be(1));
+        await MSTestAssertions.ThatAsync(async () => { (await store.CountDueAsync(now, cancellationToken).ConfigureAwait(false)).Should().Be(1L); }).ConfigureAwait(false);
 
         // Act: a stale owner cannot fail the row; the owner can.
         var leased = await store.LeaseDueAsync("worker-a", 10, now, TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(1, leased.Count);
+        MSTestAssertions.That(() => leased.Count.Should().Be(1));
         var key = leased[0].Message.Key;
         var version = leased[0].Message.Version;
 
-        Assert.IsFalse(await store.FailAsync(key, "other", version, new InvalidOperationException("boom"), 1, now.AddSeconds(5), cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.FailAsync("missing", "worker-a", version, new InvalidOperationException("boom"), 1, now, cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await store.FailAsync(key, "worker-a", version, new InvalidOperationException("boom"), 1, now.AddSeconds(5), cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(0L, await store.CountDueAsync(now, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.FailAsync(key, "other", version, new InvalidOperationException("boom"), 1, now.AddSeconds(5), cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.FailAsync("missing", "worker-a", version, new InvalidOperationException("boom"), 1, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.FailAsync(key, "worker-a", version, new InvalidOperationException("boom"), 1, now.AddSeconds(5), cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CountDueAsync(now, cancellationToken).ConfigureAwait(false)).Should().Be(0L); }).ConfigureAwait(false);
 
         // Assert: cancel is tenant/key scoped and missing rows are a no-op.
-        Assert.IsFalse(await store.CancelAsync("missing", cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await store.CancelAsync(key, cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(0, (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count);
-        Assert.AreEqual(0L, await store.CountDueAsync(now.AddDays(1), cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.CancelAsync("missing", cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CancelAsync(key, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CountDueAsync(now.AddDays(1), cancellationToken).ConfigureAwait(false)).Should().Be(0L); }).ConfigureAwait(false);
     }
 
     private static string NewDbFile() =>

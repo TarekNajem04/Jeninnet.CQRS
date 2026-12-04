@@ -7,6 +7,8 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-56 endpoint topology: immutable configuration, startup validation, per-endpoint filters,
 /// and the adapter-facing registry that carries prefetch/concurrency to every transport.

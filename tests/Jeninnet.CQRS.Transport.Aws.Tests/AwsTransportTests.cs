@@ -7,6 +7,8 @@
 
 namespace Jeninnet.CQRS.Transport.Aws.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// AWS adapter tests: shared contract, claim-check handoff at the SQS payload cap, visibility
 /// extension, FIFO ordering, DI/mode, and options validation. Container tests become inconclusive

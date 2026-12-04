@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// The three background pruners: inbox, jobs, and request inbox. Each must perform one prune pass
 /// on its configured interval and stop cleanly when the host shuts down.
@@ -33,7 +35,7 @@ public sealed class PruningServiceTests {
             await service.StopAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        Assert.IsTrue(store.PruneCalls >= 1);
+        MSTestAssertions.That(() => (store.PruneCalls >= 1).Should().BeTrue());
     }
 
     [TestMethod]
@@ -54,7 +56,7 @@ public sealed class PruningServiceTests {
             await service.StopAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        Assert.IsTrue(store.PruneCalls >= 1);
+        MSTestAssertions.That(() => (store.PruneCalls >= 1).Should().BeTrue());
     }
 
     [TestMethod]
@@ -75,7 +77,7 @@ public sealed class PruningServiceTests {
             await service.StopAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        Assert.IsTrue(inbox.PruneCalls >= 1);
+        MSTestAssertions.That(() => (inbox.PruneCalls >= 1).Should().BeTrue());
     }
 
     private sealed class FakeInboxStore : IInboxStore {

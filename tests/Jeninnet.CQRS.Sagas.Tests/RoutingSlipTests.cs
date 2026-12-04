@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-58 routing slips: ordered steps, reverse compensation, retry/timeout policy, compensation
 /// dead-lettering, and definition validation. The file-backed restart test lives in the EF suite.

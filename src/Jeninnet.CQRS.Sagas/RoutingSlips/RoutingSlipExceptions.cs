@@ -11,6 +11,30 @@ namespace Jeninnet.CQRS.RoutingSlips;
 /// exists. The slip is not compensated; resume or inspect the durable row explicitly.
 /// </summary>
 public sealed class RoutingSlipConcurrencyException : InvalidOperationException {
+    /// <summary>Initializes an exception with no slip identity or version details.</summary>
+    public RoutingSlipConcurrencyException()
+        : this(string.Empty, -1, -1) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public RoutingSlipConcurrencyException(string? message)
+        : base(message) {
+        SlipId = string.Empty;
+        ExpectedVersion = -1;
+        ActualVersion = -1;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public RoutingSlipConcurrencyException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        SlipId = string.Empty;
+        ExpectedVersion = -1;
+        ActualVersion = -1;
+    }
+
     /// <summary>Initializes the exception for a lost version race.</summary>
     /// <param name="slipId">The slip id.</param>
     /// <param name="expectedVersion">The version the writer expected.</param>
@@ -39,6 +63,32 @@ public sealed class RoutingSlipConcurrencyException : InvalidOperationException 
 /// failures available without reflection.
 /// </summary>
 public sealed class RoutingSlipStepFailedException : InvalidOperationException {
+    /// <summary>Initializes an exception with no slip or step details.</summary>
+    public RoutingSlipStepFailedException()
+        : this(string.Empty, string.Empty, string.Empty, string.Empty) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public RoutingSlipStepFailedException(string? message)
+        : base(message) {
+        SlipId = string.Empty;
+        StepName = string.Empty;
+        OriginalErrorType = string.Empty;
+        OriginalErrorMessage = string.Empty;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public RoutingSlipStepFailedException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        SlipId = string.Empty;
+        StepName = string.Empty;
+        OriginalErrorType = string.Empty;
+        OriginalErrorMessage = string.Empty;
+    }
+
     /// <summary>Initializes the exception from persisted error fields.</summary>
     /// <param name="slipId">The slip id.</param>
     /// <param name="stepName">The failed step.</param>
@@ -70,6 +120,39 @@ public sealed class RoutingSlipStepFailedException : InvalidOperationException {
 /// carry the execution error and the compensation error so the dead-letter row is actionable.
 /// </summary>
 public sealed class RoutingSlipCompensationException : InvalidOperationException {
+    /// <summary>Initializes an exception with no slip or step details.</summary>
+    public RoutingSlipCompensationException()
+        : this(
+            string.Empty,
+            string.Empty,
+            new InvalidOperationException(),
+            string.Empty,
+            new InvalidOperationException()) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public RoutingSlipCompensationException(string? message)
+        : base(message) {
+        SlipId = string.Empty;
+        FailedStep = string.Empty;
+        ExecutionError = new InvalidOperationException();
+        CompensationStep = string.Empty;
+        CompensationError = new InvalidOperationException();
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public RoutingSlipCompensationException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        SlipId = string.Empty;
+        FailedStep = string.Empty;
+        ExecutionError = new InvalidOperationException();
+        CompensationStep = string.Empty;
+        CompensationError = new InvalidOperationException();
+    }
+
     /// <summary>Initializes the exception with both errors.</summary>
     /// <param name="slipId">The slip id.</param>
     /// <param name="failedStep">The step whose execution failed.</param>

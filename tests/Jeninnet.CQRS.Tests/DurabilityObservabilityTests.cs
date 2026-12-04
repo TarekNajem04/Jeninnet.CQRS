@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-31 gauges: real store values with a store-type tag, and no
 /// instruments at all when no durability store is registered.

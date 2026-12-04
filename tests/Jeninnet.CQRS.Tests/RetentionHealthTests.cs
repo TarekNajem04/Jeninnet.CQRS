@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>CQRS-64 retention health: degraded before the first sweep, healthy after one succeeds.</summary>
 [TestClass]
 public sealed class RetentionHealthTests {

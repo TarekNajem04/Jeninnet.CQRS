@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -8,8 +8,8 @@
 namespace Jeninnet.CQRS.Benchmarks;
 
 public class RegistrationBenchmarks {
-    private IServiceCollection _services;
-    private CqrsOptions _options;
+    private IServiceCollection _services = null!;
+    private CqrsOptions _options = null!;
 
     [GlobalSetup]
     public void Setup() {
@@ -38,11 +38,11 @@ public class RegistrationBenchmarks {
 
 // Dummy handlers to ensure the generator has something to find
 public record DummyCommand1 : ICommand<Unit>;
-public class DummyHandler1 : ICommandHandler<DummyCommand1> {
-    public Task<Unit> HandleAsync(DummyCommand1 req, CancellationToken ct) => Task.FromResult(Unit.Default);
+public class DummyHandler1 : ICommandHandler<DummyCommand1, Unit> {
+    public Task<Unit> HandleAsync(DummyCommand1 request, CancellationToken cancellationToken) => Task.FromResult(Unit.Value);
 }
 
 public record DummyQuery1 : IQuery<string>;
 public class DummyHandlerQ1 : IQueryHandler<DummyQuery1, string> {
-    public Task<string> HandleAsync(DummyQuery1 req, CancellationToken ct) => Task.FromResult("Success");
+    public Task<string> HandleAsync(DummyQuery1 request, CancellationToken cancellationToken) => Task.FromResult("Success");
 }

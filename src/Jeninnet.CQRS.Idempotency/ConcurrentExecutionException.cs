@@ -11,6 +11,28 @@ namespace Jeninnet.CQRS.Idempotency;
 /// executing (fail-fast mode) or the bounded wait elapsed without a stored response.
 /// </summary>
 public sealed class ConcurrentExecutionException : Exception {
+    /// <summary>Initializes an exception without a specific idempotency key.</summary>
+    public ConcurrentExecutionException()
+        : this(string.Empty, null, "The idempotent command could not obtain its execution lease.") {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public ConcurrentExecutionException(string? message)
+        : base(message) {
+        IdempotencyKey = string.Empty;
+        Owner = null;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public ConcurrentExecutionException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        IdempotencyKey = string.Empty;
+        Owner = null;
+    }
+
     /// <summary>Initializes the exception with a descriptive message.</summary>
     /// <param name="idempotencyKey">The key whose lease is busy.</param>
     /// <param name="owner">The current owner, when known.</param>

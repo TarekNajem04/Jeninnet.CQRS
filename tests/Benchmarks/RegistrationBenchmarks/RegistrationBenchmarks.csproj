@@ -4,16 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>Enable</Nullable>
+    <IsPackable>false</IsPackable>
     <IsCqrsSourceGenerated>true</IsCqrsSourceGenerated>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.1" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
-    <ProjectReference Include="..\..\..\src\Jeninnet.CQRS.Generators\Jeninnet.CQRS.Generators.csproj" />
+    <ProjectReference Include="..\..\..\src\Jeninnet.CQRS.Generators\Jeninnet.CQRS.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

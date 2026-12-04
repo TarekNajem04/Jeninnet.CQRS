@@ -20,6 +20,9 @@ public readonly record struct JobRunResult(int Leased, int Succeeded, int Failed
 /// the retry/backoff policy. Terminal failures are dead-lettered.
 /// </summary>
 public sealed class JobWorker : BackgroundService {
+    private static readonly Action<ILogger, Exception?> _loopFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(1, "JobLoopFailed"), "Job poll failed; the next tick retries.");
+
     private readonly IJobStore _store;
     private readonly IServiceScopeFactory _scopes;
     private readonly JobHandlerRegistry _handlers;
@@ -29,6 +32,7 @@ public sealed class JobWorker : BackgroundService {
     private readonly JobMetrics _metrics;
     private readonly IDeadLetterStore _deadLetters;
     private readonly TenantAccessor? _tenant;
+    private readonly ILogger<JobWorker>? _logger;
     private readonly string _owner;
 
     /// <summary>Initializes the worker.</summary>
@@ -41,6 +45,7 @@ public sealed class JobWorker : BackgroundService {
     /// <param name="metrics">The job instruments.</param>
     /// <param name="deadLetters">Receives jobs that exhaust their attempts.</param>
     /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
+    /// <param name="logger">Optional logger for retryable failures.</param>
     public JobWorker(
         IJobStore store,
         IServiceScopeFactory scopes,
@@ -50,7 +55,8 @@ public sealed class JobWorker : BackgroundService {
         TimeProvider clock,
         JobMetrics metrics,
         IDeadLetterStore deadLetters,
-        TenantAccessor? tenant = null) {
+        TenantAccessor? tenant = null,
+        ILogger<JobWorker>? logger = null) {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _handlers = handlers ?? throw new ArgumentNullException(nameof(handlers));
@@ -59,6 +65,7 @@ public sealed class JobWorker : BackgroundService {
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _deadLetters = deadLetters ?? throw new ArgumentNullException(nameof(deadLetters));
         _tenant = tenant;
+        _logger = logger;
         _options = Validate(options);
         _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
@@ -103,8 +110,11 @@ public sealed class JobWorker : BackgroundService {
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
                 return;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // A store or handler outage must not kill the host; the next poll retries.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
+                }
             }
 
             try {

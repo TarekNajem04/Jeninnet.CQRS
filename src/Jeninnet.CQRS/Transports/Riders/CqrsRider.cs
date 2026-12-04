@@ -69,6 +69,26 @@ public sealed record CqrsRiderRoute(Type MessageType, string RiderName);
 
 /// <summary>Reports a message type that has no rider route at send time.</summary>
 public sealed class CqrsRiderRoutingException : InvalidOperationException {
+    /// <summary>Initializes an exception without a specific message type.</summary>
+    public CqrsRiderRoutingException()
+        : this(typeof(object), "No rider route is configured for the message type.") {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The human-readable failure.</param>
+    public CqrsRiderRoutingException(string? message)
+        : base(message) {
+        MessageType = typeof(object);
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The human-readable failure.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public CqrsRiderRoutingException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        MessageType = typeof(object);
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="messageType">The unrouteable message type.</param>
     /// <param name="message">The human-readable failure.</param>
@@ -85,6 +105,26 @@ public sealed class CqrsRiderRoutingException : InvalidOperationException {
 /// problem instead of failing on the first one.
 /// </summary>
 public sealed class CqrsRiderConfigurationException : InvalidOperationException {
+    /// <summary>Initializes an exception with no findings.</summary>
+    public CqrsRiderConfigurationException()
+        : this([]) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public CqrsRiderConfigurationException(string? message)
+        : base(message) {
+        Findings = [];
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public CqrsRiderConfigurationException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        Findings = [];
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="findings">The validation findings.</param>
     public CqrsRiderConfigurationException(IReadOnlyList<string> findings)

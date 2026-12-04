@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-40 characterization on the durable store: atomic acquisition under parallel SQLite
 /// callers, cross-host waits over one file, owner-checked completion/renewal, and lease expiry

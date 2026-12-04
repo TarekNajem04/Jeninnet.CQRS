@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-63 rider model: a message reaches only its routed transport, incomplete routes fail at
 /// startup, the host starts in registration order, stops in reverse, and emits per-rider metrics.

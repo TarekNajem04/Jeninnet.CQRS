@@ -10,10 +10,15 @@ namespace Jeninnet.CQRS.RequestResponse;
 internal sealed class RequestInboxPruningService(
     IRequestInbox inbox,
     IOptions<RequestResponseOptions> options,
-    TimeProvider clock) : BackgroundService {
+    TimeProvider clock,
+    ILogger<RequestInboxPruningService>? logger = null) : BackgroundService {
+    private static readonly Action<ILogger, Exception?> _loopFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(1, "RequestInboxPruneFailed"), "Request inbox pruning failed; the next tick retries.");
+
     private readonly IRequestInbox _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
     private readonly TimeSpan _interval = (options ?? throw new ArgumentNullException(nameof(options))).Value.InboxPruneInterval;
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly ILogger<RequestInboxPruningService>? _logger = logger;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
@@ -28,8 +33,11 @@ internal sealed class RequestInboxPruningService(
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
                 return;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // The next prune tick retries; a store outage must not stop the host.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
+                }
             }
 
             try {

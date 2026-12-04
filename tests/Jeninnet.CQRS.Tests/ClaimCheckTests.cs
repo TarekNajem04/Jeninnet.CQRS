@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-28 core seams: the default JSON serializer preserves the
 /// historical payload shape, and the claim-check policy stages only payloads above the

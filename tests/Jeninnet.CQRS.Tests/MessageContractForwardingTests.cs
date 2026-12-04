@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-65 migration: the core assembly forwards the moved message types, so existing binaries
 /// and source naming `Jeninnet.CQRS.Interfaces.*` resolve to the contracts assembly.

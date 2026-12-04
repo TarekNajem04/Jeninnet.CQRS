@@ -17,6 +17,26 @@ public sealed record BatchDispatchFailure(int Index, Exception Error);
 /// <see cref="BatchDispatchResult{TResponse}.ThrowIfFailed"/>.
 /// </summary>
 public sealed class BatchDispatchException : Exception {
+    /// <summary>Initializes an exception with no failed items.</summary>
+    public BatchDispatchException()
+        : this([]) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public BatchDispatchException(string? message)
+        : base(message) {
+        Failures = [];
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public BatchDispatchException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        Failures = [];
+    }
+
     /// <summary>
     /// Initializes the exception from the failed items.
     /// </summary>

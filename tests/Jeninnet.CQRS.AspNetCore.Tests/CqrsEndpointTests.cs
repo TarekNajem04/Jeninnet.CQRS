@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.AspNetCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// End-to-end tests for CQRS-32 against a real TestServer host: command/void/query/stream
 /// round trips, JSON binding from body/route/query, and ProblemDetails mapping.

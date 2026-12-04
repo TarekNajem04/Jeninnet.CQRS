@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-31 health contributions: deferred backlog and outbox lag
 /// flip at the documented boundaries, and absent stores contribute no checks.

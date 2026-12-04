@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-56 consume pipeline: global and endpoint filters run in registration order before the
 /// handler, a rejecting filter drops the delivery, and retry/timeout policy applies inside the

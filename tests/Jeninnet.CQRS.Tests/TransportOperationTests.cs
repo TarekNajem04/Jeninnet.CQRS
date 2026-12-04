@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// The shared transport send/publish wrapper: observer ordering, fault reporting, and cancellation
 /// behavior must be identical for every broker.
@@ -42,7 +44,7 @@ public sealed class TransportOperationTests {
             },
             CancellationToken.None).ConfigureAwait(false);
 
-        Assert.AreEqual(1, calls);
+        MSTestAssertions.That(() => calls.Should().Be(1));
     }
 
     [TestMethod]
@@ -57,27 +59,30 @@ public sealed class TransportOperationTests {
             _ => Task.CompletedTask,
             CancellationToken.None).ConfigureAwait(false);
 
-        Assert.AreEqual(1, observer.Sending);
-        Assert.AreEqual(1, observer.Sent);
-        Assert.AreEqual(0, observer.Fault);
+        MSTestAssertions.That(() => observer.Sending.Should().Be(1));
+        MSTestAssertions.That(() => observer.Sent.Should().Be(1));
+        MSTestAssertions.That(() => observer.Fault.Should().Be(0));
     }
 
     [TestMethod]
     public async Task SendAsync_WhenTheBrokerFails_ReportsTheFaultAndRethrows() {
         var observer = new RecordingSendObserver();
 
-        var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            TransportOperation.SendAsync(
+        InvalidOperationException? error = null;
+        await MSTestAssertions.ThatAsync(async () => {
+            var result = await FluentActions.Awaiting(() => TransportOperation.SendAsync(
                 new MessageObserverInvoker(send: [observer]),
                 "message",
                 typeof(string),
                 CreateEnvelope(),
                 _ => throw new InvalidOperationException("broker failed"),
-                CancellationToken.None)).ConfigureAwait(false);
+                CancellationToken.None)).Should().ThrowExactlyAsync<InvalidOperationException>().ConfigureAwait(false);
+            error = result.Exception;
+        }).ConfigureAwait(false);
 
-        Assert.AreEqual("broker failed", error.Message);
-        Assert.AreEqual(1, observer.Fault);
-        Assert.AreEqual(0, observer.Sent);
+        MSTestAssertions.That(() => error!.Message.Should().Be("broker failed"));
+        MSTestAssertions.That(() => observer.Fault.Should().Be(1));
+        MSTestAssertions.That(() => observer.Sent.Should().Be(0));
     }
 
     [TestMethod]
@@ -86,16 +91,16 @@ public sealed class TransportOperationTests {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
-            TransportOperation.SendAsync(
+        await MSTestAssertions.ThatAsync(() =>
+            FluentActions.Awaiting(() => TransportOperation.SendAsync(
                 new MessageObserverInvoker(send: [observer]),
                 "message",
                 typeof(string),
                 CreateEnvelope(),
                 ct => throw new OperationCanceledException(ct),
-                cancellation.Token)).ConfigureAwait(false);
+                cancellation.Token)).Should().ThrowExactlyAsync<OperationCanceledException>()).ConfigureAwait(false);
 
-        Assert.AreEqual(0, observer.Fault);
+        MSTestAssertions.That(() => observer.Fault.Should().Be(0));
     }
 
     [TestMethod]
@@ -110,27 +115,30 @@ public sealed class TransportOperationTests {
             _ => Task.CompletedTask,
             CancellationToken.None).ConfigureAwait(false);
 
-        Assert.AreEqual(1, observer.Publishing);
-        Assert.AreEqual(1, observer.Published);
-        Assert.AreEqual(0, observer.Fault);
+        MSTestAssertions.That(() => observer.Publishing.Should().Be(1));
+        MSTestAssertions.That(() => observer.Published.Should().Be(1));
+        MSTestAssertions.That(() => observer.Fault.Should().Be(0));
     }
 
     [TestMethod]
     public async Task PublishAsync_WhenTheBrokerFails_ReportsTheFaultAndRethrows() {
         var observer = new RecordingPublishObserver();
 
-        var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            TransportOperation.PublishAsync(
+        InvalidOperationException? error = null;
+        await MSTestAssertions.ThatAsync(async () => {
+            var result = await FluentActions.Awaiting(() => TransportOperation.PublishAsync(
                 new MessageObserverInvoker(publish: [observer]),
                 "message",
                 typeof(string),
                 CreateEnvelope(),
                 _ => throw new InvalidOperationException("broker failed"),
-                CancellationToken.None)).ConfigureAwait(false);
+                CancellationToken.None)).Should().ThrowExactlyAsync<InvalidOperationException>().ConfigureAwait(false);
+            error = result.Exception;
+        }).ConfigureAwait(false);
 
-        Assert.AreEqual("broker failed", error.Message);
-        Assert.AreEqual(1, observer.Fault);
-        Assert.AreEqual(0, observer.Published);
+        MSTestAssertions.That(() => error!.Message.Should().Be("broker failed"));
+        MSTestAssertions.That(() => observer.Fault.Should().Be(1));
+        MSTestAssertions.That(() => observer.Published.Should().Be(0));
     }
 
     private sealed class RecordingSendObserver : ISendObserver {

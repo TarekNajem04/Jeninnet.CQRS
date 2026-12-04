@@ -12,6 +12,30 @@ namespace Jeninnet.CQRS.Versioning;
 /// dead-letter entry instead of dropping the row.
 /// </summary>
 public sealed class UnknownMessageVersionException : InvalidOperationException {
+    /// <summary>Initializes an exception with no message type or version details.</summary>
+    public UnknownMessageVersionException()
+        : this(typeof(object), 0, 0) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public UnknownMessageVersionException(string? message)
+        : base(message) {
+        MessageType = typeof(object);
+        StoredVersion = 0;
+        CurrentVersion = 0;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public UnknownMessageVersionException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        MessageType = typeof(object);
+        StoredVersion = 0;
+        CurrentVersion = 0;
+    }
+
     /// <summary>
     /// Initializes the exception.
     /// </summary>

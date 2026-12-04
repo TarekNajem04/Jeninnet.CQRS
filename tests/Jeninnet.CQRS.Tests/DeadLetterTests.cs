@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-26: a failing deferred command lands in the dead-letter
 /// store with its attempt count and error, replay re-stages it, success removes it, failure

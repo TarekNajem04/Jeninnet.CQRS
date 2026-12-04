@@ -10,4 +10,5 @@ global using Jeninnet.CQRS.Polyfills;
 global using Jeninnet.CQRS.Tenancy;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection.Extensions;
+global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;

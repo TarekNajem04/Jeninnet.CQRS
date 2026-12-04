@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transports.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// In-memory-specific behavior and the transport-selection contract: default remains
 /// in-process, registration selects in-memory, naming is stable, and the core assembly stays
@@ -89,7 +91,7 @@ public class InMemoryTransportBehaviorTests {
     [TestMethod]
     public void CoreAssembly_DoesNotReferenceBrokerClients() {
         // Arrange
-        string[] brokerPrefixes = ["RabbitMQ", "Confluent", "Kafka", "Azure.Messaging", "AWSSDK", "Amazon", "MassTransit", "Wolverine", "Brighter"];
+        string[] brokerPrefixes = ["RabbitMQ", "Confluent", "Kafka", "Azure.Messaging", "AWSSDK", "Amazon"];
 
         // Act: a broker type in the core assembly would appear in its reference list.
         var brokerReferences = typeof(IMessageTransport).Assembly

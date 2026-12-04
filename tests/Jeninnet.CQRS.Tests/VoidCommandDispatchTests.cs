@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-16: one-generic void handlers must dispatch, with the
 /// exact two-generic registration winning on conflict.

@@ -32,6 +32,26 @@ public static class MqttTransportHeaders {
 
 /// <summary>Thrown when the MQTT broker rejects a publish or subscription.</summary>
 public sealed class MqttTransportException : InvalidOperationException {
+    /// <summary>Initializes an exception with a generic broker failure.</summary>
+    public MqttTransportException()
+        : this("The MQTT broker rejected the operation.") {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The human-readable failure.</param>
+    public MqttTransportException(string? message)
+        : base(message) {
+        ReasonCode = null;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The human-readable failure.</param>
+    /// <param name="innerException">The underlying failure, when available.</param>
+    public MqttTransportException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        ReasonCode = null;
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="message">The human-readable failure.</param>
     /// <param name="reasonCode">The broker reason code, when available.</param>

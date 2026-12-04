@@ -1,6 +1,6 @@
 # Jeninnet.CQRS
 
-**Current preview:** `1.0.0-preview.1` (2026-11-22).
+**Current preview:** `1.0.0-preview.2` (2026-12-04).
 
 Source-generated CQRS for .NET: zero-reflection dispatch, durable deferred delivery, a
 dead-letter store with replay, a notification outbox with transport relay workers, explicit saga

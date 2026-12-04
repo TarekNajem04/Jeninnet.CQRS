@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transport.SignalR.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// SignalR adapter tests: the shared transport contract against an in-memory hub, reconnect after
 /// a real Kestrel hub restart, and client registration. Long polling is used against TestServer

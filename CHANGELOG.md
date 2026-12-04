@@ -2,7 +2,7 @@
 
 All notable changes to the Jeninnet.CQRS solution are documented here.
 
-The format is inspired by Keep a Changelog. `1.0.0-preview.1` is the first public preview release
+The format is inspired by Keep a Changelog. `1.0.0-preview.2` is the latest public preview release
 and is not a stable release declaration. Changes after this preview are tracked under
 `[Unreleased]` until they ship.
 
@@ -12,8 +12,49 @@ and is not a stable release declaration. Changes after this preview are tracked 
 
 | Version | Status |
 |---|---|
-| `1.0.0-preview.1` | Current preview, prepared 2026-11-22 (first public release) |
+| `1.0.0-preview.2` | Current preview, prepared 2026-12-04 |
+| `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
+
+---
+
+## [1.0.0-preview.2] - 2026-12-04
+
+**Status:** Current preview. Dependency, analyzer, and test-infrastructure maintenance; no new
+feature scope and no breaking source-level changes.
+
+### Dependencies and tooling
+
+- Refreshed the AWS SDK packages: `AWSSDK.S3` 4.1.3.1, `AWSSDK.SimpleNotificationService`
+  4.1.0.3, and `AWSSDK.SQS` 4.1.0.3.
+- Moved `Jeninnet.Validation` and `Jeninnet.Validation.Abstractions` to `1.0.0-preview.4`.
+- Added Roslynator 5.0.1 analyzers centrally with `PrivateAssets="all"`; package references stay
+  versionless under central package management.
+- Verified every GitHub Actions reference against its upstream release; no workflow change was
+  required.
+
+### Analyzer and compiler cleanliness
+
+- Fixed every `RCS1075` empty-`Exception` catch at source by logging or narrowing the failure path.
+- Added the standard constructors required by `RCS1194` while preserving each exception type's
+  message and invariants; existing justified local suppressions remain documented.
+- Cleared the remaining compiler warnings, including nullable dereferences in tests. The full
+  Release rebuild reports 0 warnings and 0 errors.
+
+### Test infrastructure
+
+- Migrated MSTest `Assert.*` calls to `Jeninnet.Assertions`; `Assert.Inconclusive` remains where a
+  test needs an explicit inconclusive result.
+- Moved shared non-runnable contract suites under `tests/shared/` so they are linked instead of
+  executed twice.
+- Renamed the camelCase envelope test around the wire contract it proves; public tests no longer
+  name other libraries.
+
+### Repository hygiene
+
+- Kept maintainer-only evidence and comparisons in the local `private/` workspace; the public tree
+  and ignore rules contain no maintainer-only paths.
+- Paused external contributions during stabilization; see `CONTRIBUTING.md`.
 
 ---
 
@@ -289,7 +330,7 @@ packages, 68/68 tasks `DONE`, full build/test/docs/AOT/pack gates green.
   transport.
 - Newtonsoft uses the same camelCase web contract as `System.Text.Json`; MessagePack defaults to
   the standard resolver with source-generated formatters for AOT. A compatibility test round-trips
-  the default JSON payload through a MassTransit-shaped envelope. Progress: `CQRS-46`.
+  the default JSON payload through a camelCase wire envelope. Progress: `CQRS-46`.
 
 ### Transport outbox relay (`Jeninnet.CQRS` outbox)
 
@@ -394,7 +435,7 @@ packages, 68/68 tasks `DONE`, full build/test/docs/AOT/pack gates green.
 
 ### Kafka transport (`Jeninnet.CQRS.Transport.Kafka`)
 
-- New transport package on Confluent.Kafka 2.16: topic-per-message-type, explicit topic creation,
+- New Kafka transport package: topic-per-message-type, explicit topic creation,
   keyed partitioning for per-aggregate ordering, one consumer group per handler, manual commits
   only after handler success, manual-commit redelivery, producer idempotence, and the shared
   transport contract suite against a Testcontainers Kafka broker. At-least-once is documented;

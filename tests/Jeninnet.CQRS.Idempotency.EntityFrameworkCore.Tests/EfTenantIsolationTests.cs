@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-52 on EF Core: a tenant-scoped context cannot read another
 /// tenant's rows, caller-supplied keys are composite with the tenant, and outbox rows retain

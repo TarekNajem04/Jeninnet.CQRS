@@ -11,6 +11,32 @@ namespace Jeninnet.CQRS.RequestResponse;
 /// already been removed by the client.
 /// </summary>
 public sealed class RequestTimeoutException : TimeoutException {
+    /// <summary>Initializes an exception with no request details.</summary>
+    public RequestTimeoutException()
+        : this(string.Empty, typeof(object), typeof(object), TimeSpan.Zero) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public RequestTimeoutException(string? message)
+        : base(message) {
+        RequestId = string.Empty;
+        RequestType = typeof(object);
+        ResponseType = typeof(object);
+        Timeout = TimeSpan.Zero;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public RequestTimeoutException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        RequestId = string.Empty;
+        RequestType = typeof(object);
+        ResponseType = typeof(object);
+        Timeout = TimeSpan.Zero;
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="requestId">The request correlation id.</param>
     /// <param name="requestType">The request type.</param>

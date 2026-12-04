@@ -22,6 +22,7 @@ namespace Jeninnet.CQRS.DeferredDelivery;
 /// <param name="relay">Executes each envelope. Never <see langword="null"/>.</param>
 /// <param name="deadLetters">Receives failures and owns replay removal. Never <see langword="null"/>.</param>
 /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
+/// <param name="logger">Optional logger for retryable bookkeeping failures.</param>
 public sealed class DeferredDispatcher(
     IServiceScopeFactory scopes,
     TimeProvider clock,
@@ -29,7 +30,13 @@ public sealed class DeferredDispatcher(
     IOptions<DeferredDeliveryOptions> options,
     IMessageRelay relay,
     IDeadLetterStore deadLetters,
-    TenantAccessor? tenant = null) : IDeferredDispatcher, IHostedService, IDisposable {
+    TenantAccessor? tenant = null,
+    ILogger<DeferredDispatcher>? logger = null) : IDeferredDispatcher, IHostedService, IDisposable {
+    private static readonly Action<ILogger, string, Exception?> _replayCleanupFailed =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "DeferredReplayCleanupFailed"), "Deferred replay {Key} completed but its dead-letter entry could not be removed.");
+    private static readonly Action<ILogger, string, Exception?> _deadLetterFailed =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(2, "DeferredDeadLetterFailed"), "Deferred {Key} failed and could not be dead-lettered; it stays staged for restart recovery.");
+
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly IDeferredStore _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -37,6 +44,7 @@ public sealed class DeferredDispatcher(
     private readonly IMessageRelay _relay = relay ?? throw new ArgumentNullException(nameof(relay));
     private readonly IDeadLetterStore _deadLetters = deadLetters ?? throw new ArgumentNullException(nameof(deadLetters));
     private readonly TenantAccessor? _tenant = tenant;
+    private readonly ILogger<DeferredDispatcher>? _logger = logger;
 
     private readonly Lock _sync = new();
     private readonly PriorityQueue<DeferredItem, (DateTimeOffset Due, long Sequence)> _queue = new();
@@ -387,8 +395,11 @@ public sealed class DeferredDispatcher(
         catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
             // Entry stays for the next replay.
         }
-        catch(Exception) {
+        catch(Exception exception) {
             // The command ran; only bookkeeping failed. Keep the pump alive.
+            if(_logger is not null) {
+                _replayCleanupFailed(_logger, replay.DeadLetterKey, exception);
+            }
         }
     }
 
@@ -407,8 +418,13 @@ public sealed class DeferredDispatcher(
         catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
             return;
         }
-        catch(Exception) {
-            return; // Dead-letter store unavailable: keep the staged entry for restart recovery.
+        catch(Exception deadLetterException) {
+            // Dead-letter store unavailable: keep the staged entry for restart recovery.
+            if(_logger is not null) {
+                _deadLetterFailed(_logger, item.Key, deadLetterException);
+            }
+
+            return;
         }
 
         await CompleteAsync(item.Key, stoppingToken).ConfigureAwait(false);

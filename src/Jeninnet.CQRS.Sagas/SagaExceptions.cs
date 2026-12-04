@@ -11,6 +11,32 @@ namespace Jeninnet.CQRS.Sagas;
 /// by <see cref="SagaOptions.MaxConcurrencyRetries"/>; external callers see the final failure.
 /// </summary>
 public sealed class SagaConcurrencyException : InvalidOperationException {
+    /// <summary>Initializes an exception with no saga identity or version details.</summary>
+    public SagaConcurrencyException()
+        : this(string.Empty, typeof(object), -1, -1) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public SagaConcurrencyException(string? message)
+        : base(message) {
+        SagaId = string.Empty;
+        StateType = typeof(object);
+        ExpectedVersion = -1;
+        ActualVersion = -1;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public SagaConcurrencyException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        SagaId = string.Empty;
+        StateType = typeof(object);
+        ExpectedVersion = -1;
+        ActualVersion = -1;
+    }
+
     /// <summary>Initializes the exception for a lost version race.</summary>
     /// <param name="sagaId">The correlation id.</param>
     /// <param name="stateType">The concrete state type.</param>
@@ -59,6 +85,26 @@ public sealed class SagaConcurrencyException : InvalidOperationException {
 /// id is a configuration error, not an ignorable out-of-order event.
 /// </summary>
 public sealed class SagaCorrelationException : InvalidOperationException {
+    /// <summary>Initializes an exception without a specific message type.</summary>
+    public SagaCorrelationException()
+        : this(typeof(object)) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public SagaCorrelationException(string? message)
+        : base(message) {
+        MessageType = typeof(object);
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public SagaCorrelationException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        MessageType = typeof(object);
+    }
+
     /// <summary>Initializes the exception for an empty correlation id.</summary>
     /// <param name="messageType">The event message type.</param>
     public SagaCorrelationException(Type messageType)

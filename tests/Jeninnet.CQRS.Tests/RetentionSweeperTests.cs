@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Retention sweeper control flow: disabled and policy-less sweeps, a busy lease, per-store
 /// isolation, cancellation between stores, and the hosted loop's failure handling.
@@ -41,9 +43,9 @@ public sealed class RetentionSweeperTests {
         var policyLessResults = await policyLess.SweepOnceAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(0, disabledResults.Count);
-        Assert.AreEqual(0, policyLessResults.Count);
-        Assert.AreEqual(0, lease.AcquireCalls);
+        MSTestAssertions.That(() => disabledResults.Count.Should().Be(0));
+        MSTestAssertions.That(() => policyLessResults.Count.Should().Be(0));
+        MSTestAssertions.That(() => lease.AcquireCalls.Should().Be(0));
     }
 
     [TestMethod]
@@ -63,9 +65,9 @@ public sealed class RetentionSweeperTests {
         var results = await sweeper.SweepOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(0, results.Count);
-        Assert.AreEqual(0, store.Calls);
-        Assert.IsNull(sweeper.Snapshot().LastAttemptUtc);
+        MSTestAssertions.That(() => results.Count.Should().Be(0));
+        MSTestAssertions.That(() => store.Calls.Should().Be(0));
+        MSTestAssertions.That(() => sweeper.Snapshot().LastAttemptUtc.Should().BeNull());
     }
 
     [TestMethod]
@@ -88,14 +90,14 @@ public sealed class RetentionSweeperTests {
         var snapshot = sweeper.Snapshot();
 
         // Assert: the healthy store still ran, the failure is visible, and the lease was released.
-        Assert.AreEqual(1, results.Count);
-        Assert.AreEqual("b", results[0].Store);
-        Assert.AreEqual(1, failing.Calls);
-        Assert.AreEqual(1, healthy.Calls);
-        Assert.IsNotNull(snapshot.LastAttemptUtc);
-        Assert.IsNull(snapshot.LastSuccessUtc);
-        Assert.AreEqual("a failed", snapshot.LastError);
-        Assert.IsTrue(lease.Released);
+        MSTestAssertions.That(() => results.Count.Should().Be(1));
+        MSTestAssertions.That(() => results[0].Store.Should().Be("b"));
+        MSTestAssertions.That(() => failing.Calls.Should().Be(1));
+        MSTestAssertions.That(() => healthy.Calls.Should().Be(1));
+        MSTestAssertions.That(() => snapshot.LastAttemptUtc.HasValue.Should().BeTrue());
+        MSTestAssertions.That(() => snapshot.LastSuccessUtc.Should().BeNull());
+        MSTestAssertions.That(() => snapshot.LastError.Should().Be("a failed"));
+        MSTestAssertions.That(() => lease.Released.Should().BeTrue());
     }
 
     [TestMethod]
@@ -114,9 +116,8 @@ public sealed class RetentionSweeperTests {
             NullLogger<RetentionSweeper>.Instance);
 
         // Act + Assert
-        _ = await Assert.ThrowsExactlyAsync<OperationCanceledException>(
-            () => sweeper.SweepOnceAsync(cancellation.Token)).ConfigureAwait(false);
-        Assert.IsTrue(lease.Released);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => sweeper.SweepOnceAsync(cancellation.Token)).Should().ThrowExactlyAsync<OperationCanceledException>()).ConfigureAwait(false);
+        MSTestAssertions.That(() => lease.Released.Should().BeTrue());
     }
 
     [TestMethod]
@@ -145,7 +146,7 @@ public sealed class RetentionSweeperTests {
         }
 
         // Assert
-        Assert.IsNotNull(sweeper.Snapshot().LastError);
+        MSTestAssertions.That(() => sweeper.Snapshot().LastError.Should().NotBeNull());
     }
 
     [TestMethod]
@@ -167,7 +168,7 @@ public sealed class RetentionSweeperTests {
         await sweeper.StopAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(0, store.Calls);
+        MSTestAssertions.That(() => store.Calls.Should().Be(0));
     }
 
     private static IOptions<RetentionOptions> CreateOptions(Action<RetentionOptions>? configure = null) {

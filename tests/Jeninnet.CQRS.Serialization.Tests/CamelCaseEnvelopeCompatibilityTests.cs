@@ -6,17 +6,19 @@
 //
 namespace Jeninnet.CQRS.Serialization.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
-/// MassTransit's System.Text.Json serializer uses camelCase web defaults and a shaped envelope.
-/// Our default JSON payload must survive that envelope unchanged, so a message produced by a
-/// MassTransit peer can be read here (and vice versa) without a translation layer.
+/// A representative camelCase JSON envelope contract uses camelCase web defaults and a shaped envelope.
+/// Our default JSON payload must survive that envelope unchanged, so a message produced by an
+/// external consumer can be read here (and vice versa) without a translation layer.
 /// </summary>
 [TestClass]
-public sealed class MassTransitCompatibilityTests {
+public sealed class CamelCaseEnvelopeCompatibilityTests {
     private static readonly JsonSerializerOptions _webJson = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The System.Text.Json shape MassTransit uses for its JSON envelope.</summary>
-    private sealed record MassTransitEnvelope(
+    /// <summary>The System.Text.Json shape a camelCase JSON envelope contract uses.</summary>
+    private sealed record CamelCaseEnvelope(
         string MessageId,
         string? CorrelationId,
         string ConversationId,
@@ -28,13 +30,13 @@ public sealed class MassTransitCompatibilityTests {
         IReadOnlyDictionary<string, string> Headers);
 
     [TestMethod]
-    public void OurJsonPayload_RoundTripsThroughAMassTransitShapedEnvelope() {
+    public void OurJsonPayload_RoundTripsThroughCamelCaseEnvelope() {
         // Arrange
         var serializer = new JsonMessageSerializer(Options.Create(new JsonMessageSerializerOptions()));
-        var message = new SerializationContractMessage("mass-transit", 42, "interop");
+        var message = new SerializationContractMessage("wire-contract", 42, "interop");
         var payload = serializer.Serialize(message, typeof(SerializationContractMessage));
         using var messageDocument = JsonDocument.Parse(payload);
-        var envelope = new MassTransitEnvelope(
+        var envelope = new CamelCaseEnvelope(
             Guid.NewGuid().ToString(),
             null,
             Guid.NewGuid().ToString(),
@@ -60,7 +62,7 @@ public sealed class MassTransitCompatibilityTests {
     }
 
     [TestMethod]
-    public void DefaultJsonPayload_UsesTheCamelCaseContractMassTransitExpects() {
+    public void DefaultJsonPayload_UsesTheCamelCaseContract() {
         // Arrange
         var serializer = new JsonMessageSerializer(Options.Create(new JsonMessageSerializerOptions()));
         var message = new SerializationContractMessage("camel", 1, null);

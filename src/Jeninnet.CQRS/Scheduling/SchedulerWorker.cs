@@ -24,6 +24,9 @@ public readonly record struct SchedulerBatchResult(int Leased, int Fired, int Re
 /// cron expression. A failed publish is retried with exponential backoff.
 /// </summary>
 public sealed class SchedulerWorker : BackgroundService {
+    private static readonly Action<ILogger, Exception?> _loopFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(1, "SchedulerLoopFailed"), "Scheduler poll failed; the next tick retries.");
+
     private readonly ISchedulerStore _store;
     private readonly IMessageTransport _transport;
     private readonly IMessageSerializerRegistry _serializers;
@@ -31,6 +34,7 @@ public sealed class SchedulerWorker : BackgroundService {
     private readonly TimeProvider _clock;
     private readonly SchedulerMetrics _metrics;
     private readonly TenantAccessor? _tenant;
+    private readonly ILogger<SchedulerWorker>? _logger;
     private readonly string _owner;
 
     /// <summary>Initializes the worker.</summary>
@@ -41,6 +45,7 @@ public sealed class SchedulerWorker : BackgroundService {
     /// <param name="clock">The clock used for due/backoff.</param>
     /// <param name="metrics">The scheduler instruments.</param>
     /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
+    /// <param name="logger">Optional logger for retryable failures.</param>
     public SchedulerWorker(
         ISchedulerStore store,
         IMessageTransport transport,
@@ -48,13 +53,15 @@ public sealed class SchedulerWorker : BackgroundService {
         IOptions<SchedulerOptions> options,
         TimeProvider clock,
         SchedulerMetrics metrics,
-        TenantAccessor? tenant = null) {
+        TenantAccessor? tenant = null,
+        ILogger<SchedulerWorker>? logger = null) {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _serializers = serializers ?? throw new ArgumentNullException(nameof(serializers));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _tenant = tenant;
+        _logger = logger;
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
         _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
@@ -171,8 +178,11 @@ public sealed class SchedulerWorker : BackgroundService {
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
                 return;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // A store or transport outage must not kill the host; the next poll retries.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
+                }
             }
 
             try {

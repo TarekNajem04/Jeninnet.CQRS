@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Serialization.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Versioned envelope metadata is broker-neutral: every transport writes the same headers, and
 /// consumers read them back with a legacy fallback for messages produced before standardization.

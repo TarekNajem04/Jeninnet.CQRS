@@ -18,10 +18,10 @@
 
 - [Full documentation](https://tareknajem04.github.io/Jeninnet.CQRS/)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
-- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.1.md)
+- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
-- **Status:** `1.0.0-preview.1` — first public preview, 2026-11-22. Pin the exact preview version.
+- **Status:** `1.0.0-preview.2` — maintenance preview, 2026-12-04. Pin the exact preview version.
 - **Features:** 31 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
@@ -45,8 +45,8 @@ FluentValidation, EF Core, and ASP.NET Core packages are framework-blocked with 
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS --version 1.0.0-preview.1
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.1
+dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
 ```
 
 Add behaviors a la carte (`Jeninnet.CQRS.Validation`, `.Caching`, `.Resilience`, `.Idempotency`, ...).

@@ -12,6 +12,28 @@ namespace Jeninnet.CQRS.Serialization;
 /// dead-letter the message with an actionable error instead of misparsing it.
 /// </summary>
 public sealed class UnknownContentTypeException : InvalidOperationException {
+    /// <summary>Initializes an exception with no registered content types.</summary>
+    public UnknownContentTypeException()
+        : this(string.Empty, []) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public UnknownContentTypeException(string? message)
+        : base(message) {
+        ContentType = string.Empty;
+        SupportedContentTypes = [];
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public UnknownContentTypeException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        ContentType = string.Empty;
+        SupportedContentTypes = [];
+    }
+
     /// <summary>Initializes the exception for an unknown wire content type.</summary>
     /// <param name="contentType">The normalized content type that was rejected.</param>
     /// <param name="supportedContentTypes">The content types the registry understands.</param>

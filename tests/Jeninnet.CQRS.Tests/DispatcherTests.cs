@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 [TestClass]
 public sealed class DispatcherTests {
     private IServiceProvider _provider = null!;

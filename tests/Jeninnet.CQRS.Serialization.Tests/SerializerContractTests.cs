@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Serialization.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// The only acceptance surface for a wire format: the same message round-trips, the declared
 /// content type is stable, and the serializer is safe to call repeatedly (singletons are shared).

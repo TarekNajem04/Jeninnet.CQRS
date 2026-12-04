@@ -20,13 +20,27 @@ summary.
 
 | Release line | Status | Scope |
 |---|---|---|
-| `1.0.0-preview.1` | **Current — prepared 2026-11-22** | First public preview: full feature set, 31 packages |
-| `1.0.0-preview.2` … `preview.N` | **Conditional** | Post-preview fixes and API feedback; no new scope |
+| `1.0.0-preview.2` | **Current — prepared 2026-12-04** | Dependency, analyzer, and test-infrastructure maintenance; no new scope |
+| `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
+| `1.0.0-preview.3` … `preview.N` | **Conditional** | Post-preview fixes and API feedback; no new scope |
 | `1.0.0-rc.1` … `rc.N` | **Conditional** | Release-candidate hardening; release-blocking fixes only |
 | `1.0.0` | **Planned** | Public-surface stabilization; compiled EF Core models; schema registry |
 | `1.1.0-preview.1` … `1.1.0` | **Planned** | Additive post-1.0 capabilities driven by adopter feedback |
 
-# 1.0.0-preview.1 — Current, prepared 2026-11-22
+# 1.0.0-preview.2 — Current, prepared 2026-12-04
+
+**Goal:** keep the first public preview current without changing scope. This preview refreshes
+dependency patches, adds a centralized analyzer baseline, clears every analyzer and compiler
+warning at source, and moves the test suite to `Jeninnet.Assertions`. Existing constructor calls
+remain source-compatible; the only public additions are exception constructors and optional logging
+parameters. As with any preview, binary compatibility between preview packages is not guaranteed.
+
+**Remaining after this preview:** collect API feedback; freeze the public surface for `1.0.0`;
+ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
+(`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
+`netstandard2.0` client split, `ADR-0011` MQTTnet 5); run the quarterly release audit.
+
+# 1.0.0-preview.1 — Published, 2026-11-22
 
 **Goal:** the first public preview of the complete feature set. It ships in-process dispatch and
 durability, validation/result adapters, sagas and scheduling,

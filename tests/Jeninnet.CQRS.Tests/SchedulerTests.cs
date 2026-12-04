@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>A message used by the scheduler characterization tests.</summary>
 /// <param name="Value">The payload value.</param>
 public sealed record ScheduledTestMessage(string Value);

@@ -55,7 +55,7 @@ by default to avoid duplicate retries per partition, not to promise exactly-once
 ## Tests and frameworks
 
 The package targets `net10.0`/`net11.0` because core does; the `netstandard2.0` asset arrives with
-`CQRS-53` (Confluent.Kafka already supports it). Integration tests use Testcontainers with
-`confluentinc/cp-kafka` and the shared `Jeninnet.CQRS.Transport.Contracts` suite, including
+`CQRS-53`. Integration tests use Testcontainers with
+a Kafka container image and the shared `Jeninnet.CQRS.Transport.Contracts` suite, including
 manual-commit/redelivery and per-key ordering tests. Tests become inconclusive when Docker is
 unavailable; CI runs them against a real broker.

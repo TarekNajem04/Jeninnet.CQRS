@@ -63,7 +63,7 @@
             Projects must NOT declare their own <Version>.
             AssemblyVersion and FileVersion stay numeric because they cannot carry a prerelease label.
         -->
-        <Version>1.0.0-preview.1</Version>
+        <Version>1.0.0-preview.2</Version>
         <FileVersion>1.0.0.0</FileVersion>
         <AssemblyVersion>1.0.0.0</AssemblyVersion>
         <PackageVersion>$(Version)</PackageVersion>
@@ -85,6 +85,12 @@
              .NET Framework targeting pack is not installed. PrivateAssets keeps it out of
              every package dependency group. -->
         <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net462" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+        <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all" />
+        <PackageReference Include="Roslynator.CodeAnalysis.Analyzers" PrivateAssets="all" />
+        <PackageReference Include="Roslynator.Formatting.Analyzers" PrivateAssets="all" />
     </ItemGroup>
 
     <ItemGroup>

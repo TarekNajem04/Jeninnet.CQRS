@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transport.Kafka.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Kafka adapter tests: the shared transport contract plus manual-commit redelivery, committed
 /// no-redelivery, per-key ordering, DI selection, and options validation. Container tests become

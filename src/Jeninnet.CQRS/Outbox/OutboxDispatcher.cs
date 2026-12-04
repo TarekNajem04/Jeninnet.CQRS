@@ -19,6 +19,7 @@ namespace Jeninnet.CQRS.Outbox;
 /// <param name="clock">The clock used for the retry interval. Never <see langword="null"/>.</param>
 /// <param name="relayOptions">The transport-relay ownership flag. Never <see langword="null"/>.</param>
 /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
+/// <param name="logger">Optional logger for retryable failures.</param>
 public sealed class OutboxDispatcher(
     IOutboxStore store,
     IServiceScopeFactory scopes,
@@ -26,8 +27,13 @@ public sealed class OutboxDispatcher(
     IOptions<NotificationOutboxOptions> options,
     TimeProvider clock,
     IOptions<OutboxRelayOptions> relayOptions,
-    TenantAccessor? tenant = null) : BackgroundService {
+    TenantAccessor? tenant = null,
+    ILogger<OutboxDispatcher>? logger = null) : BackgroundService {
     private static readonly TimeSpan _defaultInterval = TimeSpan.FromSeconds(5);
+    private static readonly Action<ILogger, string, Exception?> _entryFailed =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "OutboxEntryFailed"), "Outbox notification {Notification} failed; it remains pending for retry.");
+    private static readonly Action<ILogger, Exception?> _loopFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(2, "OutboxLoopFailed"), "Outbox dispatch loop failed; the next tick retries.");
 
     private readonly IOutboxStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
@@ -35,6 +41,7 @@ public sealed class OutboxDispatcher(
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly bool _transportRelay = (relayOptions ?? throw new ArgumentNullException(nameof(relayOptions))).Value.Enabled;
     private readonly TenantAccessor? _tenant = tenant;
+    private readonly ILogger<OutboxDispatcher>? _logger = logger;
     private readonly TimeSpan _interval = (options ?? throw new ArgumentNullException(nameof(options))).Value.PollInterval > TimeSpan.Zero
         ? options.Value.PollInterval
         : _defaultInterval;
@@ -66,8 +73,11 @@ public sealed class OutboxDispatcher(
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 throw;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // At-least-once: the entry stays pending and the next pass retries it.
+                if(_logger is not null) {
+                    _entryFailed(_logger, notification.GetType().FullName ?? notification.GetType().Name, exception);
+                }
             }
         }
 
@@ -87,8 +97,11 @@ public sealed class OutboxDispatcher(
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
                 return;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // A store failure must not kill the host; the next tick retries.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
+                }
             }
 
             try {

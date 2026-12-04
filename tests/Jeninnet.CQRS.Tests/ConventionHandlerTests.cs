@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-21: a class with <c>Handle</c>/<c>HandleAsync</c> is a
 /// handler without implementing an interface; explicit interfaces always win.

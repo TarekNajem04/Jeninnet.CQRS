@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-58 durable routing slips: progress survives a simulated crash after step two, the resumed
 /// host continues at step three, and the EF store rejects a stale version.
@@ -123,10 +125,8 @@ public sealed class RoutingSlipEfTests {
         var first = NewRecord("slip-1", "store", RoutingSlipStatus.Running, now);
 
         // Act + Assert: the negative-version guard and a save against a missing row.
-        _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
-            () => store.SaveAsync(first, -1, cancellationToken)).ConfigureAwait(false);
-        _ = await Assert.ThrowsExactlyAsync<RoutingSlipConcurrencyException>(
-            () => store.SaveAsync(first, 0, cancellationToken)).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.SaveAsync(first, -1, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.SaveAsync(first, 0, cancellationToken)).Should().ThrowExactlyAsync<RoutingSlipConcurrencyException>()).ConfigureAwait(false);
 
         _ = await store.CreateAsync(first, cancellationToken).ConfigureAwait(false);
         _ = await store.CreateAsync(NewRecord("slip-2", "other", RoutingSlipStatus.Completed, now.AddMinutes(1)), cancellationToken).ConfigureAwait(false);
@@ -140,13 +140,13 @@ public sealed class RoutingSlipEfTests {
         var afterDelete = await store.CountAsync(RoutingSlipStatus.Running, cancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(2, all.Count);
-        Assert.AreEqual(1, filtered.Count);
-        Assert.AreEqual("slip-1", filtered[0].SlipId);
-        Assert.AreEqual(1L, running);
-        Assert.IsNull(missing);
-        Assert.IsNull(deleted);
-        Assert.AreEqual(0L, afterDelete);
+        MSTestAssertions.That(() => all.Count.Should().Be(2));
+        MSTestAssertions.That(() => filtered.Count.Should().Be(1));
+        MSTestAssertions.That(() => filtered[0].SlipId.Should().Be("slip-1"));
+        MSTestAssertions.That(() => running.Should().Be(1L));
+        MSTestAssertions.That(() => missing.Should().BeNull());
+        MSTestAssertions.That(() => deleted.Should().BeNull());
+        MSTestAssertions.That(() => afterDelete.Should().Be(0L));
     }
 
     private static RoutingSlipRecord NewRecord(string slipId, string definition, RoutingSlipStatus status, DateTimeOffset now) =>

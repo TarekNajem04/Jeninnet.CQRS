@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-63 rider health contribution: one entry per rider in the result data, degraded while the
 /// host has not started, healthy after every rider starts.

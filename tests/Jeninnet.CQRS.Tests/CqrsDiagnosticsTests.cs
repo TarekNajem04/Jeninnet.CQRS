@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Tests;
 
+using Jeninnet.Assertions;
+
 // Listener-based tests observe the process-wide ActivitySource/Meter, so they must not
 // overlap: determinism beats parallelism here.
 [DoNotParallelize]

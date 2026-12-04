@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-59 durable job store: lease, progress, retry, cancellation, completion, and retention
 /// round-trip through SQLite.
@@ -125,53 +127,49 @@ public sealed class EfJobStoreTests {
         await store.CreateAsync(NewJob("job-guards", now, maxAttempts: 2), cancellationToken).ConfigureAwait(false);
 
         // Act + Assert: argument guards and duplicate keys.
-        _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
-            () => store.LeaseDueAsync("worker", 0, now, TimeSpan.FromMinutes(1), cancellationToken)).ConfigureAwait(false);
-        _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
-            () => store.LeaseDueAsync("worker", 1, now, TimeSpan.Zero, cancellationToken)).ConfigureAwait(false);
-        _ = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-            () => store.CreateAsync(NewJob("job-guards", now, maxAttempts: 2), cancellationToken)).ConfigureAwait(false);
-        _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(
-            () => store.CompleteAsync("job-guards", "worker", JobStatus.Running, 0, null, now, cancellationToken)).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.LeaseDueAsync("worker", 0, now, TimeSpan.FromMinutes(1), cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.LeaseDueAsync("worker", 1, now, TimeSpan.Zero, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.CreateAsync(NewJob("job-guards", now, maxAttempts: 2), cancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>()).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(() => FluentActions.Awaiting(() => store.CompleteAsync("job-guards", "worker", JobStatus.Running, 0, null, now, cancellationToken)).Should().ThrowExactlyAsync<ArgumentOutOfRangeException>()).ConfigureAwait(false);
 
         // Missing and queued rows never report progress, renew, complete, or retry.
-        Assert.IsNull(await store.GetAsync("missing", cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.ReportProgressAsync("missing", "worker", 10, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.ReportProgressAsync("job-guards", "worker", 10, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RenewLeaseAsync("missing", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RenewLeaseAsync("job-guards", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RequestCancellationAsync("missing", now, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.IsCancellationRequestedAsync("missing", cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.CompleteAsync("missing", "worker", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RetryAsync("missing", "worker", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(0, await store.PruneAsync(now.AddDays(-1), cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(1L, await store.CountAsync(JobStatus.Queued, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync("missing", cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ReportProgressAsync("missing", "worker", 10, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ReportProgressAsync("job-guards", "worker", 10, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RenewLeaseAsync("missing", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RenewLeaseAsync("job-guards", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RequestCancellationAsync("missing", now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.IsCancellationRequestedAsync("missing", cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteAsync("missing", "worker", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RetryAsync("missing", "worker", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.PruneAsync(now.AddDays(-1), cancellationToken).ConfigureAwait(false)).Should().Be(0); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CountAsync(JobStatus.Queued, cancellationToken).ConfigureAwait(false)).Should().Be(1L); }).ConfigureAwait(false);
 
         // A queued cancellation moves straight to Canceled; repeating it is harmless.
-        Assert.IsTrue(await store.RequestCancellationAsync("job-guards", now, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.RequestCancellationAsync("job-guards", now, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
         var canceled = await store.GetAsync("job-guards", cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(JobStatus.Canceled, canceled!.Status);
-        Assert.IsTrue(await store.RequestCancellationAsync("job-guards", now, cancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => canceled!.Status.Should().Be(JobStatus.Canceled));
+        await MSTestAssertions.ThatAsync(async () => { (await store.RequestCancellationAsync("job-guards", now, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
 
         // Lease a running row and exercise the owner checks.
         await store.CreateAsync(NewJob("job-running", now, maxAttempts: 1), cancellationToken).ConfigureAwait(false);
         var leased = await store.LeaseDueAsync("worker", 10, now, TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(1, leased.Count);
-        Assert.IsTrue(await store.ReportProgressAsync("job-running", "worker", 200, cancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => leased.Count.Should().Be(1));
+        await MSTestAssertions.ThatAsync(async () => { (await store.ReportProgressAsync("job-running", "worker", 200, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
         var progressed = await store.GetAsync("job-running", cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(100, progressed!.Progress);
-        Assert.IsFalse(await store.ReportProgressAsync("job-running", "other", 5, cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await store.RenewLeaseAsync("job-running", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RenewLeaseAsync("job-running", "other", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.CompleteAsync("job-running", "other", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await store.RetryAsync("job-running", "other", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => progressed!.Progress.Should().Be(100));
+        await MSTestAssertions.ThatAsync(async () => { (await store.ReportProgressAsync("job-running", "other", 5, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RenewLeaseAsync("job-running", "worker", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RenewLeaseAsync("job-running", "other", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteAsync("job-running", "other", JobStatus.Succeeded, 100, null, now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.RetryAsync("job-running", "other", new InvalidOperationException("boom"), now, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
 
         // Cooperative cancellation while running, then terminal completion and pruning.
-        Assert.IsTrue(await store.RequestCancellationAsync("job-running", now, cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await store.IsCancellationRequestedAsync("job-running", cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await store.CompleteAsync("job-running", "worker", JobStatus.Canceled, 50, new InvalidOperationException("stop"), now, cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(2, await store.PruneAsync(now.AddSeconds(1), cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(0L, await store.CountAsync(JobStatus.Canceled, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.RequestCancellationAsync("job-running", now, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.IsCancellationRequestedAsync("job-running", cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CompleteAsync("job-running", "worker", JobStatus.Canceled, 50, new InvalidOperationException("stop"), now, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.PruneAsync(now.AddSeconds(1), cancellationToken).ConfigureAwait(false)).Should().Be(2); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.CountAsync(JobStatus.Canceled, cancellationToken).ConfigureAwait(false)).Should().Be(0L); }).ConfigureAwait(false);
     }
 
     private static JobRecord NewJob(string jobId, DateTimeOffset now, int maxAttempts) =>

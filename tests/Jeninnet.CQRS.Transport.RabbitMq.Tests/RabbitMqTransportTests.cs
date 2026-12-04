@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Transport.RabbitMq.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// RabbitMQ adapter tests: the shared transport contract plus broker-specific proofs for
 /// publisher confirms, handler-failure dead-lettering, and reconnect after a broker restart.

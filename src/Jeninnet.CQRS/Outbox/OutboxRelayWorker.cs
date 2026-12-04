@@ -21,6 +21,11 @@ namespace Jeninnet.CQRS.Outbox;
 /// <typeparam name="TTransport">The registered transport implementation used as the metric tag.</typeparam>
 public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     where TTransport : class, IMessageTransport {
+    private static readonly Action<ILogger, Exception?> _loopFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(1, "OutboxRelayLoopFailed"), "Outbox relay poll failed; the next tick retries.");
+    private static readonly Action<ILogger, Exception?> _releaseFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(2, "OutboxRelayReleaseFailed"), "Outbox lease release failed; the lease expires on its own.");
+
     private readonly IOutboxStore _store;
     private readonly TTransport _transport;
     private readonly IDeadLetterStore _deadLetters;
@@ -28,6 +33,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     private readonly TimeProvider _clock;
     private readonly OutboxRelayMetrics _metrics;
     private readonly TenantAccessor? _tenant;
+    private readonly ILogger<OutboxRelayWorker<TTransport>>? _logger;
     private readonly string _owner;
 
     /// <summary>Initializes the relay worker.</summary>
@@ -38,6 +44,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     /// <param name="clock">The clock used for leases and backoff. Never <see langword="null"/>.</param>
     /// <param name="metrics">The relay instruments. Never <see langword="null"/>.</param>
     /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
+    /// <param name="logger">Optional logger for retryable failures.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option is outside its documented range.</exception>
     public OutboxRelayWorker(
         IOutboxStore store,
@@ -46,13 +53,15 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
         IOptions<OutboxRelayOptions> options,
         TimeProvider clock,
         OutboxRelayMetrics metrics,
-        TenantAccessor? tenant = null) {
+        TenantAccessor? tenant = null,
+        ILogger<OutboxRelayWorker<TTransport>>? logger = null) {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _deadLetters = deadLetters ?? throw new ArgumentNullException(nameof(deadLetters));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _tenant = tenant;
+        _logger = logger;
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
         _owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
@@ -162,8 +171,11 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
                 return;
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // A store or transport outage must not kill the host; the next poll retries.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
+                }
             }
 
             try {
@@ -193,8 +205,11 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
             try {
                 await _store.ReleaseLeaseAsync(leases[index].Key, _owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             }
-            catch(Exception) {
+            catch(Exception exception) {
                 // The lease expires on its own; a failed release must not mask the real error.
+                if(_logger is not null) {
+                    _releaseFailed(_logger, exception);
+                }
             }
         }
     }

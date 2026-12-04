@@ -11,6 +11,26 @@ namespace Jeninnet.CQRS.HandlerValidation;
 /// the first one, so a misconfiguration can be fixed in one pass.
 /// </summary>
 public sealed class CqrsHandlerValidationException : InvalidOperationException {
+    /// <summary>Initializes an exception with no findings.</summary>
+    public CqrsHandlerValidationException()
+        : this([]) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public CqrsHandlerValidationException(string? message)
+        : base(message) {
+        Findings = [];
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public CqrsHandlerValidationException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        Findings = [];
+    }
+
     /// <summary>
     /// Initializes the exception from the full set of findings.
     /// </summary>

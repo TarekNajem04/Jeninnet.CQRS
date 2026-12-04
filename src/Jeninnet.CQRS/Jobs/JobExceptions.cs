@@ -11,6 +11,19 @@ namespace Jeninnet.CQRS.Jobs;
 /// running. The worker stops without writing a terminal state; the new owner is responsible.
 /// </summary>
 public sealed class JobLeaseLostException : InvalidOperationException {
+    /// <summary>Initializes an exception without a job id.</summary>
+    public JobLeaseLostException()
+        : this(string.Empty) {
+    }
+
+    /// <summary>Initializes the exception for a lost lease with an inner exception.</summary>
+    /// <param name="jobId">The job id.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public JobLeaseLostException(string jobId, Exception? innerException)
+        : base($"The lease for job '{jobId}' was lost; the new owner is responsible for the job.", innerException) {
+        JobId = jobId ?? throw new ArgumentNullException(nameof(jobId));
+    }
+
     /// <summary>Initializes the exception for a lost lease.</summary>
     /// <param name="jobId">The job id.</param>
     public JobLeaseLostException(string jobId)

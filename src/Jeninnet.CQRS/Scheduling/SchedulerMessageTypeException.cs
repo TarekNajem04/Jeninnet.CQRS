@@ -8,6 +8,28 @@ namespace Jeninnet.CQRS.Scheduling;
 
 /// <summary>Thrown when a scheduled message type cannot be resolved after a restart.</summary>
 public sealed class SchedulerMessageTypeException : InvalidOperationException {
+    /// <summary>Initializes an exception with no message type or schedule key.</summary>
+    public SchedulerMessageTypeException()
+        : this(string.Empty, string.Empty) {
+    }
+
+    /// <summary>Initializes the exception with a custom message.</summary>
+    /// <param name="message">The failure message.</param>
+    public SchedulerMessageTypeException(string? message)
+        : base(message) {
+        MessageType = string.Empty;
+        ScheduleKey = string.Empty;
+    }
+
+    /// <summary>Initializes the exception with a custom message and inner exception.</summary>
+    /// <param name="message">The failure message.</param>
+    /// <param name="innerException">The underlying failure, if any.</param>
+    public SchedulerMessageTypeException(string? message, Exception? innerException)
+        : base(message, innerException) {
+        MessageType = string.Empty;
+        ScheduleKey = string.Empty;
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="messageType">The unresolved type name.</param>
     /// <param name="scheduleKey">The schedule key.</param>

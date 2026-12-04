@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Sagas.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-61 harness sample: a two-event saga transition and its published commands are asserted in
 /// a few lines without a host, handlers, or container setup.

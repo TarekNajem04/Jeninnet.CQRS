@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-18/20: the deferred durability log survives
 /// restarts, replays through the pump, drops unresolvable types, and skips expired entries.
@@ -27,33 +29,37 @@ public class EfDeferredDeliveryTests {
 
         // Missing completes are a no-op; nothing is expired yet.
         await store.CompleteAsync("missing", cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(0, await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false)).Should().Be(0); }).ConfigureAwait(false);
 
         // A deterministic key is staged once and can be completed.
         var envelope = new DeferredEnvelope<DeferredPing>(new DeferredPing("once"), now, null);
-        Assert.IsTrue(await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false));
-        Assert.IsFalse(await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(1, (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count);
+        await MSTestAssertions.ThatAsync(async () => { (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeTrue(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await efStore.TryStageAsync("deterministic", envelope, cancellationToken).ConfigureAwait(false)).Should().BeFalse(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(1); }).ConfigureAwait(false);
         await store.CompleteAsync("deterministic", cancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(0, (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0); }).ConfigureAwait(false);
 
         // Expired rows prune; live rows survive.
-        Assert.IsTrue(await efStore.TryStageAsync(
-            "expired",
-            new DeferredEnvelope<DeferredPing>(new DeferredPing("old"), now.AddDays(-2), now.AddDays(-1)),
-            cancellationToken).ConfigureAwait(false));
-        Assert.IsTrue(await efStore.TryStageAsync(
-            "live",
-            new DeferredEnvelope<DeferredPing>(new DeferredPing("live"), now, now.AddDays(1)),
-            cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => {
+            (await efStore.TryStageAsync(
+                "expired",
+                new DeferredEnvelope<DeferredPing>(new DeferredPing("old"), now.AddDays(-2), now.AddDays(-1)),
+                cancellationToken).ConfigureAwait(false)).Should().BeTrue();
+        }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => {
+            (await efStore.TryStageAsync(
+                "live",
+                new DeferredEnvelope<DeferredPing>(new DeferredPing("live"), now, now.AddDays(1)),
+                cancellationToken).ConfigureAwait(false)).Should().BeTrue();
+        }).ConfigureAwait(false);
 
         var pruned = await store.PruneExpiredAsync(now, cancellationToken).ConfigureAwait(false);
         var remaining = await store.ListAsync(cancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(1, pruned);
-        Assert.AreEqual(1, remaining.Count);
-        Assert.AreEqual("live", remaining[0].Key);
+        MSTestAssertions.That(() => pruned.Should().Be(1));
+        MSTestAssertions.That(() => remaining.Count.Should().Be(1));
+        MSTestAssertions.That(() => remaining[0].Key.Should().Be("live"));
     }
 
     private static string NewDbFile() => Path.Combine(Path.GetTempPath(), $"cqrs18-{Guid.NewGuid():N}.db");

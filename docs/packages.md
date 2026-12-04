@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.1` — 31 packages.
+**Current preview:** `1.0.0-preview.2` — 31 packages.
 
 Every package is documented from its XML comments under [API reference](xref:Jeninnet.CQRS). Package READMEs
 remain the single source of truth for installation-specific notes and live in the repository.

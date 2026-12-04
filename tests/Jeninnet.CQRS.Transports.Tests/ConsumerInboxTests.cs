@@ -7,6 +7,8 @@
 
 namespace Jeninnet.CQRS.Transports.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// CQRS-57 consumer inbox through the in-memory transport: the same broker message id runs the
 /// handler once, a failed handler releases the claim, tenants stay isolated, manual completion

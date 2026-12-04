@@ -6,6 +6,8 @@
 //
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
+using Jeninnet.Assertions;
+
 /// <summary>
 /// Characterization tests for CQRS-26 on the EF Core store: dead letters survive a restart,
 /// attempt counts and last errors persist, replay runs the original command and removes the
@@ -35,9 +37,9 @@ public class EfDeadLetterStoreTests {
             new InvalidOperationException("remove"),
             now,
             cancellationToken).ConfigureAwait(false);
-        Assert.IsNotNull(await store.GetAsync(removeKey, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync(removeKey, cancellationToken).ConfigureAwait(false)).Should().NotBeNull(); }).ConfigureAwait(false);
         await store.RemoveAsync(removeKey, cancellationToken).ConfigureAwait(false);
-        Assert.IsNull(await store.GetAsync(removeKey, cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync(removeKey, cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
 
         // A corrupt payload for a known type is a ghost and is dropped from list.
         await using(var db = await factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false)) {
@@ -45,7 +47,7 @@ public class EfDeadLetterStoreTests {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        Assert.AreEqual(0, (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count);
+        await MSTestAssertions.ThatAsync(async () => { (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(0); }).ConfigureAwait(false);
 
         // The same ghost is dropped when fetched directly.
         await using(var db = await factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false)) {
@@ -53,7 +55,7 @@ public class EfDeadLetterStoreTests {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        Assert.IsNull(await store.GetAsync("ghost-get", cancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync("ghost-get", cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
 
         // Retention deletes expired rows while the entry cap has room.
         var oldKey = await store.RecordAsync(
@@ -74,10 +76,10 @@ public class EfDeadLetterStoreTests {
 
         var expired = await store.PruneAsync(now, cancellationToken).ConfigureAwait(false);
 
-        Assert.AreEqual(1, expired);
-        Assert.IsNull(await store.GetAsync(oldKey, cancellationToken).ConfigureAwait(false));
-        Assert.IsNotNull(await store.GetAsync(freshKey, cancellationToken).ConfigureAwait(false));
-        Assert.IsNotNull(await store.GetAsync(secondKey, cancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => expired.Should().Be(1));
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync(oldKey, cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync(freshKey, cancellationToken).ConfigureAwait(false)).Should().NotBeNull(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await store.GetAsync(secondKey, cancellationToken).ConfigureAwait(false)).Should().NotBeNull(); }).ConfigureAwait(false);
 
         // A smaller entry cap evicts the oldest survivor on the next sweep.
         await using var capped = BuildHost(file, [], options => {
@@ -88,10 +90,10 @@ public class EfDeadLetterStoreTests {
         var evicted = await cappedStore.PruneAsync(now, cancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.AreEqual(1, evicted);
-        Assert.IsNull(await cappedStore.GetAsync(freshKey, cancellationToken).ConfigureAwait(false));
-        Assert.IsNotNull(await cappedStore.GetAsync(secondKey, cancellationToken).ConfigureAwait(false));
-        Assert.AreEqual(1, (await cappedStore.ListAsync(cancellationToken).ConfigureAwait(false)).Count);
+        MSTestAssertions.That(() => evicted.Should().Be(1));
+        await MSTestAssertions.ThatAsync(async () => { (await cappedStore.GetAsync(freshKey, cancellationToken).ConfigureAwait(false)).Should().BeNull(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await cappedStore.GetAsync(secondKey, cancellationToken).ConfigureAwait(false)).Should().NotBeNull(); }).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => { (await cappedStore.ListAsync(cancellationToken).ConfigureAwait(false)).Count.Should().Be(1); }).ConfigureAwait(false);
     }
 
     private static DeadLetterRecord NewGhost(string key, DateTimeOffset now) =>

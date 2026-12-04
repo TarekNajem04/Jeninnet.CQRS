@@ -1,10 +1,10 @@
 # Getting started
 
-**Current preview:** `1.0.0-preview.1`. Install the pinned packages:
+**Current preview:** `1.0.0-preview.2`. Install the pinned packages:
 
 ```powershell
-dotnet add package Jeninnet.CQRS --version 1.0.0-preview.1
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.1
+dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
 ```
 
 ```csharp
