@@ -40,8 +40,19 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.Transport.SignalR` | SignalR transport for the Jeninnet CQRS pipeline with automatic reconnection. | [Docs](packages/jeninnet-cqrs-transport-signalr.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.SignalR) |
 | `Jeninnet.CQRS.Validation` | CQRS pipeline integration for the Jeninnet validation engine. | [Docs](packages/jeninnet-cqrs-validation.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Validation) |
 
+## Target framework reach
+
+| Reach | Packages | Reason |
+|---|---:|---|
+| `netstandard2.0` | 2 | Analyzer/generator assets loaded by Roslyn hosts. |
+| `netstandard2.0;net10.0;net11.0` | 12 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
+| `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
+| `net10.0;net11.0` | 9 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, validation/result adapters, or EF Core package floor per ADR-0004). |
+
+Non-packable source-only projects (for example polyfills) are intentionally excluded.
+
 ## Notes
 
 - Target frameworks and package dependencies are listed on each package page.
-- Portable packages ship `netstandard2.0`, `net10.0`, and `net11.0` assets where technically feasible; framework-specific constraints are documented on the affected package page and ADRs.
+- Framework-specific constraints are documented on affected package pages and ADRs.
 - For migration/compatibility decisions, see the [ADR registry](adr/README.md).

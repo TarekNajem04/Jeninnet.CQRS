@@ -1,0 +1,54 @@
+param()
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$expected = @{
+  'Jeninnet.CQRS' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Analyzers' = 'netstandard2.0'
+  'Jeninnet.CQRS.AspNetCore' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Caching' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.ClaimCheck.AmazonS3' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.ClaimCheck.AzureBlob' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.ClaimCheck.FileSystem' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Contracts' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Diagnostics' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.FluentValidation' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Generators' = 'netstandard2.0'
+  'Jeninnet.CQRS.HealthChecks' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Idempotency' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Idempotency.EntityFrameworkCore' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Resilience' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Results.CSharpFunctionalExtensions' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Results.ErrorOr' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Results.FluentResults' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Sagas' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Sagas.EntityFrameworkCore' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Serialization.MessagePack' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Serialization.NewtonsoftJson' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Testing' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.Aws' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.AzureServiceBus' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.Http' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.Kafka' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.Mqtt' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.RabbitMq' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Transport.SignalR' = 'net10.0;net11.0'
+  'Jeninnet.CQRS.Validation' = 'net10.0;net11.0'
+}
+$fail = @()
+$seen = @()
+foreach ($dir in Get-ChildItem (Join-Path $root 'src') -Directory | Sort-Object Name) {
+  $csproj = Join-Path $dir.FullName ($dir.Name + '.csproj')
+  if (-not (Test-Path $csproj)) { continue }
+  $text = Get-Content $csproj -Raw
+  if ($text -match '<IsPackable>\s*false\s*</IsPackable>') { continue }
+  $name = $dir.Name
+  $seen += $name
+  $tfms = ((dotnet msbuild $csproj -getProperty:TargetFrameworks -nologo 2>$null) | Out-String).Trim()
+  $tfm = ((dotnet msbuild $csproj -getProperty:TargetFramework -nologo 2>$null) | Out-String).Trim()
+  $actual = if ($tfms) { $tfms } else { $tfm }
+  if (-not $expected.ContainsKey($name)) { $fail += "Unexpected packable project (add to matrix): $name => $actual"; continue }
+  if ($actual -ne $expected[$name]) { $fail += "TFM mismatch for ${name}: expected '$($expected[$name])' actual '$actual'" }
+}
+foreach ($k in $expected.Keys) { if ($seen -notcontains $k) { $fail += "Expected project missing: $k" } }
+if ($fail.Count -gt 0) { $fail | ForEach-Object { Write-Error $_ }; exit 1 }
+Write-Output "TFM matrix OK: $($seen.Count) packable projects."
