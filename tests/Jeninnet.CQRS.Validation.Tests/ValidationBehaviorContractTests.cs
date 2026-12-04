@@ -43,11 +43,21 @@ public class ValidationBehaviorContractTests {
 
     private static Task<string> Next(Cmd cmd, CancellationToken _) => Task.FromResult("ok");
 
+    private static async Task<ValidationException> CaptureAsync(Func<Task> action) {
+        ValidationException? captured = null;
+        Func<Task> wrapped = async () => {
+            try { await action().ConfigureAwait(false); }
+            catch(ValidationException ex) { captured = ex; throw; }
+        };
+        await MSTestAssertions.ThatAsync(() => wrapped.Should().ThrowExactlyAsync<ValidationException>());
+        return captured!;
+    }
+
     [TestMethod]
     public async Task Full_validator_registered_as_all_contracts_runs_once() {
         var v = new FullSyncValidator();
         var behavior = Behavior([v], [v], [v]);
-        var ex = await Assert.ThrowsExactlyAsync<ValidationException>(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
+        var ex = await CaptureAsync(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
         MSTestAssertions.That(() => v.Calls.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors.Count.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors[0].MemberName.Should().Be("Name"));
@@ -58,7 +68,7 @@ public class ValidationBehaviorContractTests {
     public async Task Async_only_full_validator_does_not_throw_sync_and_runs_once() {
         var v = new FullAsyncOnlyValidator();
         var behavior = Behavior([v], [v], [v]);
-        var ex = await Assert.ThrowsExactlyAsync<ValidationException>(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
+        var ex = await CaptureAsync(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
         MSTestAssertions.That(() => v.Calls.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors.Count.Should().Be(1));
     }
@@ -67,7 +77,7 @@ public class ValidationBehaviorContractTests {
     public async Task Full_validator_registered_only_as_IValidator_is_discovered() {
         var v = new FullSyncValidator();
         var behavior = Behavior([v], [], []);
-        var ex = await Assert.ThrowsExactlyAsync<ValidationException>(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
+        var ex = await CaptureAsync(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
         MSTestAssertions.That(() => v.Calls.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors.Count.Should().Be(1));
     }
@@ -77,7 +87,7 @@ public class ValidationBehaviorContractTests {
         var sync = new SyncOnlyValidator();
         var asyncv = new AsyncOnlyValidator();
         var behavior = Behavior([], [sync], [asyncv]);
-        var ex = await Assert.ThrowsExactlyAsync<ValidationException>(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
+        var ex = await CaptureAsync(async () => await behavior.HandleAsync(new Cmd(""), (c, ct) => Next(c, ct), TestContext.CancellationToken));
         MSTestAssertions.That(() => sync.Calls.Should().Be(1));
         MSTestAssertions.That(() => asyncv.Calls.Should().Be(1));
         MSTestAssertions.That(() => ex.Errors.Count.Should().Be(2));

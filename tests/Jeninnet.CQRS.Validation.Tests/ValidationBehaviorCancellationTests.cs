@@ -27,7 +27,8 @@ public class ValidationBehaviorCancellationTests {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var behavior = new ValidationBehavior<Cmd, string>([], [], [new CancelAwareAsyncValidator()], NullLogger<ValidationBehavior<Cmd, string>>.Instance);
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(async () => await behavior.HandleAsync(new Cmd("x"), static (c, ct) => Task.FromResult("ok"), cts.Token));
+        Func<Task> action = async () => await behavior.HandleAsync(new Cmd("x"), static (c, ct) => Task.FromResult("ok"), cts.Token);
+        await MSTestAssertions.ThatAsync(() => action.Should().ThrowExactlyAsync<OperationCanceledException>());
     }
 
     [TestMethod]
@@ -35,6 +36,7 @@ public class ValidationBehaviorCancellationTests {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var behavior = new ValidationBehavior<Cmd, string>([new CancelAwareFullValidator()], [], [], NullLogger<ValidationBehavior<Cmd, string>>.Instance);
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(async () => await behavior.HandleAsync(new Cmd("x"), static (c, ct) => Task.FromResult("ok"), cts.Token));
+        Func<Task> action = async () => await behavior.HandleAsync(new Cmd("x"), static (c, ct) => Task.FromResult("ok"), cts.Token);
+        await MSTestAssertions.ThatAsync(() => action.Should().ThrowExactlyAsync<OperationCanceledException>());
     }
 }
