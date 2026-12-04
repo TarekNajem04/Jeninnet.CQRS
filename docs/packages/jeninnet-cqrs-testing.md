@@ -1,0 +1,81 @@
+# Jeninnet.CQRS.Testing
+
+CQRS pipeline testing kit: recording broker and specification-style assertions.
+
+## When to use
+
+- Use this package in tests to observe and assert dispatched commands, queries, and notifications.
+- Do not reference it from production projects.
+
+## Install
+
+```powershell
+dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.2
+```
+
+## Target frameworks
+
+`net462;netstandard2.0;net10.0;net11.0`
+
+## Dependencies
+
+Package references:
+
+- `Jeninnet.Assertions`
+- `Microsoft.Extensions.DependencyInjection`
+
+## Package guide
+
+﻿# Jeninnet.CQRS.Testing
+
+Test kit for the Jeninnet CQRS pipeline: a recording broker plus specification-style
+assertions on top of `Jeninnet.Assertions`.
+
+```csharp
+var broker = new TestCqrsBroker(provider.GetRequiredService<ICqrsBroker>());
+
+await broker.DispatchAsync(new CreateOrder("O-1"), TestContext.CancellationToken);
+
+broker.ShouldHaveDispatched<CreateOrder>(c => c.Id == "O-1");
+broker.ShouldNotHavePublished<OrderShipped>();
+```
+
+Register `SpyBehavior<TRequest, TResponse>` with a shared `BehaviorCallLog` to prove pipeline
+traversal, then assert `log.ShouldHaveRunBehavior<SpyBehavior<CreateOrder, Unit>>()`.
+Failure messages list what was actually dispatched — no `Assert` archaeology.
+
+## Saga test harness
+
+`SagaTestHarness<TState, TEvent>` builds the real dispatcher around an in-memory store, records
+every follow-up command and notification, and returns the typed state after each event. No host,
+container, or handler registration is required:
+
+```csharp
+using var harness = new SagaTestHarness<OrderSagaState, OrderPlaced>(new OrderSaga());
+
+var created = await harness.When(new OrderPlaced("O-1"));
+created.ShouldHaveTransitionedTo("AwaitingPayment");
+created.ShouldHavePublished<ReserveStock>(m => m.OrderId == "O-1");
+
+var completed = await harness.WhenAsync(new PaymentTaken("O-1", "P-1"), typeof(PaymentTaken));
+completed.ShouldHaveTransitionedTo("Completed");
+completed.ShouldHavePublished<ShipOrder>();
+```
+
+Pass an `EfSagaStore` as the second constructor argument to exercise durable persistence.
+`ISagaRepository<TState>` wraps any `ISagaStore`; the in-memory and EF stores pass the same
+repository contract suite, including stale-version rejection.
+
+## Related packages
+
+- [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
+- [Jeninnet.CQRS.Sagas](../packages/jeninnet-cqrs-sagas.md)
+- [Jeninnet.CQRS.Contracts](../packages/jeninnet-cqrs-contracts.md)
+
+## Links
+
+- [Package index](../packages.md)
+- [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Testing)
+- [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Testing/README.md)
+- [API reference](xref:Jeninnet.CQRS)
+- [Release notes](../releases/v1.0.0-preview.2.md)

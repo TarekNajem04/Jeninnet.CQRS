@@ -17,6 +17,8 @@
 ## Documentation
 
 - [Full documentation](https://tareknajem04.github.io/Jeninnet.CQRS/)
+- [Getting started](https://tareknajem04.github.io/Jeninnet.CQRS/guides/getting-started.html)
+- [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
 - [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)

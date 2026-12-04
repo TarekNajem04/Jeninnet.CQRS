@@ -71,8 +71,10 @@
           "packages.md",
           "XML-DOCS.md",
           "guides/*.md",
+          "packages/*.md",
           "benchmarks/*.md",
-          "adr/*.md"
+          "adr/*.md",
+          "releases/*.md"
         ]
       },
       {

@@ -1,16 +1,52 @@
-- name: Overview
+- name: Home
   href: index.md
 - name: Getting started
   href: guides/getting-started.md
-- name: Repository README
-  href: guides/README.md
+- name: Concepts
+  href: guides/concepts.md
 - name: Packages
   href: packages.md
-- name: Benchmarks
-  href: benchmarks/README.md
-- name: Architecture decisions
-  href: adr/toc.yml
-- name: XML documentation policy
-  href: XML-DOCS.md
+- name: Guides
+  items:
+    - name: Getting started
+      href: guides/getting-started.md
+    - name: Concepts
+      href: guides/concepts.md
+    - name: Validation
+      href: guides/validation.md
+    - name: Caching
+      href: guides/caching.md
+    - name: Resilience
+      href: guides/resilience.md
+    - name: Idempotency
+      href: guides/idempotency.md
+    - name: Outbox and inbox
+      href: guides/outbox-inbox.md
+    - name: Deferred and scheduling
+      href: guides/deferred-scheduling.md
+    - name: Dead letters
+      href: guides/dead-letters.md
+    - name: Sagas
+      href: guides/sagas.md
+    - name: Transports
+      href: guides/transports.md
+    - name: Serialization
+      href: guides/serialization.md
+    - name: Testing
+      href: guides/testing.md
+    - name: AOT and trimming
+      href: guides/aot.md
+    - name: Multi-tenancy
+      href: guides/multi-tenancy.md
+    - name: Diagnostics and health checks
+      href: guides/diagnostics.md
+    - name: Troubleshooting
+      href: guides/troubleshooting.md
+    - name: What's new in preview.2
+      href: guides/whats-new.md
 - name: API reference
   href: api/toc.yml
+- name: Architecture decisions
+  href: adr/toc.yml
+- name: Release notes
+  href: releases/v1.0.0-preview.2.md

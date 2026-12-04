@@ -1,0 +1,23 @@
+# What changed in 1.0.0-preview.2
+
+This page summarizes the visible changes for users upgrading from 1.0.0-preview.1.
+
+## Summary
+
+- Maintenance preview: package/dependency updates and CI workflow refresh.
+- Validation adapter packages aligned with Jeninnet.Validation/Jeninnet.Validation.Abstractions 1.0.0-preview.4.
+- EF Core packages now multi-target 
+et10.0;net11.0 with framework-specific EF Core versions.
+- Documentation expanded into a package-by-package book structure (this docs site).
+
+## Upgrade notes
+
+- Pin the exact preview version (1.0.0-preview.2) for all Jeninnet.CQRS.* packages.
+- If you use EF Core durable stores, review [ADR-0004](../adr/ADR-0004-efcore-netstandard2.md) and the package pages for target framework support.
+- If you use validation/result adapters, confirm the adapter package matches your result type.
+
+## Details
+
+- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Changelog](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md)
+- [Package index](../packages.md)

@@ -1,0 +1,48 @@
+# Transports
+
+## Problem
+
+Move CQRS messages across process boundaries using a broker or transport without coupling handlers to provider SDKs.
+
+## Packages
+
+Pick one transport provider:
+
+- `Jeninnet.CQRS.Transport.RabbitMq`
+- `Jeninnet.CQRS.Transport.Kafka`
+- `Jeninnet.CQRS.Transport.AzureServiceBus`
+- `Jeninnet.CQRS.Transport.Aws`
+- `Jeninnet.CQRS.Transport.Mqtt`
+- `Jeninnet.CQRS.Transport.Http`
+- `Jeninnet.CQRS.Transport.SignalR`
+
+## Typical setup
+
+```csharp
+builder.Services.AddCqrsMessageSerialization();
+builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
+// then AddCqrs<Provider>(...) for the selected transport
+```
+
+## Verification
+
+- Publish/send a message.
+- Confirm the handler receives the expected envelope/payload.
+- Confirm failure handling (retry/dead-letter/visibility) matches the provider contract.
+
+## Limits and notes
+
+- Most broker transports are at-least-once; combine with idempotency.
+- Broker-specific topology, ordering, and auth are documented on the provider package page.
+- Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
+
+## Links
+
+- [Package index](../packages.md)
+- [RabbitMQ](../packages/jeninnet-cqrs-transport-rabbitmq.md)
+- [Kafka](../packages/jeninnet-cqrs-transport-kafka.md)
+- [Azure Service Bus](../packages/jeninnet-cqrs-transport-azureservicebus.md)
+- [AWS](../packages/jeninnet-cqrs-transport-aws.md)
+- [MQTT](../packages/jeninnet-cqrs-transport-mqtt.md)
+- [HTTP](../packages/jeninnet-cqrs-transport-http.md)
+- [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)

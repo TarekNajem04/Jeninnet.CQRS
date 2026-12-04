@@ -1,22 +1,60 @@
 # Getting started
 
-**Current preview:** `1.0.0-preview.2`. Install the pinned packages:
+This guide shows the smallest working CQRS flow: define a command/query, register handlers, dispatch through `ICqrsBroker`.
+
+## 1. Install
 
 ```powershell
 dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
 dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
 ```
 
-```csharp
-builder.Services.AddCqrsByReflection();
-```
+Pin the exact preview version for all `Jeninnet.CQRS.*` packages.
 
-Register handlers (or use the source-generated registration), then dispatch through
-`ICqrsBroker`:
+## 2. Define messages and handlers
 
 ```csharp
-var result = await broker.DispatchAsync<PlaceOrder, OrderId>(command, cancellationToken);
+using Jeninnet.CQRS.Extensions;
+using Jeninnet.CQRS.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddCqrs(); // source-generated registration
+var broker = services.BuildServiceProvider().GetRequiredService<ICqrsBroker>();
+
+var id = await broker.DispatchAsync<AddProductCommand, int>(new("Gaming Laptop", 1500m));
+var product = await broker.DispatchAsync<GetProductQuery, Product?>(new(id));
+
+public sealed record AddProductCommand(string Name, decimal Price) : ICommand<int>;
+public sealed record GetProductQuery(int Id) : IQuery<Product?>;
+public sealed record Product(int Id, string Name, decimal Price);
+
+public sealed class AddProductHandler : ICommandHandler<AddProductCommand, int> {
+    public Task<int> HandleAsync(AddProductCommand command, CancellationToken ct) =>
+        Task.FromResult(1);
+}
+
+public sealed class GetProductHandler : IQueryHandler<GetProductQuery, Product?> {
+    public Task<Product?> HandleAsync(GetProductQuery query, CancellationToken ct) =>
+        Task.FromResult<Product?>(new(query.Id, "Gaming Laptop", 1500m));
+}
 ```
+
+If you prefer reflection-based registration (not AOT-friendly), use `AddCqrsByReflection()` instead of `AddCqrs()`.
+
+## 3. Verify
+
+- The command dispatch returns the handler result (`id`).
+- The query dispatch returns the expected read model (`product`).
+- If dispatch fails with "handler not found", check registration and message/handler type matching.
+
+## Next steps
+
+- Read [Concepts](concepts.md) for the runtime model.
+- Pick a capability from the guides (validation, resilience, idempotency, transports, sagas, etc.).
+- Use the [Package index](../packages.md) to select only the packages you need.
+
+## Optional packages
 
 Optional packages compose as registration calls:
 

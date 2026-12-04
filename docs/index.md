@@ -1,22 +1,31 @@
-# Jeninnet.CQRS
+# Jeninnet.CQRS Documentation
 
 **Current preview:** `1.0.0-preview.2` (2026-12-04).
 
-Source-generated CQRS for .NET: zero-reflection dispatch, durable deferred delivery, a
-dead-letter store with replay, a notification outbox with transport relay workers, explicit saga
-state machines with durable persistence, request/response over any transport, a persistent
-message scheduler, multi-tenant dispatch with partitioned keys and EF query filters, validation
-result adapters, distributed caching, resilience, ASP.NET Core endpoint mapping, zero-dependency
-message contracts, MQTT/HTTP/SignalR transports, and `netstandard2.0` assets for every portable
-package.
+Jeninnet.CQRS is a CQRS framework for .NET. It provides explicit command/query/notification
+dispatch, pipeline behaviors, durable messaging primitives, transports, sagas, validation/result
+integration, observability, and testing tools.
 
-- [Getting started](guides/getting-started.md)
-- [Package index](packages.md)
-- [API reference](xref:Jeninnet.CQRS)
-- [Benchmarks](benchmarks/README.md)
-- [XML documentation policy](XML-DOCS.md)
+## Start here
+
+1. Read [Getting started](guides/getting-started.md) to build the first command/query flow.
+2. Read [Concepts](guides/concepts.md) to understand the runtime model.
+3. Use the [Package index](packages.md) to pick the exact package you need.
+4. Use the [API reference](xref:Jeninnet.CQRS) for member-level details.
+5. Check [Troubleshooting](guides/troubleshooting.md) when behavior is not what you expect.
+
+## Package map
+
+- Core runtime: `Jeninnet.CQRS`, `Jeninnet.CQRS.Contracts`, `Jeninnet.CQRS.Generators`, `Jeninnet.CQRS.Analyzers`.
+- Pipeline/features: validation, caching, resilience, idempotency, diagnostics, health checks, ASP.NET Core, testing.
+- Durability: EF Core stores, outbox/dead-letter/request inbox/scheduler/jobs/sagas.
+- Integrations: transports, serializers, claim-check providers, result adapters.
+
+See the full [package catalogue](packages.md) (31 packages).
+
+## References
+
 - [Repository README](https://github.com/TarekNajem04/Jeninnet.CQRS#readme)
-
-The full project guide lives in the
-[repository README](https://github.com/TarekNajem04/Jeninnet.CQRS#readme). This site is generated
-from the XML comments of every packed project, so the API pages cannot drift from the code.
+- [Architecture decisions](adr/README.md)
+- [Release notes](releases/v1.0.0-preview.2.md)
+- [XML documentation policy](XML-DOCS.md)
