@@ -50,6 +50,8 @@
       href: guides/configuration-doctor.md
     - name: Create a feature in one command
       href: guides/scaffolding.md
+    - name: Develop locally without a broker
+      href: guides/local-dev-host.md
     - name: Operations runbook
       href: guides/operations.md
     - name: Troubleshooting

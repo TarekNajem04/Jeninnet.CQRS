@@ -195,6 +195,7 @@ public static class CqrsTestHarnessServiceCollectionExtensions {
         services.AddSingleton<IMessageTransport>(static sp => sp.GetRequiredService<InMemoryTransport>());
 
         DecorateBroker(services);
+        services.TryAddSingleton<ICqrsTestHarness>(static sp => new CqrsTestHarness(sp, ownsProvider: false));
         DecorateScheduler(services);
 
         return services;
@@ -441,14 +442,16 @@ internal sealed class RecordingMessageScheduler(IMessageScheduler inner, Harness
 }
 
 internal sealed class CqrsTestHarness : ICqrsTestHarness {
-    private readonly ServiceProvider _provider;
+    private readonly IServiceProvider _provider;
+    private readonly bool _ownsProvider;
     private readonly HarnessRecorder _recorder;
     private readonly CqrsTestHarnessOptions _options;
     private readonly ICqrsBroker _broker;
     private readonly TestCqrsBroker? _recordingBroker;
 
-    public CqrsTestHarness(ServiceProvider provider) {
+    public CqrsTestHarness(IServiceProvider provider, bool ownsProvider = true) {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+        _ownsProvider = ownsProvider;
         _recorder = provider.GetRequiredService<HarnessRecorder>();
         _options = provider.GetService<CqrsTestHarnessOptions>() ?? new CqrsTestHarnessOptions();
         _broker = provider.GetRequiredService<ICqrsBroker>();
@@ -554,7 +557,13 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
         return $"CQRS test harness timed out after {_options.Timeout}. Pending={pending}. LastActivity={lastActivity:O}. Sent=[{sent}]. Published=[{published}]. Consumed=[{consumed}].";
     }
 
-    public ValueTask DisposeAsync() => _provider.DisposeAsync();
+    public ValueTask DisposeAsync() {
+        if(_ownsProvider && _provider is IAsyncDisposable disposable) {
+            return disposable.DisposeAsync();
+        }
+
+        return default;
+    }
 
     private sealed class ReferenceComparer : IEqualityComparer<object> {
         public static readonly ReferenceComparer Instance = new();

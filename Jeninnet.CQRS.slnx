@@ -3,6 +3,7 @@
     <Project Path="samples/Jeninnet.CQRS.Sample.AotSmoke/Jeninnet.CQRS.Sample.AotSmoke.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.CliDiagnostics/Jeninnet.CQRS.Sample.CliDiagnostics.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.Console/Jeninnet.CQRS.Sample.Console.csproj" Id="ee0cbc58-0b54-4ce7-8ab2-5c1913210e11" />
+    <Project Path="samples/Jeninnet.CQRS.Sample.DevHost/Jeninnet.CQRS.Sample.DevHost.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.NetFramework/Jeninnet.CQRS.Sample.NetFramework.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.EndToEnd/Jeninnet.CQRS.Sample.EndToEnd.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj" />

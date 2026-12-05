@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <DisableGlobalFramework>true</DisableGlobalFramework>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <Description>Loopback-only local development host with a live CQRS message inspector.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+    <ProjectReference Include="..\..\src\Jeninnet.CQRS.Testing\Jeninnet.CQRS.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

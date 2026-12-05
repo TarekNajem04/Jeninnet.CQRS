@@ -67,6 +67,9 @@ public static class CommandLine {
                 case "--force":
                     values["force"] = "true";
                     break;
+                case "--allow-remote":
+                    values["allow-remote"] = "true";
+                    break;
                 case "--tenant":
                 case "--type":
                 case "--status":
@@ -82,6 +85,8 @@ public static class CommandLine {
                 case "--name":
                 case "--namespace":
                 case "--output":
+                case "--project":
+                case "--url":
                     if(index + 1 >= args.Count) {
                         throw new CliUsageException($"{arg} requires a value.");
                     }
