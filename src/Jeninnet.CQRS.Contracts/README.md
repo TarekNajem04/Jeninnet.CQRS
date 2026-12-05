@@ -20,6 +20,18 @@ The package contains `ICommand`, `ICommand<T>`, `IQuery<T>`, `IStreamQuery<T>`, 
 interfaces stay in `Jeninnet.CQRS`; they are behavioral contracts that need DI and are covered by
 `ADR-0009`.
 
+## Versioning
+
+`[MessageVersion(n)]` declares the current shape. When an old payload must be converted before the
+handler sees it, register an `IMessageUpcaster` in the runtime:
+
+```csharp
+builder.Services.AddCqrsUpcaster<OrderV1ToV2>();
+```
+
+A missing link fails with `UnknownMessageVersionException`; it is never silently dropped. See the
+message-upcasting guide for the chain, JSON shape, and replay procedure.
+
 ## Migration
 
 `Jeninnet.CQRS` references this package and forwards the moved types, so existing source and

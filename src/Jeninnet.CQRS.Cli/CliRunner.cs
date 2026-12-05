@@ -8,6 +8,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Jeninnet.CQRS.Diagnostics;
+using Jeninnet.CQRS.Versioning;
 
 namespace Jeninnet.CQRS.Cli;
 
@@ -47,6 +48,7 @@ public static class CliRunner {
             "describe-routing" => DescribeRouting(options, output),
             "codegen" => CodegenPreview(options, output),
             "check-env" => CheckEnv(options, output),
+            "upgrade-check" => UpgradeCheck(options, output),
             "outbox" or "dead-letter" or "deadletter" or "deferred" or "saga" => AdminCommands.Run(options, output, error),
             _ => throw new CliUsageException($"Unknown command '{options.Command}'."),
         };
@@ -473,6 +475,41 @@ public static class CliRunner {
         return ok ? 0 : 1;
     }
 
+    private static int UpgradeCheck(CliOptions options, TextWriter output) {
+        var inspection = Load(options);
+        var upcasters = new List<IMessageUpcaster>();
+        var warnings = new List<string>();
+
+        foreach(var type in inspection.Types
+            .Where(static type => type is { IsClass: true, IsAbstract: false })
+            .Where(static type => type.IsPublic || type.IsNestedPublic)
+            .Where(static type => typeof(IMessageUpcaster).IsAssignableFrom(type))) {
+            try {
+                upcasters.Add((IMessageUpcaster)Activator.CreateInstance(type)!);
+            }
+            catch(Exception exception) {
+                warnings.Add($"{type.Name}: cannot instantiate upcaster ({exception.Message}).");
+            }
+        }
+
+        var report = MessageUpgradeInspector.Analyze(upcasters);
+        if(options.Json) {
+            WriteJson(output, new {
+                command = "upgrade-check",
+                schemaVersion = 1,
+                report,
+                warnings,
+            });
+        } else {
+            output.WriteLine(report.ToText());
+            foreach(var warning in warnings) {
+                output.WriteLine($"warning: {warning}");
+            }
+        }
+
+        return report.IsComplete && warnings.Count == 0 ? 0 : 1;
+    }
+
     private static AssemblyInspection Load(CliOptions options) {
         if(string.IsNullOrWhiteSpace(options.AssemblyPath)) {
             throw new CliUsageException("--assembly <path> is required for this command.");
@@ -541,6 +578,7 @@ public static class CliRunner {
           describe-routing --all         Show local routes for every discovered message.
           codegen preview <handler|endpoint>  Preview registration or endpoint code.
           check-env                      Check runtime, working directory, and CQRS environment variable names.
+          upgrade-check                  Report known message versions and missing upcaster links.
           outbox list|show|replay|purge   Operate the durable outbox.
           dead-letter list|show|replay|purge  Operate dead letters.
           deferred list|show|cancel|reschedule  Operate deferred messages.

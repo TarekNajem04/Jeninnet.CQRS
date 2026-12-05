@@ -32,6 +32,8 @@
       href: guides/transports.md
     - name: Serialization
       href: guides/serialization.md
+    - name: Message upcasting
+      href: guides/message-upcasting.md
     - name: Testing
       href: guides/testing.md
     - name: AOT and trimming

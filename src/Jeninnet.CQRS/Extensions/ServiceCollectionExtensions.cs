@@ -316,6 +316,24 @@ public static partial class ServiceCollectionExtensions {
     }
 
     /// <summary>
+    /// Registers one JSON upcaster and adapts it into the durable-store upgrade chain.
+    /// </summary>
+    /// <typeparam name="TUpcaster">The upcaster implementation.</typeparam>
+    /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
+    public static IServiceCollection AddCqrsUpcaster<TUpcaster>(this IServiceCollection services)
+        where TUpcaster : class, IMessageUpcaster {
+        Guard.NotNull(services);
+
+        services.AddCqrsMessageUpgrading();
+        services.AddTransient<TUpcaster>();
+        services.AddTransient<IMessageUpcaster>(static sp => sp.GetRequiredService<TUpcaster>());
+        services.AddTransient<IMessageUpgrader>(static sp => new JsonMessageUpgrader(sp.GetRequiredService<TUpcaster>()));
+
+        return services;
+    }
+
+    /// <summary>
     /// Adds claim-check storage (in-memory by default) and the threshold policy used by the
     /// durable stores.
     /// </summary>

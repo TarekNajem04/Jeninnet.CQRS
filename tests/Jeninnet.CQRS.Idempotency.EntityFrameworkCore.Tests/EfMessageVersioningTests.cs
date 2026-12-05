@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Extensions;
+
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
 /// <summary>
@@ -18,6 +20,20 @@ public class EfMessageVersioningTests {
     public TestContext? TestContext { get; set; }
 
     private static string NewDbFile() => Path.Combine(Path.GetTempPath(), $"cqrs36-{Guid.NewGuid():N}.db");
+
+    private static ServiceProvider BuildJsonUpcasterHost(string file) {
+        var services = new ServiceCollection();
+        services.AddCqrsUpcaster<JsonV1ToV2Upcaster>();
+        services.AddCqrsEfDeferredDelivery(builder => builder.UseSqlite($"Data Source={file}"));
+        var provider = services.BuildServiceProvider();
+
+        using(var scope = provider.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>().CreateDbContext();
+            db.Database.EnsureCreated();
+        }
+
+        return provider;
+    }
 
     private static ServiceProvider BuildHost(string file, bool withUpgrader) {
         var services = new ServiceCollection();
@@ -52,6 +68,20 @@ public class EfMessageVersioningTests {
         // Assert
         var command = (VersionedMessage)listed.Single().Envelope.Command;
         MSTestAssertions.That(() => command.Note.Should().Be("upgraded"));
+    }
+
+    [TestMethod]
+    public async Task JsonUpcaster_ConvertsV1RowBeforeTheEnvelopeIsReturnedAsync() {
+        var file = NewDbFile();
+        await using var provider = BuildJsonUpcasterHost(file);
+        var now = DateTimeOffset.UtcNow;
+        var payload = JsonSerializer.Serialize(new { name = "order-json", note = (string?)null }, _json);
+        await AddRowAsync(provider, "json-v1", payload, 1, now);
+
+        var listed = await provider.GetRequiredService<IDeferredStore>().ListAsync(TestContext!.CancellationToken);
+        var command = (VersionedMessage)listed.Single().Envelope.Command;
+
+        MSTestAssertions.That(() => command.Note.Should().Be("json-upgraded"));
     }
 
     [TestMethod]
@@ -100,6 +130,16 @@ public class EfMessageVersioningTests {
     }
 
     public sealed record VersionedMessage(string Name, string? Note) : ICommand<string>;
+
+    private sealed class JsonV1ToV2Upcaster : MessageUpcaster<VersionedMessage> {
+        public override int FromVersion => 1;
+        public override int ToVersion => 2;
+        public override JsonElement Upcast(JsonElement payload) =>
+            JsonSerializer.SerializeToElement(new {
+                name = payload.GetProperty("name").GetString(),
+                note = "json-upgraded",
+            });
+    }
 
     private sealed class V1ToV2Upgrader : MessageUpgrader<VersionedMessage> {
         public override int FromVersion => 1;

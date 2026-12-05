@@ -37,6 +37,7 @@ jeninnet-cqrs describe-routing --all --assembly path/to/App.dll --json
 jeninnet-cqrs codegen preview handler --assembly path/to/App.dll
 jeninnet-cqrs codegen preview endpoint --assembly path/to/App.dll
 jeninnet-cqrs check-env --json
+jeninnet-cqrs upgrade-check --assembly path/to/App.dll --json
 jeninnet-cqrs outbox list --assembly path/to/App.dll --tenant acme --json
 jeninnet-cqrs outbox show out-1 --assembly path/to/App.dll
 jeninnet-cqrs outbox replay out-1 --actor on-call --assembly path/to/App.dll
