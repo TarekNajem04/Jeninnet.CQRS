@@ -568,6 +568,10 @@ var removed = await store.PruneExpiredAsync(ct);
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 - [Jeninnet.CQRS.Sagas](../packages/jeninnet-cqrs-sagas.md)
 
+## Architecture decisions
+
+- [ADR-0004](../adr/ADR-0004-efcore-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)

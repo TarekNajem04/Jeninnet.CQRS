@@ -44,6 +44,10 @@ the ErrorOr or FluentResults adapter when structured metadata matters.
 - [Jeninnet.CQRS.Validation](../packages/jeninnet-cqrs-validation.md)
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 
+## Architecture decisions
+
+- [ADR-0002](../adr/ADR-0002-results-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)

@@ -130,6 +130,10 @@ the `netstandard2.0` asset; `ADR-0011` records the dependency decision and revis
 - [Jeninnet.CQRS.Contracts](../packages/jeninnet-cqrs-contracts.md)
 - [Jeninnet.CQRS.Diagnostics](../packages/jeninnet-cqrs-diagnostics.md)
 
+## Architecture decisions
+
+- [ADR-0011](../adr/ADR-0011-mqttnet-4-netstandard.md)
+
 ## Links
 
 - [Package index](../packages.md)

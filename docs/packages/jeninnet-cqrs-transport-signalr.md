@@ -95,6 +95,10 @@ client-only package can be split later if a `netstandard2.0` producer needs it.
 - [Jeninnet.CQRS.Contracts](../packages/jeninnet-cqrs-contracts.md)
 - [Jeninnet.CQRS.Diagnostics](../packages/jeninnet-cqrs-diagnostics.md)
 
+## Architecture decisions
+
+- [ADR-0010](../adr/ADR-0010-signalr-modern-tfms.md)
+
 ## Links
 
 - [Package index](../packages.md)

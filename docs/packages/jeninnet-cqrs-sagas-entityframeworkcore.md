@@ -107,6 +107,10 @@ because the store cannot prove it is terminal.
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 - [Jeninnet.CQRS.Idempotency](../packages/jeninnet-cqrs-idempotency.md)
 
+## Architecture decisions
+
+- [ADR-0004](../adr/ADR-0004-efcore-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)

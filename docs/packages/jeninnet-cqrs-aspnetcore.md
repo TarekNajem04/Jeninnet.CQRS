@@ -54,6 +54,10 @@ from route/query only. Every helper returns `RouteHandlerBuilder`, so
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 - [Jeninnet.CQRS.Validation](../packages/jeninnet-cqrs-validation.md)
 
+## Architecture decisions
+
+- [ADR-0005](../adr/ADR-0005-aspnetcore-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)

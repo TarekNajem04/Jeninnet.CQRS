@@ -10,6 +10,7 @@ on:
     paths:
       - 'docs/**'
       - 'src/**'
+      - 'scripts/docs/**'
       - 'README.md'
       - 'Directory.Build.props'
       - 'Directory.Packages.props'
@@ -50,6 +51,10 @@ jobs:
 
       - name: Restore
         run: dotnet restore Jeninnet.CQRS.slnx
+
+      - name: Check docs completeness
+        shell: pwsh
+        run: ./scripts/docs/check-docs-completeness.ps1
 
       - name: Generate API metadata
         run: dotnet docfx metadata docs/docfx.json

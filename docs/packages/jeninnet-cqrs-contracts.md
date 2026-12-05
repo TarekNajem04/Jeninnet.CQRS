@@ -56,6 +56,10 @@ consumer repository should avoid the core runtime.
 
 - None.
 
+## Architecture decisions
+
+- [ADR-0009](../adr/ADR-0009-handler-contracts-stay-in-core.md)
+
 ## Links
 
 - [Package index](../packages.md)

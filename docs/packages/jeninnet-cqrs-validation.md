@@ -36,6 +36,10 @@ Package references:
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 
+## Architecture decisions
+
+- [ADR-0001](../adr/ADR-0001-validation-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)

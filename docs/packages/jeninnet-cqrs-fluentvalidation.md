@@ -31,6 +31,10 @@ Package references:
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
 
+## Architecture decisions
+
+- [ADR-0003](../adr/ADR-0003-fluentvalidation-netstandard2.md)
+
 ## Links
 
 - [Package index](../packages.md)
