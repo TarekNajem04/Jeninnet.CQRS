@@ -19,3 +19,15 @@ and produces, per dispatch:
 
 Wire any OpenTelemetry SDK exporter (OTLP, console, Prometheus) to consume them.
 With both options disabled the behavior is a single-await pass-through.
+
+## Graph diagnostics
+
+```csharp
+services.AddCqrsRoutingDiagnostics(); // after handlers and transports
+```
+
+Resolve `ICqrsRegistrationDiagnostics` to list handlers and explain a candidate type, or
+`ICqrsRoutingDiagnostics` to preview subscriptions, explain a route, and describe the topology.
+Results are stable DTOs with `ToText()` and JSON serialization; they never include payloads or
+connection strings. The diagnostics read the service-collection snapshot and do not start a
+transport or connect to a broker.

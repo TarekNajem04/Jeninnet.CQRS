@@ -1,0 +1,55 @@
+# Why is my handler not registered? Where does this message go?
+
+Register the graph diagnostics after handlers and transports are configured:
+
+```csharp
+builder.Services.AddCqrsRoutingDiagnostics();
+```
+
+Then resolve `ICqrsRegistrationDiagnostics` or `ICqrsRoutingDiagnostics` from the host.
+
+## Why is my handler not registered?
+
+```csharp
+var registration = provider.GetRequiredService<ICqrsRegistrationDiagnostics>();
+var match = registration.Explain(typeof(PlaceOrderHandler));
+
+Console.WriteLine(match.ToText());
+```
+
+The result reports:
+
+- whether a matching registration exists;
+- the message type, handler type, kind, lifetime, and order;
+- whether the handler is an open generic;
+- when missing, whether the candidate implements a CQRS contract and why no registration matched.
+
+`registration.HandlersFor(typeof(PlaceOrder))` returns every handler registered for a message type.
+
+## Where does this message go?
+
+```csharp
+var routing = provider.GetRequiredService<ICqrsRoutingDiagnostics>();
+var route = routing.ExplainRouting(typeof(PlaceOrder));
+
+Console.WriteLine(route.ToText());
+```
+
+The result reports the status (`local`, `local-multiple`, or `unrouted`), destinations, the source
+chain, skipped sources, and the reason. `DescribeTopology()` returns the whole graph with handlers,
+routes, transport/serializer/outbox components, and outbox enrollment.
+
+## Text and JSON
+
+`CqrsHandlerRegistration`, `CqrsHandlerMatch`, `CqrsRouteExplanation`, and `CqrsTopologySummary`
+are stable DTOs. Each has a `ToText()` method; `System.Text.Json` can serialize them directly.
+Do not add payloads or connection strings to these DTOs.
+
+## Limits
+
+- Diagnostics read the built service-collection graph; they do not start a transport or connect to a
+  broker.
+- A candidate rejected before registration is reported as "no matching registration"; the exact
+  include/exclude rule belongs to the application's registration code.
+- Transport/rider routes are reported only when the application adds them to its diagnostics
+  description.

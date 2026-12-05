@@ -42,6 +42,8 @@
       href: guides/diagnostics.md
     - name: Diagnose an application
       href: guides/diagnose-application.md
+    - name: Handler and routing diagnostics
+      href: guides/handler-routing-diagnostics.md
     - name: Operations runbook
       href: guides/operations.md
     - name: Troubleshooting
