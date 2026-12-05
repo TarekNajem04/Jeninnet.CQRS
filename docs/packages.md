@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.2` — 31 packages.
+**Current preview:** `1.0.0-preview.2` — 32 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 
@@ -12,6 +12,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.Analyzers` | Roslyn compile-time misuse analyzers for Jeninnet.CQRS handlers. | [Docs](packages/jeninnet-cqrs-analyzers.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Analyzers) |
 | `Jeninnet.CQRS.AspNetCore` | ASP.NET Core minimal-API endpoint mapping for the Jeninnet CQRS broker. | [Docs](packages/jeninnet-cqrs-aspnetcore.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.AspNetCore) |
 | `Jeninnet.CQRS.Caching` | CQRS pipeline integration for the Jeninnet caching engine. | [Docs](packages/jeninnet-cqrs-caching.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Caching) |
+| `Jeninnet.CQRS.Cli` | Developer diagnostics CLI for handler discovery, local routing, codegen previews, and environment checks. | [Docs](packages/jeninnet-cqrs-cli.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Cli) |
 | `Jeninnet.CQRS.ClaimCheck.AmazonS3` | Amazon S3 claim-check provider for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-claimcheck-amazons3.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.AmazonS3) |
 | `Jeninnet.CQRS.ClaimCheck.AzureBlob` | Azure Blob Storage claim-check provider for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-claimcheck-azureblob.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.AzureBlob) |
 | `Jeninnet.CQRS.ClaimCheck.FileSystem` | File-system claim-check provider for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-claimcheck-filesystem.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem) |

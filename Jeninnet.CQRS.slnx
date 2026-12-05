@@ -91,6 +91,7 @@
     <File Path="assets/README.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Jeninnet.CQRS.Cli/Jeninnet.CQRS.Cli.csproj" />
     <Project Path="src/Jeninnet.CQRS.Generators/Jeninnet.CQRS.Generators.csproj" />
     <Project Path="src/Jeninnet.CQRS.Polyfills/Jeninnet.CQRS.Polyfills.csproj" />
     <Project Path="src/Jeninnet.CQRS/Jeninnet.CQRS.csproj" />
@@ -156,6 +157,7 @@
   <Folder Name="/Tests/">
     <Project Path="tests/Jeninnet.CQRS.Analyzers.Tests/Jeninnet.CQRS.Analyzers.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.AspNetCore.Tests/Jeninnet.CQRS.AspNetCore.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Cli.Tests/Jeninnet.CQRS.Cli.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Contracts/Jeninnet.CQRS.ClaimCheck.Contracts.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Contracts.Tests/Jeninnet.CQRS.Contracts.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Tests/Jeninnet.CQRS.ClaimCheck.Tests.csproj" />

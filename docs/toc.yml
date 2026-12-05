@@ -40,6 +40,8 @@
       href: guides/multi-tenancy.md
     - name: Diagnostics and health checks
       href: guides/diagnostics.md
+    - name: Diagnose an application
+      href: guides/diagnose-application.md
     - name: Operations runbook
       href: guides/operations.md
     - name: Troubleshooting

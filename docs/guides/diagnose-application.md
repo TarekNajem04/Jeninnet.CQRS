@@ -1,0 +1,69 @@
+# Diagnose a CQRS application
+
+The `Jeninnet.CQRS.Cli` tool inspects a built application assembly without starting the host.
+
+```bash
+dotnet tool install --global Jeninnet.CQRS.Cli
+jeninnet-cqrs doctor --assembly path/to/App.dll
+```
+
+## Five common failures
+
+### 1. Handler not discovered
+
+```bash
+jeninnet-cqrs describe-handlers PlaceOrder --assembly path/to/App.dll
+```
+
+The tool lists candidate types and whether they implement a CQRS handler contract. A message type
+is not a handler; the handler must implement `ICommandHandler<TCommand, TResult>` (or the matching
+query/notification contract) and be registered by the application's registration path.
+
+### 2. Duplicate single handler
+
+`doctor` reports a message with more than one command/query handler. The runtime resolves one and
+silently ignores the others; keep one handler per command/query.
+
+### 3. Message looks unrouted
+
+```bash
+jeninnet-cqrs describe-routing PlaceOrder --assembly path/to/App.dll --explain
+```
+
+The offline view proves local handler routes. Transport and rider routes are configured while the
+host is built, so the tool reports that limitation instead of guessing.
+
+### 4. Generated code looks wrong
+
+```bash
+jeninnet-cqrs codegen preview handler --assembly path/to/App.dll
+jeninnet-cqrs codegen preview endpoint --assembly path/to/App.dll
+```
+
+The preview prints the registration or endpoint lines implied by the discovered contracts. It never
+writes files.
+
+### 5. Environment looks wrong
+
+```bash
+jeninnet-cqrs check-env --json
+```
+
+Prints the runtime, OS, working directory, assembly existence, and the names of
+`JENINNET_CQRS_*` environment variables. Values are never printed.
+
+## CI usage
+
+All commands support `--json` with stable camelCase fields. `doctor` exits `1` when it finds an error
+(duplicate single handler or assembly load failure) and `0` otherwise. Usage errors exit `2`.
+
+## Trust boundary
+
+The tool loads the supplied assembly with `Assembly.LoadFrom`. Only inspect builds you trust; loading
+an assembly can execute module initializers.
+
+## Limits
+
+- It does not start the host, connect to a broker, or validate credentials.
+- It cannot see runtime transport/rider routes.
+- It is a diagnostics aid, not a replacement for integration tests.

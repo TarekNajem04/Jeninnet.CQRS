@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DisableGlobalFramework>true</DisableGlobalFramework>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>jeninnet-cqrs</ToolCommandName>
+    <Description>Developer diagnostics CLI for Jeninnet CQRS applications.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+  </ItemGroup>
+
+</Project>

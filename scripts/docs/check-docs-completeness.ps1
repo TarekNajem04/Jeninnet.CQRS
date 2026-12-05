@@ -14,7 +14,7 @@ $projects = Get-ChildItem $src -Directory | ForEach-Object {
   $_.Name
 } | Sort-Object
 
-if ($projects.Count -ne 31) { $fail += "Expected 31 packable packages, found $($projects.Count)." }
+if ($projects.Count -ne 32) { $fail += "Expected 32 packable packages, found $($projects.Count)." }
 
 foreach ($p in $projects) {
   $slug = ($p.ToLowerInvariant().Replace('.','-')) + '.md'

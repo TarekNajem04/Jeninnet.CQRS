@@ -9,6 +9,7 @@ $expected = @{
   'Jeninnet.CQRS.ClaimCheck.AmazonS3' = 'netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.ClaimCheck.AzureBlob' = 'netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.ClaimCheck.FileSystem' = 'netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Cli' = 'net10.0'
   'Jeninnet.CQRS.Contracts' = 'netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.Diagnostics' = 'net462;netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.FluentValidation' = 'net10.0;net11.0'

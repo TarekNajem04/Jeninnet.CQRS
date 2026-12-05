@@ -12,6 +12,8 @@
   href: jeninnet-cqrs-claimcheck-azureblob.md
 - name: Jeninnet.CQRS.ClaimCheck.FileSystem
   href: jeninnet-cqrs-claimcheck-filesystem.md
+- name: Jeninnet.CQRS.Cli
+  href: jeninnet-cqrs-cli.md
 - name: Jeninnet.CQRS.Contracts
   href: jeninnet-cqrs-contracts.md
 - name: Jeninnet.CQRS.Diagnostics
