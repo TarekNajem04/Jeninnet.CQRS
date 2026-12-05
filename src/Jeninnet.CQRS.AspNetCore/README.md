@@ -23,3 +23,24 @@ from route/query only. Every helper returns `RouteHandlerBuilder`, so
 - Configure `CqrsEndpointOptions.ExceptionHandler` to map exceptions yourself.
 - Streaming writes a JSON array incrementally; failures after the response starts propagate to
   the server.
+
+## OpenAPI metadata
+
+`MapCqrsCommand` declares the request body (`Accepts<TCommand>`), response (`Produces<TResult>`), and
+400/500 problem responses. `MapCqrsQuery` declares the response. Add tags, authorization, and other
+metadata on the returned `RouteHandlerBuilder`.
+
+## Scaffolding
+
+The repository ships item templates and a CLI scaffold command:
+
+```bash
+dotnet new install ./templates
+dotnet new cqrs-command -n CreateOrder --namespace MyApp.Features
+dotnet new cqrs-endpoint -n CreateOrder --namespace MyApp.Features
+
+jeninnet-cqrs new command --name CreateOrder --namespace MyApp.Features --dry-run
+```
+
+Both paths generate small, readable files; the endpoint template uses `MapCqrsCommand`, so
+validation and ProblemDetails remain the framework defaults.

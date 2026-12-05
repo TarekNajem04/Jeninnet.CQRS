@@ -49,7 +49,11 @@ public static class CqrsEndpointRouteBuilderExtensions {
             catch(Exception exception) {
                 return CqrsEndpointResults.MapException(context, exception);
             }
-        }).Produces<TResult>();
+        })
+            .Accepts<TCommand>("application/json")
+            .Produces<TResult>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 
     /// <summary>

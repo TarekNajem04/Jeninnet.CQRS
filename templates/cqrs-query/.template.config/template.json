@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Jeninnet",
+  "classifications": [ "CQRS", "Item" ],
+  "identity": "Jeninnet.CQRS.Templates.Query",
+  "name": "Jeninnet CQRS query",
+  "shortName": "cqrs-query",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "sourceName": "FeatureName",
+  "symbols": {
+    "namespace": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "Jeninnet.CQRS.Features",
+      "replaces": "Company.Namespace"
+    }
+  }
+}

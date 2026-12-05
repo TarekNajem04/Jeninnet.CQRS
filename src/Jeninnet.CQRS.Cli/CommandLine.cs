@@ -62,6 +62,10 @@ public static class CommandLine {
                     break;
                 case "--dry-run":
                     dryRun = true;
+                    values["dry-run"] = "true";
+                    break;
+                case "--force":
+                    values["force"] = "true";
                     break;
                 case "--tenant":
                 case "--type":
@@ -75,6 +79,9 @@ public static class CommandLine {
                 case "--newer-than":
                 case "--key":
                 case "--batch-size":
+                case "--name":
+                case "--namespace":
+                case "--output":
                     if(index + 1 >= args.Count) {
                         throw new CliUsageException($"{arg} requires a value.");
                     }

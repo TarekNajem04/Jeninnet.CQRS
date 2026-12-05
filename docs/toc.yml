@@ -48,6 +48,8 @@
       href: guides/handler-routing-diagnostics.md
     - name: Configuration doctor
       href: guides/configuration-doctor.md
+    - name: Create a feature in one command
+      href: guides/scaffolding.md
     - name: Operations runbook
       href: guides/operations.md
     - name: Troubleshooting

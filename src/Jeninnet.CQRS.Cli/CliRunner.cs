@@ -50,6 +50,7 @@ public static class CliRunner {
             "codegen" => CodegenPreview(options, output),
             "check-env" => CheckEnv(options, output),
             "upgrade-check" => UpgradeCheck(options, output),
+            "new" or "scaffold" => ScaffoldingCommands.Run(options, output, error),
             "outbox" or "dead-letter" or "deadletter" or "deferred" or "saga" => AdminCommands.Run(options, output, error),
             _ => throw new CliUsageException($"Unknown command '{options.Command}'."),
         };
@@ -599,6 +600,7 @@ public static class CliRunner {
           codegen preview <handler|endpoint>  Preview registration or endpoint code.
           check-env                      Check runtime, working directory, and CQRS environment variable names.
           upgrade-check                  Report known message versions and missing upcaster links.
+          new command|query|endpoint|saga|transport-test  Scaffold a feature.
           outbox list|show|replay|purge   Operate the durable outbox.
           dead-letter list|show|replay|purge  Operate dead letters.
           deferred list|show|cancel|reschedule  Operate deferred messages.
@@ -622,6 +624,10 @@ public static class CliRunner {
 
         Options:
           --assembly <path>              Application assembly to inspect.
+          --name <name>                  Scaffold name.
+          --namespace <namespace>        Scaffold namespace.
+          --output <path>                Scaffold output directory.
+          --force                        Allow overwriting scaffold files.
           --json                         Stable JSON output.
           --explain                      Include route explanations.
           --all                          Select all messages for describe-routing.
