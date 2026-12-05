@@ -7,6 +7,7 @@
 
 using System.Text.Json;
 using Jeninnet.CQRS.Cli;
+using Jeninnet.CQRS.Diagnostics;
 using Jeninnet.CQRS.Interfaces;
 
 namespace Jeninnet.CQRS.Cli.Tests;
@@ -68,6 +69,20 @@ public sealed class CliTests {
     }
 
     [TestMethod]
+    public void Describe_Uses_Application_Diagnostics_Provider() {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exit = CliRunner.Run(["describe", "--assembly", typeof(CliTests).Assembly.Location, "--json"], output, error);
+
+        MSTestAssertions.That(() => exit.Should().Be(0));
+        using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("diagnosticsAvailable").GetBoolean().Should().BeTrue());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("application").GetString().Should().Be("CliTests"));
+        MSTestAssertions.That(() => document.RootElement.GetProperty("components").GetArrayLength().Should().Be(1));
+    }
+
+    [TestMethod]
     public void Codegen_Preview_Emits_Handler_Registrations() {
         var output = new StringWriter();
         var error = new StringWriter();
@@ -98,5 +113,14 @@ public sealed class CliTests {
 
     public sealed class TestNotificationHandler : INotificationHandler<TestNotification> {
         public Task HandleAsync(TestNotification notification, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    public sealed class TestDiagnostics : ICqrsApplicationDiagnostics {
+        public CqrsApplicationDescription Describe() => new(
+            "CliTests",
+            [new CqrsDiagnosticHandler(nameof(TestCommandHandler), nameof(TestCommand), "String", "command")],
+            [new CqrsDiagnosticRoute(nameof(TestCommand), "local", [nameof(TestCommandHandler)])],
+            [new CqrsDiagnosticComponent("TestTransport", "transport", "registered")],
+            []);
     }
 }

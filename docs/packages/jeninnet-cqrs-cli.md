@@ -39,6 +39,25 @@ jeninnet-cqrs codegen preview endpoint --assembly path/to/App.dll
 jeninnet-cqrs check-env --json
 ```
 
+## Application diagnostics
+
+An application can expose runtime components without starting the host by implementing
+`ICqrsApplicationDiagnostics` in the application assembly:
+
+```csharp
+public sealed class AppDiagnostics : ICqrsApplicationDiagnostics {
+    public CqrsApplicationDescription Describe() => new(
+        "Orders",
+        [new CqrsDiagnosticHandler("PlaceOrderHandler", "PlaceOrder", "String", "command")],
+        [new CqrsDiagnosticRoute("PlaceOrder", "local", ["PlaceOrderHandler"])],
+        [new CqrsDiagnosticComponent("RabbitMq", "transport", "registered")],
+        []);
+}
+```
+
+The provider must be public, concrete, and have a public parameterless constructor. The CLI merges
+its handlers, routes, components, and warnings into `doctor`, `describe`, and `describe-routing`.
+
 ## Safety
 
 The read-only commands never start the application host. `check-env` prints environment variable

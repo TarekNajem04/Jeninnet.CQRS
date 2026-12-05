@@ -5,9 +5,9 @@
 // Licensed under the MIT License.
 //
 
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Jeninnet.CQRS.Diagnostics;
 
 namespace Jeninnet.CQRS.Cli;
 
@@ -89,6 +89,30 @@ public static class CliRunner {
             }
         }
 
+        CqrsApplicationDescription? diagnostics = null;
+        if(inspection is not null) {
+            diagnostics = ApplicationDiagnostics.TryLoad(inspection, out var diagnosticsError);
+            if(diagnosticsError is not null) {
+                findings.Add(new Finding("warning", "CLI006", diagnosticsError));
+            }
+
+            if(diagnostics is not null) {
+                foreach(var warning in diagnostics.Warnings) {
+                    findings.Add(new Finding("warning", "CLI007", warning));
+                }
+
+                foreach(var component in diagnostics.Components) {
+                    if(component.Status.Contains("error", StringComparison.OrdinalIgnoreCase)
+                        || component.Status.Contains("missing", StringComparison.OrdinalIgnoreCase)) {
+                        findings.Add(new Finding("error", "CLI008", $"{component.Kind} '{component.Name}' is {component.Status}."));
+                    } else if(component.Status.Contains("warning", StringComparison.OrdinalIgnoreCase)
+                          || component.Status.Contains("degraded", StringComparison.OrdinalIgnoreCase)) {
+                        findings.Add(new Finding("warning", "CLI009", $"{component.Kind} '{component.Name}' is {component.Status}."));
+                    }
+                }
+            }
+        }
+
         var ok = findings.All(static finding => finding.Severity != "error");
         if(options.Json) {
             WriteJson(output, new {
@@ -99,6 +123,11 @@ public static class CliRunner {
                 assembly = options.AssemblyPath,
                 types = inspection?.Types.Count,
                 handlers = inspection?.Handlers.Count,
+                diagnostics = diagnostics is null ? null : new {
+                    application = diagnostics.ApplicationName,
+                    components = diagnostics.Components,
+                    warnings = diagnostics.Warnings,
+                },
                 findings,
             });
         } else {
@@ -108,6 +137,13 @@ public static class CliRunner {
                 output.WriteLine($"assembly: {inspection.Assembly.GetName().Name}");
                 output.WriteLine($"types: {inspection.Types.Count}");
                 output.WriteLine($"handlers: {inspection.Handlers.Count}");
+            }
+
+            if(diagnostics is not null) {
+                output.WriteLine($"application: {diagnostics.ApplicationName}");
+                foreach(var component in diagnostics.Components) {
+                    output.WriteLine($"  {component.Kind}: {component.Name} [{component.Status}]{(component.Detail is null ? string.Empty : $" - {component.Detail}")}");
+                }
             }
 
             foreach(var finding in findings) {
@@ -122,13 +158,18 @@ public static class CliRunner {
 
     private static int Describe(CliOptions options, TextWriter output) {
         var inspection = Load(options);
-        var groups = inspection.Handlers
+        var diagnostics = ApplicationDiagnostics.TryLoad(inspection, out var diagnosticsError);
+        var handlers = diagnostics is null
+            ? inspection.Handlers.Select(ToSummary).ToList()
+            : diagnostics.Handlers.Select(ToSummary).ToList();
+        var components = diagnostics?.Components ?? [];
+        var groups = handlers
             .GroupBy(static handler => handler.Kind)
             .OrderBy(static group => group.Key, StringComparer.Ordinal)
             .Select(group => new {
                 kind = group.Key,
                 count = group.Count(),
-                handlers = group.Select(ToSummary).ToList(),
+                handlers = group.ToList(),
             })
             .ToList();
 
@@ -137,13 +178,25 @@ public static class CliRunner {
                 command = "describe",
                 assembly = inspection.Assembly.GetName().Name,
                 types = inspection.Types.Count,
-                handlers = inspection.Handlers.Count,
+                handlers = handlers.Count,
+                diagnosticsAvailable = diagnostics is not null,
+                diagnosticsError,
+                application = diagnostics?.ApplicationName,
+                components,
+                warnings = diagnostics?.Warnings ?? [],
                 groups,
             });
         } else {
             output.WriteLine($"assembly: {inspection.Assembly.GetName().Name}");
             output.WriteLine($"types: {inspection.Types.Count}");
-            output.WriteLine($"handlers: {inspection.Handlers.Count}");
+            output.WriteLine($"handlers: {handlers.Count}");
+            if(diagnostics is not null) {
+                output.WriteLine($"application: {diagnostics.ApplicationName}");
+                foreach(var component in components) {
+                    output.WriteLine($"  {component.Kind}: {component.Name} [{component.Status}]");
+                }
+            }
+
             foreach(var group in groups) {
                 output.WriteLine($"{group.kind} ({group.count})");
                 foreach(var handler in group.handlers) {
@@ -205,47 +258,62 @@ public static class CliRunner {
             throw new CliUsageException("describe-routing requires a type name or --all.");
         }
 
-        var messageTypes = options.All
-            ? inspection.Handlers.Select(static handler => handler.MessageType).Distinct().OrderBy(static type => type.Name, StringComparer.Ordinal).ToList()
-            : [.. inspection.Handlers
-                .Where(handler => AssemblyInspector.NamesMatch(handler.MessageType, options.Arguments[0]))
-                .Select(static handler => handler.MessageType)
-                .Distinct()];
+        var diagnostics = ApplicationDiagnostics.TryLoad(inspection, out _);
+        var routes = new List<RouteSummary>();
+        var name = options.Arguments.Count > 0 ? options.Arguments[0] : null;
+        var explain = options.Explain
+            ? "Local route derived from handler contracts. Transport/rider routes are runtime registration and are not visible without starting the host."
+            : null;
 
-        var routes = messageTypes.Select(messageType => {
-            var handlers = inspection.Handlers.Where(handler => handler.MessageType == messageType).ToList();
-            var status = handlers.Count == 0
-                ? "unrouted"
-                : handlers.Count > 1 && handlers.Any(static handler => handler.Kind is "command" or "query" or "stream-query")
-                    ? "local-multiple"
-                    : "local";
+        if(diagnostics is not null) {
+            routes.AddRange(diagnostics.Routes
+                .Where(route => options.All
+                    || (name is not null && (NamesMatch(route.Message, name) || route.Handlers.Any(handler => NamesMatch(handler, name)))))
+                .Select(route => new RouteSummary(
+                    route.Message,
+                    route.Status,
+                    route.Handlers,
+                    options.Explain ? route.Explanation ?? explain : null)));
+        } else {
+            var messageTypes = options.All
+                ? inspection.Handlers.Select(static handler => handler.MessageType).Distinct().OrderBy(static type => type.Name, StringComparer.Ordinal).ToList()
+                : [.. inspection.Handlers
+                    .Where(handler => name is not null && AssemblyInspector.NamesMatch(handler.MessageType, name))
+                    .Select(static handler => handler.MessageType)
+                    .Distinct()];
 
-            return new {
-                message = messageType.Name,
-                fullName = messageType.FullName,
-                status,
-                handlers = handlers.Select(ToSummary).ToList(),
-                explanation = options.Explain
-                    ? "Local route derived from handler contracts. Transport/rider routes are runtime registration and are not visible without starting the host."
-                    : null,
-            };
-        }).ToList();
+            foreach(var messageType in messageTypes) {
+                var handlers = inspection.Handlers.Where(handler => handler.MessageType == messageType).ToList();
+                var status = handlers.Count == 0
+                    ? "unrouted"
+                    : handlers.Count > 1 && handlers.Any(static handler => handler.Kind is "command" or "query" or "stream-query")
+                        ? "local-multiple"
+                        : "local";
+
+                routes.Add(new RouteSummary(messageType.Name, status, [.. handlers.Select(static handler => handler.HandlerType.Name)], explain));
+            }
+        }
+
+        if(!options.All && routes.Count == 0 && name is not null) {
+            routes.Add(new RouteSummary(name, "unrouted", [], explain));
+        }
 
         if(options.Json) {
             WriteJson(output, new {
                 command = "describe-routing",
                 all = options.All,
+                diagnosticsAvailable = diagnostics is not null,
                 routes,
             });
         } else {
             foreach(var route in routes) {
-                output.WriteLine($"{route.message}: {route.status}");
-                foreach(var handler in route.handlers) {
-                    output.WriteLine($"  {handler.Handler}");
+                output.WriteLine($"{route.Message}: {route.Status}");
+                foreach(var handler in route.Handlers) {
+                    output.WriteLine($"  {handler}");
                 }
 
-                if(route.explanation is not null) {
-                    output.WriteLine($"  explain: {route.explanation}");
+                if(route.Explanation is not null) {
+                    output.WriteLine($"  explain: {route.Explanation}");
                 }
             }
 
@@ -335,6 +403,17 @@ public static class CliRunner {
         handler.ResultType?.Name,
         handler.Kind);
 
+    private static HandlerSummary ToSummary(CqrsDiagnosticHandler handler) => new(
+        handler.Handler,
+        handler.Message,
+        handler.Result,
+        handler.Kind);
+
+    private static bool NamesMatch(string value, string name) =>
+        string.Equals(value, name, StringComparison.OrdinalIgnoreCase)
+        || value.EndsWith("." + name, StringComparison.OrdinalIgnoreCase)
+        || value.EndsWith("+" + name, StringComparison.OrdinalIgnoreCase);
+
     private static string RegistrationLine(HandlerInfo handler) {
         var message = handler.MessageType.Name;
         var handlerName = handler.HandlerType.Name;
@@ -365,6 +444,7 @@ public static class CliRunner {
 
     private sealed record Finding(string Severity, string Code, string Message);
     private sealed record HandlerSummary(string Handler, string Message, string? Result, string Kind);
+    private sealed record RouteSummary(string Message, string Status, IReadOnlyList<string> Handlers, string? Explanation);
 
     private const string Usage = """
         jeninnet-cqrs <command> [options]

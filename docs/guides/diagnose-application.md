@@ -52,6 +52,25 @@ jeninnet-cqrs check-env --json
 Prints the runtime, OS, working directory, assembly existence, and the names of
 `JENINNET_CQRS_*` environment variables. Values are never printed.
 
+## Application-provided diagnostics
+
+The assembly can implement `ICqrsApplicationDiagnostics` to expose runtime components without
+starting the host:
+
+```csharp
+public sealed class AppDiagnostics : ICqrsApplicationDiagnostics {
+    public CqrsApplicationDescription Describe() => new(
+        "Orders",
+        [new CqrsDiagnosticHandler("PlaceOrderHandler", "PlaceOrder", "String", "command")],
+        [new CqrsDiagnosticRoute("PlaceOrder", "local", ["PlaceOrderHandler"])],
+        [new CqrsDiagnosticComponent("RabbitMq", "transport", "registered")],
+        []);
+}
+```
+
+The provider must be public, concrete, and have a public parameterless constructor. The CLI uses it
+for `doctor` component statuses, `describe` handler/components, and `describe-routing` routes.
+
 ## CI usage
 
 All commands support `--json` with stable camelCase fields. `doctor` exits `1` when it finds an error
