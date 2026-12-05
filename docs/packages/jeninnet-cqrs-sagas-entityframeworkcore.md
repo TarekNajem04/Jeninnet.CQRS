@@ -42,6 +42,21 @@ builder.Services.AddCqrsEfSagas<OrderSaga>(
 `IDbContextFactory<SagaDbContext>` yourself first. The package targets `net11.0` because EF Core 11
 ships no `net10.0` leg.
 
+## Admin operations
+
+Register the saga admin store to list rows, inspect a serialized state, and mark
+a stuck saga terminal:
+
+```csharp
+builder.Services.AddCqrsEfSagaAdministration();
+```
+
+`ISagaAdminStore` applies state-type and saga-id filters in SQL, reads state
+payloads only for `GetAsync`, writes an audit record for terminal marks, and
+redacts headers through `AdminHeaderRedaction`. Marking a saga terminal sets
+`CurrentState` to `Terminal` and bumps the row version; it never deletes state.
+The operations runbook documents the safe replay and purge procedure.
+
 ## Schema
 
 Use `EnsureCreatedAsync` for SQLite/single-node deployments, or apply the managed-migration

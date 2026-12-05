@@ -55,6 +55,23 @@ A successful replayed execution removes the entry; a failure increments
 `DeadLetterOptions.Retention` (default 30 days) and `MaxEntries` (default
 1000), enforced on write and by the hosted pruning service.
 
+## Admin operations
+
+Register the EF admin stores to list, inspect, replay, and purge outbox rows,
+dead letters, and deferred messages without writing ad-hoc SQL:
+
+```csharp
+builder.Services.AddCqrsEfAdministration();
+```
+
+`IOutboxAdminStore`, `IDeadLetterAdminStore`, and `IDeferredAdminStore` apply
+tenant/type filters in SQL. Purge is a dry run by default and requires explicit
+confirmation before deleting. Header values are redacted by
+`AdminHeaderRedaction`, and each replay/purge writes an `IAdminAuditRecord`
+through `IAdminAuditSink` even when the operation fails. See the operations
+runbook in the documentation for the safe procedure and idempotency
+expectation.
+
 Notifications can be staged in a durable outbox instead of published inside a
 transaction. Register it with `AddCqrsEfNotificationOutbox` when you also use
 `AddCqrsTransactionBehavior`; a rollback discards the queued notification and
