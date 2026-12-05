@@ -38,6 +38,8 @@
       href: guides/testing.md
     - name: AOT and trimming
       href: guides/aot.md
+    - name: Legacy framework support
+      href: guides/legacy-frameworks.md
     - name: Multi-tenancy
       href: guides/multi-tenancy.md
     - name: Diagnostics and health checks

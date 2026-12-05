@@ -92,6 +92,28 @@ jobs:
       - name: Verify formatting
         run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore
 
+  legacy-consumer:
+
+    name: Legacy TFM Consumer (Windows)
+
+    runs-on: windows-latest
+
+    timeout-minutes: 20
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET SDK (global.json)
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Pack and run netstandard2.0/net462 consumers
+        shell: pwsh
+        run: ./scripts/maintenance/check-legacy-consumer.ps1
+
   hygiene:
 
     name: C# Hygiene
