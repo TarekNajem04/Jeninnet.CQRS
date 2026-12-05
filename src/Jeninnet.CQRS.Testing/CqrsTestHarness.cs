@@ -233,7 +233,8 @@ public static class CqrsTestHarnessServiceCollectionExtensions {
         return new SagaTestHarness<TState, TEvent>(
             machine,
             store ?? harness.Services.GetService<ISagaStore>(),
-            harness.Services.GetService<TimeProvider>());
+            harness.Services.GetService<TimeProvider>(),
+            harness.Services.GetServices<ISagaObserver>());
     }
 
     private static void DecorateBroker(IServiceCollection services) {

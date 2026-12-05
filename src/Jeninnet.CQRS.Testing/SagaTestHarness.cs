@@ -26,7 +26,8 @@ public sealed class SagaTestHarness<TState, TEvent> : IDisposable
     /// <param name="machine">The saga machine; its state type must be <typeparamref name="TState"/>.</param>
     /// <param name="store">An optional store; defaults to a process-local in-memory store.</param>
     /// <param name="clock">The clock used by the default store and dispatcher; defaults to the system clock.</param>
-    public SagaTestHarness(ISaga machine, ISagaStore? store = null, TimeProvider? clock = null) {
+    /// <param name="observers">Optional saga observers; defaults to none.</param>
+    public SagaTestHarness(ISaga machine, ISagaStore? store = null, TimeProvider? clock = null, IEnumerable<ISagaObserver>? observers = null) {
         Guard.NotNull(machine);
 
         if(machine.StateType != typeof(TState)) {
@@ -47,7 +48,7 @@ public sealed class SagaTestHarness<TState, TEvent> : IDisposable
         services.AddSingleton(clock ?? TimeProvider.System);
         services.AddOptions<SagaOptions>();
         services.AddSingleton(_ => new SagaMetrics(actualStore, [machine]));
-        services.AddSingleton(new SagaObserverDispatcher());
+        services.AddSingleton(new SagaObserverDispatcher(observers));
         services.AddSingleton<SagaDispatcher>();
 
         _provider = services.BuildServiceProvider();

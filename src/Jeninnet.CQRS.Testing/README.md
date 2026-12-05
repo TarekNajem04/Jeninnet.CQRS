@@ -53,6 +53,8 @@ Saga tests can share the host store and clock:
 using var saga = host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSaga());
 ```
 
+A runnable sample lives at `samples/Jeninnet.CQRS.Sample.TestHarness`.
+
 ## Saga test harness
 
 `SagaTestHarness<TState, TEvent>` builds the real dispatcher around an in-memory store, records

@@ -51,6 +51,11 @@ factory.WithWebHostBuilder(builder =>
 Saga tests can share the host store and clock with
 `host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSaga())`.
 
+## Sample
+
+`samples/Jeninnet.CQRS.Sample.TestHarness` contains runnable handler, cascading-dispatch, and
+saga tests using the harness.
+
 ## Example
 
 ```csharp
