@@ -12,6 +12,7 @@ using Jeninnet.Assertions;
 using Jeninnet.Assertions.MSTest;
 using Jeninnet.CQRS.Extensions;
 using Jeninnet.CQRS.Interfaces;
+using Jeninnet.CQRS.Sample.ValidationShowcase;
 using Jeninnet.CQRS.Validation;
 using Jeninnet.CQRS.Validation.Extensions;
 using Jeninnet.Validation;
@@ -171,125 +172,127 @@ static async Task<string> CaptureMessage(ICqrsBroker broker) {
     }
 }
 
-public sealed record AddressDto(string Street, string City);
-public sealed record OrderLineDto(string Sku, int Quantity);
-public sealed record CreateOrderCommand(string Customer, string Email, int Quantity, AddressDto Address, IReadOnlyList<OrderLineDto> Lines) : ICommand<string>;
+namespace Jeninnet.CQRS.Sample.ValidationShowcase {
+    public sealed record AddressDto(string Street, string City);
+    public sealed record OrderLineDto(string Sku, int Quantity);
+    public sealed record CreateOrderCommand(string Customer, string Email, int Quantity, AddressDto Address, IReadOnlyList<OrderLineDto> Lines) : ICommand<string>;
 
-public interface IUserNameStore {
-    ValueTask<bool> ExistsAsync(string name, CancellationToken cancellationToken);
-}
-
-public sealed class InMemoryUserNameStore : IUserNameStore {
-    public ValueTask<bool> ExistsAsync(string name, CancellationToken cancellationToken) => ValueTask.FromResult(false);
-}
-
-public sealed class CreateOrderCommandValidator : IValidator<CreateOrderCommand>, ISyncValidator<CreateOrderCommand>, IAsyncValidator<CreateOrderCommand>, IValidationDescriptorProvider {
-    private static readonly IValidationDescriptor Descriptor = new CreateOrderCommandDescriptorProvider().Describe();
-    private readonly IUserNameStore _store;
-
-    public CreateOrderCommandValidator(IUserNameStore store) => _store = store;
-
-    public IValidationDescriptor Describe() => Descriptor;
-
-    public ValidationResult Validate(CreateOrderCommand request) => ValidateCore(request);
-    public ValidationResult Validate(CreateOrderCommand request, IEnumerable<string>? ruleSets) => Validate(request);
-
-    public async ValueTask<ValidationResult> ValidateAsync(CreateOrderCommand request, CancellationToken cancellationToken = default) {
-        var core = ValidateCore(request);
-        var errors = new List<ValidationError>();
-        if(!core.IsValid) {
-            errors.AddRange(core.Errors);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if(!string.IsNullOrWhiteSpace(request.Customer) && await _store.ExistsAsync(request.Customer, cancellationToken).ConfigureAwait(false)) {
-            errors.Add(new ValidationError("Customer", "Customer already exists."));
-        }
-
-        return errors.Count == 0 ? ValidationResult.Success : ToResult(errors);
+    public interface IUserNameStore {
+        ValueTask<bool> ExistsAsync(string name, CancellationToken cancellationToken);
     }
 
-    public ValueTask<ValidationResult> ValidateAsync(CreateOrderCommand request, IEnumerable<string>? ruleSets, CancellationToken cancellationToken = default)
-        => ValidateAsync(request, cancellationToken);
+    public sealed class InMemoryUserNameStore : IUserNameStore {
+        public ValueTask<bool> ExistsAsync(string name, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+    }
 
-    private static ValidationResult ValidateCore(CreateOrderCommand request) {
-        var errors = new List<ValidationError>();
-        if(string.IsNullOrWhiteSpace(request.Customer)) {
-            var message = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "اسم العميل مطلوب." : "Customer is required.";
-            errors.Add(new ValidationError("Customer", message, "CUSTOMER_REQUIRED"));
+    public sealed class CreateOrderCommandValidator : IValidator<CreateOrderCommand>, ISyncValidator<CreateOrderCommand>, IAsyncValidator<CreateOrderCommand>, IValidationDescriptorProvider {
+        private static readonly IValidationDescriptor Descriptor = new CreateOrderCommandDescriptorProvider().Describe();
+        private readonly IUserNameStore _store;
+
+        public CreateOrderCommandValidator(IUserNameStore store) => _store = store;
+
+        public IValidationDescriptor Describe() => Descriptor;
+
+        public ValidationResult Validate(CreateOrderCommand request) => ValidateCore(request);
+        public ValidationResult Validate(CreateOrderCommand request, IEnumerable<string>? ruleSets) => Validate(request);
+
+        public async ValueTask<ValidationResult> ValidateAsync(CreateOrderCommand request, CancellationToken cancellationToken = default) {
+            var core = ValidateCore(request);
+            var errors = new List<ValidationError>();
+            if(!core.IsValid) {
+                errors.AddRange(core.Errors);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if(!string.IsNullOrWhiteSpace(request.Customer) && await _store.ExistsAsync(request.Customer, cancellationToken).ConfigureAwait(false)) {
+                errors.Add(new ValidationError("Customer", "Customer already exists."));
+            }
+
+            return errors.Count == 0 ? ValidationResult.Success : ToResult(errors);
         }
 
-        if(string.IsNullOrWhiteSpace(request.Email) || !request.Email.Contains('@', StringComparison.Ordinal)) {
-            errors.Add(new ValidationError("Email", "A valid email is required.", "EMAIL_INVALID"));
-        }
+        public ValueTask<ValidationResult> ValidateAsync(CreateOrderCommand request, IEnumerable<string>? ruleSets, CancellationToken cancellationToken = default)
+            => ValidateAsync(request, cancellationToken);
 
-        if(request.Quantity <= 0) {
-            errors.Add(new ValidationError("Quantity", "Quantity must be greater than zero.", "QTY_INVALID"));
-        }
+        private static ValidationResult ValidateCore(CreateOrderCommand request) {
+            var errors = new List<ValidationError>();
+            if(string.IsNullOrWhiteSpace(request.Customer)) {
+                var message = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "اسم العميل مطلوب." : "Customer is required.";
+                errors.Add(new ValidationError("Customer", message, "CUSTOMER_REQUIRED"));
+            }
 
-        if(string.IsNullOrWhiteSpace(request.Address?.Street)) {
-            errors.Add(new ValidationError("Address.Street", "Street is required.", "STREET_REQUIRED"));
-        }
+            if(string.IsNullOrWhiteSpace(request.Email) || !request.Email.Contains('@', StringComparison.Ordinal)) {
+                errors.Add(new ValidationError("Email", "A valid email is required.", "EMAIL_INVALID"));
+            }
 
-        if(request.Lines is null || request.Lines.Count == 0) {
-            errors.Add(new ValidationError("Lines", "At least one line is required.", "LINES_REQUIRED"));
-        } else {
-            for(var i = 0; i < request.Lines.Count; i++) {
-                if(string.IsNullOrWhiteSpace(request.Lines[i].Sku)) {
-                    errors.Add(new ValidationError($"Lines[{i}].Sku", "SKU is required.", "SKU_REQUIRED"));
-                }
+            if(request.Quantity <= 0) {
+                errors.Add(new ValidationError("Quantity", "Quantity must be greater than zero.", "QTY_INVALID"));
+            }
 
-                if(request.Lines[i].Quantity <= 0) {
-                    errors.Add(new ValidationError($"Lines[{i}].Quantity", "Line quantity must be greater than zero.", "LINE_QTY_INVALID"));
+            if(string.IsNullOrWhiteSpace(request.Address?.Street)) {
+                errors.Add(new ValidationError("Address.Street", "Street is required.", "STREET_REQUIRED"));
+            }
+
+            if(request.Lines is null || request.Lines.Count == 0) {
+                errors.Add(new ValidationError("Lines", "At least one line is required.", "LINES_REQUIRED"));
+            } else {
+                for(var i = 0; i < request.Lines.Count; i++) {
+                    if(string.IsNullOrWhiteSpace(request.Lines[i].Sku)) {
+                        errors.Add(new ValidationError($"Lines[{i}].Sku", "SKU is required.", "SKU_REQUIRED"));
+                    }
+
+                    if(request.Lines[i].Quantity <= 0) {
+                        errors.Add(new ValidationError($"Lines[{i}].Quantity", "Line quantity must be greater than zero.", "LINE_QTY_INVALID"));
+                    }
                 }
             }
+
+            return errors.Count == 0 ? ValidationResult.Success : ToResult(errors);
         }
 
-        return errors.Count == 0 ? ValidationResult.Success : ToResult(errors);
-    }
+        private static ValidationResult ToResult(List<ValidationError> errors) {
+            var collector = new ValidationErrorCollector();
+            foreach(var e in errors) {
+                collector.Add(e);
+            }
 
-    private static ValidationResult ToResult(List<ValidationError> errors) {
-        var collector = new ValidationErrorCollector();
-        foreach(var e in errors) {
-            collector.Add(e);
+            return ValidationResult.FromErrors(collector);
         }
-
-        return ValidationResult.FromErrors(collector);
     }
-}
 
-public sealed class CreateOrderCommandDescriptorProvider : IValidationDescriptorProvider {
-    public IValidationDescriptor Describe() => new ValidationDescriptor(
-        nameof(CreateOrderCommandValidator),
-        [
-            new ValidationMemberDescriptor("Customer", [new ValidationRuleDescriptor("NotEmpty", errorCode: "CUSTOMER_REQUIRED")], typeof(string)),
-            new ValidationMemberDescriptor("Email", [new ValidationRuleDescriptor("Email", errorCode: "EMAIL_INVALID")], typeof(string)),
-            new ValidationMemberDescriptor("Quantity", [new ValidationRuleDescriptor("GreaterThan", parameters: new Dictionary<string, object?> { ["value"] = 0 }, errorCode: "QTY_INVALID")], typeof(int)),
-            new ValidationMemberDescriptor("Address.Street", [new ValidationRuleDescriptor("NotEmpty", errorCode: "STREET_REQUIRED")], typeof(string)),
-            new ValidationMemberDescriptor("Lines", [new ValidationRuleDescriptor("NotEmpty", errorCode: "LINES_REQUIRED")], typeof(IReadOnlyList<OrderLineDto>))
-        ],
-        typeof(CreateOrderCommand));
-}
-
-public sealed class CreateOrderHandler : ICommandHandler<CreateOrderCommand, string> {
-    public static int Executions { get; set; }
-
-    public Task<string> HandleAsync(CreateOrderCommand command, CancellationToken cancellationToken) {
-        Executions++;
-        return Task.FromResult($"created:{command.Customer}");
+    public sealed class CreateOrderCommandDescriptorProvider : IValidationDescriptorProvider {
+        public IValidationDescriptor Describe() => new ValidationDescriptor(
+            nameof(CreateOrderCommandValidator),
+            [
+                new ValidationMemberDescriptor("Customer", [new ValidationRuleDescriptor("NotEmpty", errorCode: "CUSTOMER_REQUIRED")], typeof(string)),
+                new ValidationMemberDescriptor("Email", [new ValidationRuleDescriptor("Email", errorCode: "EMAIL_INVALID")], typeof(string)),
+                new ValidationMemberDescriptor("Quantity", [new ValidationRuleDescriptor("GreaterThan", parameters: new Dictionary<string, object?> { ["value"] = 0 }, errorCode: "QTY_INVALID")], typeof(int)),
+                new ValidationMemberDescriptor("Address.Street", [new ValidationRuleDescriptor("NotEmpty", errorCode: "STREET_REQUIRED")], typeof(string)),
+                new ValidationMemberDescriptor("Lines", [new ValidationRuleDescriptor("NotEmpty", errorCode: "LINES_REQUIRED")], typeof(IReadOnlyList<OrderLineDto>))
+            ],
+            typeof(CreateOrderCommand));
     }
+
+    public sealed class CreateOrderHandler : ICommandHandler<CreateOrderCommand, string> {
+        public static int Executions { get; set; }
+
+        public Task<string> HandleAsync(CreateOrderCommand command, CancellationToken cancellationToken) {
+            Executions++;
+            return Task.FromResult($"created:{command.Customer}");
+        }
+    }
+
+    public sealed record OrderCreatedPayload(string Id);
+    public sealed record ErrorPayload(string Title);
+    public sealed record ValidationProblemPayload(string Type, string Title, int Status, IDictionary<string, string[]> Errors);
+
+    [JsonSerializable(typeof(CreateOrderCommand))]
+    [JsonSerializable(typeof(AddressDto))]
+    [JsonSerializable(typeof(OrderLineDto))]
+    [JsonSerializable(typeof(OrderLineDto[]))]
+    [JsonSerializable(typeof(OrderCreatedPayload))]
+    [JsonSerializable(typeof(ErrorPayload))]
+    [JsonSerializable(typeof(ValidationProblemPayload))]
+    [JsonSerializable(typeof(Dictionary<string, string[]>))]
+    internal sealed partial class ShowcaseJsonContext : JsonSerializerContext;
 }
-
-public sealed record OrderCreatedPayload(string Id);
-public sealed record ErrorPayload(string Title);
-public sealed record ValidationProblemPayload(string Type, string Title, int Status, IDictionary<string, string[]> Errors);
-
-[JsonSerializable(typeof(CreateOrderCommand))]
-[JsonSerializable(typeof(AddressDto))]
-[JsonSerializable(typeof(OrderLineDto))]
-[JsonSerializable(typeof(OrderLineDto[]))]
-[JsonSerializable(typeof(OrderCreatedPayload))]
-[JsonSerializable(typeof(ErrorPayload))]
-[JsonSerializable(typeof(ValidationProblemPayload))]
-[JsonSerializable(typeof(Dictionary<string, string[]>))]
-internal sealed partial class ShowcaseJsonContext : JsonSerializerContext;
