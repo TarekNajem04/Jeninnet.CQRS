@@ -14,7 +14,40 @@ Prove message flow and handler behavior without fragile infrastructure-heavy tes
 dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.2
 ```
 
-Use `TestCqrsBroker` to wrap the real broker and assert dispatched/published messages. Use spies/behavior logs for pipeline traversal.
+Use the in-memory harness for handler and cascading-message tests, or `TestCqrsBroker` directly
+when you already own the broker. Use spies/behavior logs for pipeline traversal.
+
+## In-memory harness
+
+```csharp
+await using var host = await new ServiceCollection()
+    .AddCqrs()
+    .AddCqrsTestHarness()
+    .BuildCqrsTestHostAsync();
+
+var result = await host.InvokeAndWaitAsync(new AddProductCommand("Laptop", 1500m));
+
+host.Consumed.Single<AddProductCommand>();
+host.Published.Single<ProductAdded>();
+host.Sent.Any<ReserveStock>();
+host.Scheduled.Single<SendReminder>();
+```
+
+- `Consumed` includes handled commands and queries.
+- `Sent` and `Published` split transport sends from local notifications.
+- `Scheduled` records scheduler calls when `IMessageScheduler` is registered.
+- `WaitForIdleAsync` throws a timeout with pending work, last activity, and recorded types.
+- Negative assertions read collections directly; they never wait for an inactivity timeout.
+
+ASP.NET Core integration tests can register the harness through `ConfigureTestServices`:
+
+```csharp
+factory.WithWebHostBuilder(builder =>
+    builder.ConfigureTestServices(services => services.AddCqrsTestHarness()));
+```
+
+Saga tests can share the host store and clock with
+`host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSaga())`.
 
 ## Example
 

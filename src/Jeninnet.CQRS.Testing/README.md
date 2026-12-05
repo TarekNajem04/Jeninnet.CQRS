@@ -16,6 +16,42 @@ Register `SpyBehavior<TRequest, TResponse>` with a shared `BehaviorCallLog` to p
 traversal, then assert `log.ShouldHaveRunBehavior<SpyBehavior<CreateOrder, Unit>>()`.
 Failure messages list what was actually dispatched — no `Assert` archaeology.
 
+## In-memory harness
+
+`AddCqrsTestHarness()` wraps the registered broker, adds an in-memory transport, and records
+handled commands/queries, published notifications, transport sends, and scheduled messages:
+
+```csharp
+await using var host = await new ServiceCollection()
+    .AddCqrs()
+    .AddCqrsTestHarness()
+    .BuildCqrsTestHostAsync();
+
+var result = await host.InvokeAndWaitAsync(new AddProductCommand("Laptop", 1500m));
+
+host.Consumed.Single<AddProductCommand>();
+host.Published.Single<ProductAdded>();
+host.Sent.Any<ReserveStock>();
+host.Scheduled.Single<SendReminder>();
+```
+
+`InvokeAndWaitAsync`/`PublishAndWaitAsync` wait until local activity is idle. If the timeout
+expires, the exception reports pending work, the last activity instant, and the recorded message
+types. Negative assertions read the collections directly and never wait.
+
+For ASP.NET Core integration tests, register the harness through the test host:
+
+```csharp
+factory.WithWebHostBuilder(builder =>
+    builder.ConfigureTestServices(services => services.AddCqrsTestHarness()));
+```
+
+Saga tests can share the host store and clock:
+
+```csharp
+using var saga = host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSaga());
+```
+
 ## Saga test harness
 
 `SagaTestHarness<TState, TEvent>` builds the real dispatcher around an in-memory store, records
