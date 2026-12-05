@@ -15,6 +15,9 @@ public sealed record CliOptions(
     bool Json,
     bool Explain,
     bool All,
+    bool Confirm,
+    bool DryRun,
+    IReadOnlyDictionary<string, string> Values,
     TimeSpan Timeout);
 
 /// <summary>Thrown for invalid command-line usage.</summary>
@@ -27,7 +30,7 @@ public static class CommandLine {
         ArgumentNullException.ThrowIfNull(args);
 
         if(args.Count == 0) {
-            return new CliOptions("help", [], null, false, false, false, TimeSpan.FromSeconds(30));
+            return new CliOptions("help", [], null, false, false, false, false, true, new Dictionary<string, string>(0), TimeSpan.FromSeconds(30));
         }
 
         var command = args[0];
@@ -36,6 +39,9 @@ public static class CommandLine {
         var json = false;
         var explain = false;
         var all = false;
+        var confirm = false;
+        var dryRun = true;
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var timeout = TimeSpan.FromSeconds(30);
 
         for(var index = 1; index < args.Count; index++) {
@@ -49,6 +55,31 @@ public static class CommandLine {
                     break;
                 case "--all":
                     all = true;
+                    break;
+                case "--confirm":
+                    confirm = true;
+                    dryRun = false;
+                    break;
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                case "--tenant":
+                case "--type":
+                case "--status":
+                case "--limit":
+                case "--actor":
+                case "--due":
+                case "--id":
+                case "--state-type":
+                case "--older-than":
+                case "--newer-than":
+                case "--key":
+                case "--batch-size":
+                    if(index + 1 >= args.Count) {
+                        throw new CliUsageException($"{arg} requires a value.");
+                    }
+
+                    values[arg[2..]] = args[++index];
                     break;
                 case "--assembly":
                     if(index + 1 >= args.Count) {
@@ -66,7 +97,7 @@ public static class CommandLine {
                     break;
                 case "--help":
                 case "-h":
-                    return new CliOptions("help", [], assembly, json, explain, all, timeout);
+                    return new CliOptions("help", [], assembly, json, explain, all, confirm, dryRun, values, timeout);
                 default:
                     if(arg.StartsWith("--", StringComparison.Ordinal)) {
                         throw new CliUsageException($"Unknown option '{arg}'.");
@@ -77,6 +108,6 @@ public static class CommandLine {
             }
         }
 
-        return new CliOptions(command, arguments, assembly, json, explain, all, timeout);
+        return new CliOptions(command, arguments, assembly, json, explain, all, confirm, dryRun, values, timeout);
     }
 }

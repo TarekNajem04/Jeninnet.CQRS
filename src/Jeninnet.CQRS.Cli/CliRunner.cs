@@ -47,6 +47,7 @@ public static class CliRunner {
             "describe-routing" => DescribeRouting(options, output),
             "codegen" => CodegenPreview(options, output),
             "check-env" => CheckEnv(options, output),
+            "outbox" or "dead-letter" or "deadletter" or "deferred" or "saga" => AdminCommands.Run(options, output, error),
             _ => throw new CliUsageException($"Unknown command '{options.Command}'."),
         };
     }
@@ -457,6 +458,26 @@ public static class CliRunner {
           describe-routing --all         Show local routes for every discovered message.
           codegen preview <handler|endpoint>  Preview registration or endpoint code.
           check-env                      Check runtime, working directory, and CQRS environment variable names.
+          outbox list|show|replay|purge   Operate the durable outbox.
+          dead-letter list|show|replay|purge  Operate dead letters.
+          deferred list|show|cancel|reschedule  Operate deferred messages.
+          saga list|show|mark-terminal   Operate durable sagas.
+
+        Admin options:
+          --tenant <id>                  Filter by tenant.
+          --type <name>                  Filter by message/state type.
+          --status <status>              Filter by status.
+          --limit <n>                    Maximum rows (default 100).
+          --key <key>                    Row key for show/replay/cancel.
+          --actor <name>                 Audit actor (default current user).
+          --due <timestamp>              New due instant for deferred reschedule.
+          --state-type <name>            Saga state type for show/mark-terminal.
+          --id <saga-id>                 Saga id for show/mark-terminal.
+          --older-than <timestamp>       Upper bound for the row timestamp.
+          --newer-than <timestamp>       Lower bound for the row timestamp.
+          --dry-run                      Count only (default for purge).
+          --confirm                      Execute a destructive purge.
+          --batch-size <n>               Maximum rows per purge batch.
 
         Options:
           --assembly <path>              Application assembly to inspect.

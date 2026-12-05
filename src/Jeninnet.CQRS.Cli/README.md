@@ -19,6 +19,14 @@ jeninnet-cqrs describe-routing --all --assembly path/to/App.dll --json
 jeninnet-cqrs codegen preview handler --assembly path/to/App.dll
 jeninnet-cqrs codegen preview endpoint --assembly path/to/App.dll
 jeninnet-cqrs check-env --json
+jeninnet-cqrs outbox list --assembly path/to/App.dll --tenant acme --json
+jeninnet-cqrs outbox show out-1 --assembly path/to/App.dll
+jeninnet-cqrs outbox replay out-1 --actor on-call --assembly path/to/App.dll
+jeninnet-cqrs outbox purge --assembly path/to/App.dll --dry-run
+jeninnet-cqrs outbox purge --assembly path/to/App.dll --confirm --actor on-call
+jeninnet-cqrs dead-letter list --assembly path/to/App.dll --status failed
+jeninnet-cqrs deferred reschedule def-1 --due 2030-01-01T00:00:00Z --assembly path/to/App.dll
+jeninnet-cqrs saga show --state-type OrderSagaState --id saga-1 --assembly path/to/App.dll
 ```
 
 ## Application diagnostics
@@ -39,6 +47,22 @@ public sealed class AppDiagnostics : ICqrsApplicationDiagnostics {
 
 The provider must be public, concrete, and have a public parameterless constructor. The CLI merges
 its handlers, routes, components, and warnings into `doctor`, `describe`, and `describe-routing`.
+
+## Admin operations
+
+The admin commands need an application-provided store provider:
+
+```csharp
+public sealed class AppAdminStores : ICqrsAdminStoreProvider {
+    public IOutboxAdminStore? Outbox => _provider.GetService<IOutboxAdminStore>();
+    public IDeadLetterAdminStore? DeadLetters => _provider.GetService<IDeadLetterAdminStore>();
+    public IDeferredAdminStore? Deferred => _provider.GetService<IDeferredAdminStore>();
+    public ISagaAdminStore? Sagas => _provider.GetService<ISagaAdminStore>();
+}
+```
+
+The provider must be public, concrete, and have a public parameterless constructor. Purge defaults to a
+dry run and requires `--confirm` before deleting. Replay follows the store's idempotency contract.
 
 ## Safety
 

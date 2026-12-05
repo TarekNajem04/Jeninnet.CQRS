@@ -71,6 +71,22 @@ public sealed class AppDiagnostics : ICqrsApplicationDiagnostics {
 The provider must be public, concrete, and have a public parameterless constructor. The CLI uses it
 for `doctor` component statuses, `describe` handler/components, and `describe-routing` routes.
 
+## Durable-store operations
+
+The CLI can host the outbox, dead-letter, deferred, and saga commands when the application provides
+an `ICqrsAdminStoreProvider`:
+
+```bash
+jeninnet-cqrs outbox list --assembly path/to/App.dll --tenant acme
+jeninnet-cqrs outbox purge --assembly path/to/App.dll --dry-run
+jeninnet-cqrs outbox purge --assembly path/to/App.dll --confirm --actor on-call
+jeninnet-cqrs dead-letter replay dead-1 --assembly path/to/App.dll
+jeninnet-cqrs deferred reschedule def-1 --due 2030-01-01T00:00:00Z --assembly path/to/App.dll
+jeninnet-cqrs saga show --state-type OrderSagaState --id saga-1 --assembly path/to/App.dll
+```
+
+Purge is a dry run by default. Replay requires an idempotent handler because it is at-least-once.
+
 ## CI usage
 
 All commands support `--json` with stable camelCase fields. `doctor` exits `1` when it finds an error
