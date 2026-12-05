@@ -26,6 +26,17 @@ The result reports:
 
 `registration.HandlersFor(typeof(PlaceOrder))` returns every handler registered for a message type.
 
+The match carries a `Rule` value:
+
+- `service-collection` — a matching registration was found.
+- `generator:concrete-type` — abstract types are skipped.
+- `generator:closed-type` — open generic types are skipped.
+- `generator:top-level-type` — nested types are skipped.
+- `generator:handler-interface-or-convention` — no CQRS contract was found.
+- `generator:handler-interface` — a contract was found but no registration matched.
+
+The generator is contract/convention based; there is no separate include/exclude list to report.
+
 ## Where does this message go?
 
 ```csharp
@@ -56,7 +67,7 @@ includes `schemaVersion: 1`.
 
 - Diagnostics read the built service-collection graph; they do not start a transport or connect to a
   broker.
-- A candidate rejected before registration is reported as "no matching registration"; the exact
-  include/exclude rule belongs to the application's registration code.
+- A candidate rejected before registration is reported by the generator rule that applies to its
+  type shape or contract; custom application registration filters are not visible in the snapshot.
 - Transport/rider routes are reported only when the application adds them to its diagnostics
   description.

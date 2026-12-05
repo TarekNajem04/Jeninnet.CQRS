@@ -24,7 +24,20 @@ public sealed class CqrsRoutingDiagnosticsTests {
         MSTestAssertions.That(() => discovered.Registrations.Should().HaveCount(1));
         MSTestAssertions.That(() => missing.Registered.Should().BeFalse());
         MSTestAssertions.That(() => missing.Reason.Should().Contain("no matching registration"));
+        MSTestAssertions.That(() => missing.Rule.Should().Be("generator:handler-interface"));
         MSTestAssertions.That(() => diagnostics.HandlersFor(typeof(PingCommand)).Should().HaveCount(1));
+    }
+
+    [TestMethod]
+    public void Registration_Diagnostics_Report_Generator_Rule_For_Abstract_Type() {
+        var provider = BuildProvider();
+        var diagnostics = provider.GetRequiredService<ICqrsRegistrationDiagnostics>();
+
+        var match = diagnostics.Explain(typeof(AbstractHandler));
+
+        MSTestAssertions.That(() => match.Registered.Should().BeFalse());
+        MSTestAssertions.That(() => match.Rule.Should().Be("generator:concrete-type"));
+        MSTestAssertions.That(() => match.ToText().Should().Contain("generator:concrete-type"));
     }
 
     [TestMethod]
@@ -67,11 +80,15 @@ public sealed class CqrsRoutingDiagnosticsTests {
         public Task<string> HandleAsync(PingCommand command, CancellationToken cancellationToken) => Task.FromResult(command.Value);
     }
 
-    public sealed class UnregisteredHandler : ICommandHandler<PingCommand, string> {
-        public Task<string> HandleAsync(PingCommand command, CancellationToken cancellationToken) => Task.FromResult(command.Value);
+    public abstract class AbstractHandler : ICommandHandler<PingCommand, string> {
+        public abstract Task<string> HandleAsync(PingCommand command, CancellationToken cancellationToken);
     }
 
     public sealed class PingNotificationHandler : INotificationHandler<PingNotification> {
         public Task HandleAsync(PingNotification notification, CancellationToken cancellationToken) => Task.CompletedTask;
     }
+}
+
+public sealed class UnregisteredHandler : ICommandHandler<CqrsRoutingDiagnosticsTests.PingCommand, string> {
+    public Task<string> HandleAsync(CqrsRoutingDiagnosticsTests.PingCommand command, CancellationToken cancellationToken) => Task.FromResult(command.Value);
 }

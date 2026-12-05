@@ -60,7 +60,7 @@ public sealed class CqrsRegistrationDiagnostics : ICqrsRegistrationDiagnostics {
             .ToList();
 
         if(matches.Count > 0) {
-            return new CqrsHandlerMatch(candidateType.Name, true, $"matched {matches.Count} registration(s) in the service collection.", matches);
+            return new CqrsHandlerMatch(candidateType.Name, true, $"matched {matches.Count} registration(s) in the service collection.", matches, "service-collection");
         }
 
         var contracts = candidateType.GetInterfaces()
@@ -69,9 +69,21 @@ public sealed class CqrsRegistrationDiagnostics : ICqrsRegistrationDiagnostics {
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+        if(candidateType.IsAbstract) {
+            return new CqrsHandlerMatch(candidateType.Name, false, "abstract types are skipped by the generator.", [], "generator:concrete-type");
+        }
+
+        if(candidateType.IsGenericTypeDefinition) {
+            return new CqrsHandlerMatch(candidateType.Name, false, "open generic types are skipped by the generator.", [], "generator:closed-type");
+        }
+
+        if(candidateType.IsNested) {
+            return new CqrsHandlerMatch(candidateType.Name, false, "nested types are skipped by the generator.", [], "generator:top-level-type");
+        }
+
         return contracts.Count == 0
-            ? new CqrsHandlerMatch(candidateType.Name, false, "does not implement a CQRS handler contract.", [])
-            : new CqrsHandlerMatch(candidateType.Name, false, $"implements {string.Join(", ", contracts)} but no matching registration was found in the service collection.", []);
+            ? new CqrsHandlerMatch(candidateType.Name, false, "does not implement a CQRS handler contract.", [], "generator:handler-interface-or-convention")
+            : new CqrsHandlerMatch(candidateType.Name, false, $"implements {string.Join(", ", contracts)} but no matching registration was found in the service collection; check the generated registration and any custom include/exclude registration.", [], "generator:handler-interface");
     }
 
     private static (string Kind, Type Message, Type? Result)? ContractOf(Type serviceType) {

@@ -27,13 +27,15 @@ public sealed record CqrsHandlerMatch(
     string CandidateType,
     bool Registered,
     string Reason,
-    IReadOnlyList<CqrsHandlerRegistration> Registrations) {
+    IReadOnlyList<CqrsHandlerRegistration> Registrations,
+    string? Rule = null) {
     /// <summary>Gets the DTO schema version.</summary>
     public int Version { get; init; } = 1;
 
     /// <summary>Returns a stable, secret-free text block.</summary>
     public string ToText() =>
-        $"{CandidateType}: {(Registered ? "registered" : "not registered")} - {Reason}";
+        $"{CandidateType}: {(Registered ? "registered" : "not registered")} - {Reason}"
+        + (Rule is null ? string.Empty : $" (rule: {Rule})");
 }
 
 /// <summary>One routing explanation: destinations, source chain, and skips.</summary>
