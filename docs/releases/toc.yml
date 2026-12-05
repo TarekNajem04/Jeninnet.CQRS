@@ -1,0 +1,6 @@
+- name: Release notes
+  items:
+    - name: v1.0.0-preview.2
+      href: v1.0.0-preview.2.md
+    - name: v1.0.0-preview.1
+      href: v1.0.0-preview.1.md

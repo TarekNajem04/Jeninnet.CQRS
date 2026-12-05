@@ -5,7 +5,7 @@
 - name: Concepts
   href: guides/concepts.md
 - name: Packages
-  href: packages.md
+  href: packages/toc.yml
 - name: Guides
   items:
     - name: Getting started
@@ -49,4 +49,8 @@
 - name: Architecture decisions
   href: adr/toc.yml
 - name: Release notes
-  href: releases/v1.0.0-preview.2.md
+  href: releases/toc.yml
+- name: Benchmarks
+  href: benchmarks/README.md
+- name: XML documentation policy
+  href: XML-DOCS.md
