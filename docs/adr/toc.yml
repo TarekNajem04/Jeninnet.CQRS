@@ -22,5 +22,7 @@
   href: ADR-0010-signalr-modern-tfms.md
 - name: ADR-0011 MQTT stays on MQTTnet 4.3
   href: ADR-0011-mqttnet-4-netstandard.md
+- name: ADR-0012 Shared Jeninnet samples
+  href: ADR-0012-shared-jeninnet-samples.md
 - name: ADR template
   href: TEMPLATE.md

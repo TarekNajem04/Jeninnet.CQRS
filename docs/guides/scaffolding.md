@@ -61,6 +61,12 @@ If you do not want generated files, write the same three pieces by hand and call
 3. Send an invalid request and confirm a 400 problem.
 4. Open `/openapi/v1.json` and confirm the request/response schemas.
 
+## Cross-product samples
+
+Focused samples stay in their owning repository. Cross-product showcases use a shared
+`Jeninnet.Samples` repository only after two such showcases ship; see
+[ADR-0012](../adr/ADR-0012-shared-jeninnet-samples.md).
+
 ## Limits
 
 - Templates generate small features, not a domain model.
