@@ -69,6 +69,51 @@ public class AdminStoreTests {
     }
 
     [TestMethod]
+    public async Task DeadLetter_Admin_Replay_Runs_Handler_And_Removes_EntryAsync() {
+        var file = NewDbFile();
+        try {
+            await using var provider = await BuildHostAsync(file).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            var cancellationToken = TestContext!.CancellationToken;
+            var store = provider.GetRequiredService<IDeadLetterStore>();
+            var key = await store.RecordAsync(
+                new DeferredEnvelope<AdminPing>(new AdminPing("replay-admin"), now, null),
+                new InvalidOperationException("boom"),
+                now,
+                cancellationToken).ConfigureAwait(false);
+
+            var admin = provider.GetRequiredService<IDeadLetterAdminStore>();
+            var dispatcher = provider.GetRequiredService<IDeferredDispatcher>();
+            var hosted = (IHostedService)dispatcher;
+            await hosted.StartAsync(cancellationToken).ConfigureAwait(false);
+            try {
+                var replay = await admin.ReplayAsync("tester", key, cancellationToken).ConfigureAwait(false);
+                MSTestAssertions.That(() => replay.Replayed.Should().BeTrue());
+
+                var calls = provider.GetRequiredService<List<string>>();
+                await SpinUntilAsync(() => Task.FromResult(calls.Count == 1), "replayed admin command", cancellationToken).ConfigureAwait(false);
+                MSTestAssertions.That(() => calls.Should().Equal(["replay-admin"]));
+
+                await SpinUntilAsync(
+                    async () => await admin.GetAsync(key, cancellationToken).ConfigureAwait(false) is null,
+                    "dead-letter removal",
+                    cancellationToken).ConfigureAwait(false);
+                var entry = await admin.GetAsync(key, cancellationToken).ConfigureAwait(false);
+                MSTestAssertions.That(() => entry.Should().BeNull());
+
+                var audit = (InMemoryAdminAuditSink)provider.GetRequiredService<IAdminAuditSink>();
+                MSTestAssertions.That(() => audit.Records.Should().Contain(record => record.Operation == "replay" && record.Success));
+            }
+            finally {
+                await hosted.StopAsync(default).ConfigureAwait(false);
+            }
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    [TestMethod]
     public async Task Outbox_Admin_List_Replay_And_PurgeAsync() {
         var file = NewDbFile();
         try {
@@ -142,6 +187,7 @@ public class AdminStoreTests {
         services.AddTransient<ICommandDispatcher, CommandDispatcher>();
         services.AddTransient<IQueryDispatcher, QueryDispatcher>();
         services.AddTransient<ICqrsBroker, CqrsBroker>();
+        services.AddSingleton(new List<string>());
         services.AddTransient<ICommandHandler<AdminPing>, AdminPingHandler>();
         services.AddCqrsEfNotificationOutbox(builder => builder.UseSqlite($"Data Source={file}"));
         services.AddCqrsEfDeferredDelivery(builder => builder.UseSqlite($"Data Source={file}"));
@@ -166,6 +212,17 @@ public class AdminStoreTests {
         }
     }
 
+    private static async Task SpinUntilAsync(Func<Task<bool>> condition, string what, CancellationToken cancellationToken) {
+        var started = Stopwatch.StartNew();
+        while(!await condition().ConfigureAwait(false)) {
+            if(started.Elapsed > TimeSpan.FromSeconds(5)) {
+                throw new TimeoutException($"Timed out waiting for {what}.");
+            }
+
+            await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private static string NewDbFile() => Path.Combine(Path.GetTempPath(), $"cqrs73-{Guid.NewGuid():N}.db");
 
     private static void TryDelete(string file) {
@@ -179,7 +236,10 @@ public class AdminStoreTests {
 
     public sealed record AdminPing(string Value) : ICommand;
 
-    public sealed class AdminPingHandler : ICommandHandler<AdminPing> {
-        public Task<Unit> HandleAsync(AdminPing command, CancellationToken cancellationToken) => Task.FromResult(Unit.Value);
+    public sealed class AdminPingHandler(List<string> calls) : ICommandHandler<AdminPing> {
+        public Task<Unit> HandleAsync(AdminPing command, CancellationToken cancellationToken) {
+            calls.Add(command.Value);
+            return Task.FromResult(Unit.Value);
+        }
     }
 }
