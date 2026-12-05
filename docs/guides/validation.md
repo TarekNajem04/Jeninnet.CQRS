@@ -32,6 +32,12 @@ Register validation and validators in DI. The validation behavior runs in the pi
 - Validation is a boundary concern; domain invariants still belong in the domain.
 - `ValidationBehavior` executes each unique validator once. Full `IValidator<T>` validators run through the async path; legacy sync-only/async-only registrations remain supported.
 
+## Runnable showcase
+
+The repository includes a runnable showcase at `samples/Jeninnet.CQRS.Sample.ValidationShowcase`.
+It demonstrates CQRS validation behavior, nested/collection errors, async cancellation, localized
+messages, ProblemDetails mapping, OpenAPI, JSON Schema, and client-rules export.
+
 ## Links
 
 - [Jeninnet.CQRS.Validation](../packages/jeninnet-cqrs-validation.md)

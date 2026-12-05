@@ -27,6 +27,10 @@
     <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.2.0" />
     <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.4" />
     <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.4" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <PackageVersion Include="ErrorOr" Version="2.1.1" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />

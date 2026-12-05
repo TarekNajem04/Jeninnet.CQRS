@@ -1,22 +1,39 @@
 # Jeninnet.CQRS.Sample.ValidationShowcase
 
-A focused sample that demonstrates CQRS validation behavior with `Jeninnet.Validation` validators.
+A runnable Validation × CQRS showcase for `Jeninnet.CQRS`.
 
-## What it shows
-
-- Invalid command is rejected before the handler runs (handler execution count stays zero).
-- Nested object and collection validation errors are returned.
-- A full `IValidator<T>` registered through multiple contracts executes once (no duplicate execution).
-- Async validation path runs and observes cancellation.
-- Valid command executes the handler once.
-- Localized validation message changes by culture (English/Arabic).
+It demonstrates:
+- invalid command rejection with nested/collection paths
+- CQRS validation behavior (handler not called on invalid input)
+- async validation + cancellation
+- one-time validation/handler execution on valid input
+- localized validation message (EN/AR)
+- ProblemDetails HTTP response for validation failures
+- OpenAPI document generation (`/openapi/v1.json`)
+- JSON Schema export (`/schema/create-order`)
+- Client rules export (`/client-rules/create-order`)
 
 ## Run
 
-```powershell
+```bash
 dotnet run --project samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release --framework net10.0
 ```
 
-## Notes
+The sample starts a local web app, performs in-process smoke checks, prints verification lines, and exits.
 
-This sample is a focused validation-integration showcase. It does not yet cover OpenAPI/JSON Schema/client-rules metadata export or a NativeAOT publish gate; those require additional Validation packages and a dedicated host.
+## AOT smoke
+
+```bash
+dotnet publish samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release -f net10.0 -r win-x64 /p:PublishAot=true /p:SelfContained=true /p:TargetFrameworks=net10.0 -o artifacts/aot-showcase
+```
+
+The publish completes (exit 0). Remaining AOT/trim warnings come from CQRS core areas that are not part of this sample's registration path and from `Jeninnet.Validation.AspNetCore` (documented as reflection-dependent). The sample itself uses source-generated CQRS registration and JSON source generation.
+
+## References
+
+- `../../src/Jeninnet.CQRS/Jeninnet.CQRS.csproj`
+- `../../src/Jeninnet.CQRS.Validation/Jeninnet.CQRS.Validation.csproj`
+- `Jeninnet.Validation.AspNetCore`
+- `Jeninnet.Validation.ClientRules`
+- `Jeninnet.Validation.JsonSchema`
+- `Jeninnet.Validation.OpenApi`
