@@ -12,6 +12,7 @@ namespace Jeninnet.CQRS.Transport.Mqtt.Tests;
 /// become inconclusive when Docker is unavailable; CI runs them against a real broker.
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public sealed class MqttTransportTests : TransportContractTests {
     private static MosquittoContainer? _container;
     private static string _host = "localhost";

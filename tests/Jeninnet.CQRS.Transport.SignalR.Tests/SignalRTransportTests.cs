@@ -13,6 +13,7 @@ namespace Jeninnet.CQRS.Transport.SignalR.Tests;
 /// default transport negotiation.
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public sealed class SignalRTransportTests : TransportContractTests {
     private static WebApplication? _app;
     private static TestServer? _server;

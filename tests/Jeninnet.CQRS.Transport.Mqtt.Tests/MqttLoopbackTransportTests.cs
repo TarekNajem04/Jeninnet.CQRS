@@ -12,6 +12,7 @@ namespace Jeninnet.CQRS.Transport.Mqtt.Tests;
 /// regressions without pulling a container image; the Mosquitto suite remains the deployment proof.
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public sealed class MqttLoopbackTransportTests : TransportContractTests {
     private static MqttServer? _server;
     private static int _port;
