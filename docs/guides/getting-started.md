@@ -23,10 +23,10 @@ services.AddCqrs(); // source-generated registration
 var broker = services.BuildServiceProvider().GetRequiredService<ICqrsBroker>();
 
 var id = await broker.DispatchAsync<AddProductCommand, int>(new("Gaming Laptop", 1500m));
-var product = await broker.DispatchAsync<GetProductQuery, Product?>(new(id));
+var product = await broker.DispatchAsync<GetProductQuery, Product>(new(id));
 
 public sealed record AddProductCommand(string Name, decimal Price) : ICommand<int>;
-public sealed record GetProductQuery(int Id) : IQuery<Product?>;
+public sealed record GetProductQuery(int Id) : IQuery<Product>;
 public sealed record Product(int Id, string Name, decimal Price);
 
 public sealed class AddProductHandler : ICommandHandler<AddProductCommand, int> {
@@ -34,9 +34,9 @@ public sealed class AddProductHandler : ICommandHandler<AddProductCommand, int> 
         Task.FromResult(1);
 }
 
-public sealed class GetProductHandler : IQueryHandler<GetProductQuery, Product?> {
-    public Task<Product?> HandleAsync(GetProductQuery query, CancellationToken ct) =>
-        Task.FromResult<Product?>(new(query.Id, "Gaming Laptop", 1500m));
+public sealed class GetProductHandler : IQueryHandler<GetProductQuery, Product> {
+    public Task<Product> HandleAsync(GetProductQuery query, CancellationToken ct) =>
+        Task.FromResult(new Product(query.Id, "Gaming Laptop", 1500m));
 }
 ```
 
