@@ -45,6 +45,13 @@ routes, transport/serializer/outbox components, and outbox enrollment.
 are stable DTOs. Each has a `ToText()` method; `System.Text.Json` can serialize them directly.
 Do not add payloads or connection strings to these DTOs.
 
+## CLI parity
+
+When the application's diagnostics provider also implements `ICqrsRoutingDiagnostics`, the
+`jeninnet-cqrs describe-routing` command consumes that API directly. Application diagnostics routes
+are merged for transport/rider destinations that are not in the service-collection graph. CLI JSON
+includes `schemaVersion: 1`.
+
 ## Limits
 
 - Diagnostics read the built service-collection graph; they do not start a transport or connect to a

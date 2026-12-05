@@ -50,6 +50,7 @@ public sealed class CliTests {
 
         MSTestAssertions.That(() => exit.Should().Be(0));
         using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1));
         MSTestAssertions.That(() => document.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue());
         MSTestAssertions.That(() => document.RootElement.GetProperty("handlers").GetInt32().Should().BeGreaterThan(0));
     }
@@ -63,6 +64,8 @@ public sealed class CliTests {
 
         MSTestAssertions.That(() => exit.Should().Be(0));
         using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1));
+        MSTestAssertions.That(() => document.RootElement.GetProperty("routingDiagnosticsAvailable").GetBoolean().Should().BeTrue());
         var routes = document.RootElement.GetProperty("routes");
         MSTestAssertions.That(() => routes.EnumerateArray().Any(route => route.GetProperty("status").GetString() == "transport").Should().BeTrue());
     }
@@ -104,6 +107,7 @@ public sealed class CliTests {
 
         MSTestAssertions.That(() => exit.Should().Be(0));
         using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1));
         MSTestAssertions.That(() => document.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue());
         MSTestAssertions.That(() => document.RootElement.GetProperty("diagnostics").GetProperty("components").GetArrayLength().Should().Be(1));
     }
@@ -152,7 +156,10 @@ public sealed class CliTests {
         public Task HandleAsync(TestNotification notification, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class TestDiagnostics : ICqrsApplicationDiagnostics {
+    public sealed class TestDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics {
+        private static readonly CqrsHandlerRegistration _registration = new(nameof(TestCommand), nameof(TestCommandHandler), "command", "Transient", 0);
+        private static readonly CqrsRouteExplanation _route = new(nameof(TestCommand), "local", [nameof(TestCommandHandler)], ["IServiceCollection"], []);
+
         public CqrsApplicationDescription Describe() => new(
             "CliTests",
             [new CqrsDiagnosticHandler(nameof(TestCommandHandler), nameof(TestCommand), "String", "command")],
@@ -162,5 +169,9 @@ public sealed class CliTests {
             ],
             [new CqrsDiagnosticComponent("TestTransport", "transport", "registered")],
             []);
+
+        public IReadOnlyList<CqrsRouteExplanation> PreviewSubscriptions(Type messageType) => [ExplainRouting(messageType)];
+        public CqrsRouteExplanation ExplainRouting(Type messageType) => messageType == typeof(TestCommand) ? _route : new CqrsRouteExplanation(messageType.Name, "unrouted", [], ["IServiceCollection"], []);
+        public CqrsTopologySummary DescribeTopology() => new([_registration], [_route], ["transport"], true);
     }
 }

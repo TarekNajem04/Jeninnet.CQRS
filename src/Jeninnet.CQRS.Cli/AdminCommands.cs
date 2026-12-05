@@ -7,6 +7,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Jeninnet.CQRS.Administration;
 
 namespace Jeninnet.CQRS.Cli;
@@ -299,6 +300,12 @@ public static class AdminCommands {
         }
     }
 
-    private static void WriteJson(TextWriter output, object value) =>
-        output.WriteLine(JsonSerializer.Serialize(value, _json));
+    private static void WriteJson(TextWriter output, object value) {
+        var node = JsonSerializer.SerializeToNode(value, _json)?.AsObject();
+        if(node is not null) {
+            node["schemaVersion"] = 1;
+        }
+
+        output.WriteLine(node?.ToJsonString(_json) ?? "{}");
+    }
 }

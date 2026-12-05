@@ -118,6 +118,7 @@ public static class CliRunner {
         if(options.Json) {
             WriteJson(output, new {
                 command = "doctor",
+                schemaVersion = 1,
                 ok,
                 runtime = RuntimeInformation.FrameworkDescription,
                 os = RuntimeInformation.OSDescription,
@@ -177,6 +178,7 @@ public static class CliRunner {
         if(options.Json) {
             WriteJson(output, new {
                 command = "describe",
+                schemaVersion = 1,
                 assembly = inspection.Assembly.GetName().Name,
                 types = inspection.Types.Count,
                 handlers = handlers.Count,
@@ -232,6 +234,7 @@ public static class CliRunner {
         if(options.Json) {
             WriteJson(output, new {
                 command = "describe-handlers",
+                schemaVersion = 1,
                 name,
                 discovered = handlers.Select(ToSummary).ToList(),
                 candidates,
@@ -260,22 +263,45 @@ public static class CliRunner {
         }
 
         var diagnostics = ApplicationDiagnostics.TryLoad(inspection, out _);
+        var routing = ApplicationDiagnostics.TryLoadRouting(inspection, out _);
         var routes = new List<RouteSummary>();
         var name = options.Arguments.Count > 0 ? options.Arguments[0] : null;
         var explain = options.Explain
             ? "Local route derived from handler contracts. Transport/rider routes are runtime registration and are not visible without starting the host."
             : null;
 
+        if(routing is not null) {
+            var messageType = name is null
+                ? null
+                : inspection.Handlers.Select(static handler => handler.MessageType).FirstOrDefault(type => NamesMatch(type.Name, name));
+            var explanations = options.All
+                ? routing.DescribeTopology().Routes
+                : messageType is null
+                    ? []
+                    : [routing.ExplainRouting(messageType)];
+
+            routes.AddRange(explanations.Select(route => new RouteSummary(
+                route.MessageType,
+                route.Status,
+                route.Destinations,
+                options.Explain ? route.Reason ?? explain : null)));
+        }
+
         if(diagnostics is not null) {
-            routes.AddRange(diagnostics.Routes
+            foreach(var route in diagnostics.Routes
                 .Where(route => options.All
-                    || (name is not null && (NamesMatch(route.Message, name) || route.Handlers.Any(handler => NamesMatch(handler, name)))))
-                .Select(route => new RouteSummary(
-                    route.Message,
-                    route.Status,
-                    route.Handlers,
-                    options.Explain ? route.Explanation ?? explain : null)));
-        } else {
+                    || (name is not null && (NamesMatch(route.Message, name) || route.Handlers.Any(handler => NamesMatch(handler, name)))))) {
+                if(!routes.Any(existing => NamesMatch(existing.Message, route.Message) && string.Equals(existing.Status, route.Status, StringComparison.OrdinalIgnoreCase))) {
+                    routes.Add(new RouteSummary(
+                        route.Message,
+                        route.Status,
+                        route.Handlers,
+                        options.Explain ? route.Explanation ?? explain : null));
+                }
+            }
+        }
+
+        if(routes.Count == 0) {
             var messageTypes = options.All
                 ? inspection.Handlers.Select(static handler => handler.MessageType).Distinct().OrderBy(static type => type.Name, StringComparer.Ordinal).ToList()
                 : [.. inspection.Handlers
@@ -302,8 +328,10 @@ public static class CliRunner {
         if(options.Json) {
             WriteJson(output, new {
                 command = "describe-routing",
+                schemaVersion = 1,
                 all = options.All,
                 diagnosticsAvailable = diagnostics is not null,
+                routingDiagnosticsAvailable = routing is not null,
                 routes,
             });
         } else {
@@ -347,7 +375,12 @@ public static class CliRunner {
         }
 
         if(options.Json) {
-            WriteJson(output, new { command = "codegen", mode, lines });
+            WriteJson(output, new {
+                command = "codegen",
+                schemaVersion = 1,
+                mode,
+                lines
+            });
         } else {
             foreach(var line in lines) {
                 output.WriteLine(line);
@@ -398,6 +431,7 @@ public static class CliRunner {
         if(options.Json) {
             WriteJson(output, new {
                 command = "check-env",
+                schemaVersion = 1,
                 ok,
                 runtime = RuntimeInformation.FrameworkDescription,
                 os = RuntimeInformation.OSDescription,

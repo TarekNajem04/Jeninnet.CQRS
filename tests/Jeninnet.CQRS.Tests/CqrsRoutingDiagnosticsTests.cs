@@ -40,6 +40,7 @@ public sealed class CqrsRoutingDiagnosticsTests {
         MSTestAssertions.That(() => local.Destinations.Should().Contain(nameof(PingHandler)));
         MSTestAssertions.That(() => unrouted.Status.Should().Be("unrouted"));
         MSTestAssertions.That(() => topology.OutboxEnrolled.Should().BeTrue());
+        MSTestAssertions.That(() => topology.Version.Should().Be(1));
         MSTestAssertions.That(() => topology.Components.Should().Contain("transport"));
         MSTestAssertions.That(() => topology.Components.Should().Contain("serializer"));
         MSTestAssertions.That(() => topology.Components.Should().Contain("outbox"));

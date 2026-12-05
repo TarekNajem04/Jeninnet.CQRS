@@ -64,6 +64,10 @@ public sealed class AppAdminStores : ICqrsAdminStoreProvider {
 The provider must be public, concrete, and have a public parameterless constructor. Purge defaults to a
 dry run and requires `--confirm` before deleting. Replay follows the store's idempotency contract.
 
+## JSON output
+
+All `--json` commands include `schemaVersion: 1`. Fields are camelCase and stable within the preview.
+
 ## Safety
 
 - `doctor`, `describe`, `describe-handlers`, `describe-routing`, and `codegen preview` are read-only.

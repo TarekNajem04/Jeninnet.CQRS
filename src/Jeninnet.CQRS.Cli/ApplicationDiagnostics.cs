@@ -40,4 +40,29 @@ public static class ApplicationDiagnostics {
             return null;
         }
     }
+
+    /// <summary>Finds the first public <see cref="ICqrsRoutingDiagnostics"/> with a parameterless constructor.</summary>
+    public static ICqrsRoutingDiagnostics? TryLoadRouting(AssemblyInspection inspection, out string? error) {
+        ArgumentNullException.ThrowIfNull(inspection);
+        error = null;
+
+        var providerType = inspection.Types
+            .Where(static type => type is { IsClass: true, IsAbstract: false })
+            .Where(static type => type.IsPublic || type.IsNestedPublic)
+            .Where(static type => typeof(ICqrsRoutingDiagnostics).IsAssignableFrom(type))
+            .OrderBy(static type => type.FullName, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        if(providerType is null) {
+            return null;
+        }
+
+        try {
+            return (ICqrsRoutingDiagnostics)Activator.CreateInstance(providerType)!;
+        }
+        catch(Exception exception) {
+            error = $"Routing diagnostics provider '{providerType.Name}' failed: {exception.Message}";
+            return null;
+        }
+    }
 }

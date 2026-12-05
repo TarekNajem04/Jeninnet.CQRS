@@ -15,6 +15,9 @@ public sealed record CqrsHandlerRegistration(
     string Lifetime,
     int Order,
     bool IsOpenGeneric = false) {
+    /// <summary>Gets the DTO schema version.</summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>Returns a stable, secret-free text line.</summary>
     public string ToText() => $"{Kind} {HandlerType} -> {MessageType} [{Lifetime}] order={Order}";
 }
@@ -25,6 +28,9 @@ public sealed record CqrsHandlerMatch(
     bool Registered,
     string Reason,
     IReadOnlyList<CqrsHandlerRegistration> Registrations) {
+    /// <summary>Gets the DTO schema version.</summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>Returns a stable, secret-free text block.</summary>
     public string ToText() =>
         $"{CandidateType}: {(Registered ? "registered" : "not registered")} - {Reason}";
@@ -38,6 +44,9 @@ public sealed record CqrsRouteExplanation(
     IReadOnlyList<string> SourceChain,
     IReadOnlyList<string> SkippedSources,
     string? Reason = null) {
+    /// <summary>Gets the DTO schema version.</summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>Returns a stable, secret-free text block.</summary>
     public string ToText() {
         var destinations = Destinations.Count == 0 ? "(none)" : string.Join(", ", Destinations);
@@ -55,6 +64,9 @@ public sealed record CqrsTopologySummary(
     IReadOnlyList<CqrsRouteExplanation> Routes,
     IReadOnlyList<string> Components,
     bool OutboxEnrolled) {
+    /// <summary>Gets the DTO schema version.</summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>Returns a stable, secret-free text block.</summary>
     public string ToText() {
         var lines = new List<string> {

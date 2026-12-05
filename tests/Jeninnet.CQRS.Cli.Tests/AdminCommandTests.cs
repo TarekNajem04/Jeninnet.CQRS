@@ -22,6 +22,7 @@ public sealed class AdminCommandTests {
 
         MSTestAssertions.That(() => exit.Should().Be(0));
         using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1));
         MSTestAssertions.That(() => document.RootElement.GetProperty("rows").GetArrayLength().Should().Be(1));
         MSTestAssertions.That(() => document.RootElement.GetProperty("rows")[0].GetProperty("key").GetString().Should().Be("out-1"));
     }

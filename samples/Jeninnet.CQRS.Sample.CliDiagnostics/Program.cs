@@ -7,7 +7,11 @@
 
 using Jeninnet.CQRS.Diagnostics;
 using Jeninnet.CQRS.Interfaces;
+using Jeninnet.CQRS.Outbox;
 using Jeninnet.CQRS.Sample.CliDiagnostics;
+using Jeninnet.CQRS.Serialization;
+using Jeninnet.CQRS.Transports;
+using Microsoft.Extensions.DependencyInjection;
 
 var description = new SampleDiagnostics().Describe();
 
@@ -28,7 +32,23 @@ namespace Jeninnet.CQRS.Sample.CliDiagnostics {
             Task.FromResult(command.Id);
     }
 
-    public sealed class SampleDiagnostics : ICqrsApplicationDiagnostics {
+    public sealed class SampleDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics {
+        private readonly ICqrsRoutingDiagnostics _routing;
+
+        public SampleDiagnostics() {
+            var services = new ServiceCollection();
+            services.AddTransient<ICommandHandler<PlaceOrder, string>, PlaceOrderHandler>();
+            services.AddSingleton(typeof(IMessageTransport), typeof(object));
+            services.AddSingleton(typeof(IMessageSerializer), typeof(object));
+            services.AddSingleton(typeof(IOutboxStore), typeof(object));
+            services.AddCqrsRoutingDiagnostics();
+            _routing = services.BuildServiceProvider().GetRequiredService<ICqrsRoutingDiagnostics>();
+        }
+
+        public IReadOnlyList<CqrsRouteExplanation> PreviewSubscriptions(Type messageType) => _routing.PreviewSubscriptions(messageType);
+        public CqrsRouteExplanation ExplainRouting(Type messageType) => _routing.ExplainRouting(messageType);
+        public CqrsTopologySummary DescribeTopology() => _routing.DescribeTopology();
+
         public CqrsApplicationDescription Describe() => new(
             "CliDiagnosticsSample",
             [
