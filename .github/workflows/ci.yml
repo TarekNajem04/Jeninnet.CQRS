@@ -386,6 +386,9 @@ jobs:
       - name: Run AOT binary (dispatch)
         run: ./samples/Jeninnet.CQRS.Sample.AotSmoke/bin/Release/net11.0/linux-x64/publish/Jeninnet.CQRS.Sample.AotSmoke
 
+      - name: Run AOT durability smoke (outbox/dead-letter)
+        run: ./samples/Jeninnet.CQRS.Sample.AotSmoke/bin/Release/net11.0/linux-x64/publish/Jeninnet.CQRS.Sample.AotSmoke durability
+
       # CQRS-39: stage in one process, then recover and dispatch in a fresh one.
       # Both commands are rehydrated by the generated registry, not reflection.
       - name: Stage deferred commands (process 1)

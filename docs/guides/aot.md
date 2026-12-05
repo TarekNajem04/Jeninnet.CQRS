@@ -2,28 +2,61 @@
 
 ## Problem
 
-NativeAOT/trimming can break reflection-based discovery and serialization paths.
+NativeAOT/trimming can break reflection-based discovery and serialization paths. A clean publish is
+the proof; annotations alone are not.
 
-## What to use
+## Certified path
 
-- `Jeninnet.CQRS.Generators` for source-generated handler registration.
-- Serializer choices/configuration compatible with trimming/AOT.
-- Avoid runtime reflection discovery in AOT deployments.
+The AOT smoke uses:
 
-## Verification
-
-- Run the AOT smoke sample:
+- `Jeninnet.CQRS.Generators` source-generated handler registration (`AddCqrs()`).
+- A source-generated `JsonSerializerContext` for every durable payload.
+- The generated `IDeferredEnvelopeFactory` for replay; no `Type.GetType` or `Activator`.
+- In-memory outbox and dead-letter stores for the durability smoke.
+- `PublishAot` + `PublishTrimmed` + `TreatWarningsAsErrors` in the sample project.
 
 ```powershell
-dotnet publish samples/Jeninnet.CQRS.Sample.AotSmoke/Jeninnet.CQRS.Sample.AotSmoke.csproj -c Release
+dotnet publish samples/Jeninnet.CQRS.Sample.AotSmoke/Jeninnet.CQRS.Sample.AotSmoke.csproj `
+  -c Release -f net11.0 -r win-x64
 ```
 
-- Run the published executable and confirm the expected output.
+Run all three modes:
+
+```powershell
+./Jeninnet.CQRS.Sample.AotSmoke
+./Jeninnet.CQRS.Sample.AotSmoke durability
+./Jeninnet.CQRS.Sample.AotSmoke stage ./deferred.jsonl
+./Jeninnet.CQRS.Sample.AotSmoke replay ./deferred.jsonl
+```
+
+Expected durability output:
+
+```text
+outbox=1 dead=1
+```
+
+## Supported matrix
+
+| Path | AOT/trimming status | Notes |
+|---|---|---|
+| Source-generated handler registration | ✅ Certified | `AddCqrs()` |
+| In-process dispatch | ✅ Certified | smoke default mode |
+| Deferred stage/replay | ✅ Certified | source-generated serializer + envelope factory |
+| Outbox stage/list/complete | ✅ Certified | in-memory store in the smoke |
+| Dead-letter record/list/remove | ✅ Certified | in-memory store in the smoke |
+| HTTP/JSON error mapping | ✅ Certified | endpoint sample |
+| Reflection registration (`AddCqrsByReflection`) | ⚠️ Not certified | reflection and dynamic generic construction |
+| EF Core stores | ⚠️ Provider-dependent | follow EF Core compiled-model guidance; ADR-0004 |
+| `Jeninnet.Validation.AspNetCore` | ⚠️ Reflection-dependent | documented by the package; no AOT claim |
+| Third-party transports/serializers | ⚠️ Verify individually | package-specific; no blanket claim |
 
 ## Limits and notes
 
-- EF Core change tracking is reflection-based; follow EF Core compiled-model guidance where relevant.
-- Not every package is AOT-safe in the same way; check package-specific notes/ADRs.
+- EF Core change tracking and model building remain reflection-based unless compiled models are
+  used.
+- Newtonsoft.Json and MessagePack are not automatically trim-safe; use their AOT guidance.
+- The AOT smoke proves the generated dispatch and JSON durability paths, not every transport.
+- A new reflection-based path must add an ADR or be annotated with a written justification.
 
 ## Links
 

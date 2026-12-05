@@ -19,6 +19,7 @@ if(mode is "stage" && File.Exists(file)) {
 var services = new ServiceCollection();
 services.AddCqrs();
 services.AddCqrsDeferredDelivery();
+services.AddCqrsNotificationOutbox();
 services.AddSingleton<IMessageSerializer, AotJsonMessageSerializer>();
 services.AddSingleton<AotReplayProbe>();
 services.AddSingleton<IDeferredStore>(provider => new FileDeferredStore(
@@ -59,6 +60,24 @@ if(mode is "replay") {
     finally {
         await hosted.StopAsync(default);
     }
+}
+
+if(mode is "durability") {
+    var outbox = provider.GetRequiredService<IOutboxStore>();
+    var deadLetters = provider.GetRequiredService<IDeadLetterStore>();
+    var now = DateTimeOffset.UtcNow;
+    var outboxKey = await outbox.StageAsync(new DeferredEnvelope<AotDeferredCommand>(new AotDeferredCommand("outbox"), now, null), default);
+    var outboxRows = await outbox.ListAsync(default);
+    await outbox.CompleteAsync(outboxKey, default);
+    var deadKey = await deadLetters.RecordAsync(
+        new DeferredEnvelope<AotDeferredCommand>(new AotDeferredCommand("dead"), now, null),
+        new InvalidOperationException("aot"),
+        now,
+        default);
+    var deadRows = await deadLetters.ListAsync(default);
+    await deadLetters.RemoveAsync(deadKey, default);
+    Console.WriteLine($"outbox={outboxRows.Count} dead={deadRows.Count}");
+    return outboxRows.Count == 1 && deadRows.Count == 1 ? 0 : 1;
 }
 
 var greeting = await broker.DispatchAsync<GreetCommand, string>(new GreetCommand("AOT"), default);
