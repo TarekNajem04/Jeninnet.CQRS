@@ -49,6 +49,50 @@ from route/query only. Every helper returns `RouteHandlerBuilder`, so
 - Streaming writes a JSON array incrementally; failures after the response starts propagate to
   the server.
 
+## Operations dashboard
+
+`AddCqrsAdminDashboard` and `MapCqrsAdminDashboard` add a read-only operations view over the
+outbox, dead-letter, deferred-message, and saga admin stores:
+
+```csharp
+builder.Services.AddCqrsAdminDashboard(options => {
+    options.PathPrefix = "/_cqrs/admin";
+    options.EnableDeadLetterReplay = true;
+});
+
+app.MapCqrsAdminDashboard().RequireAuthorization("operations");
+```
+
+Open `/_cqrs/admin` in a browser. The HTML page polls the JSON API every five seconds and has no
+external script, style, or font dependency.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/_cqrs/admin` | HTML dashboard |
+| GET | `/_cqrs/admin/api/snapshot` | Lists all four stores |
+| GET | `/_cqrs/admin/api/outbox/{key}` | One row with redacted headers |
+| GET | `/_cqrs/admin/api/dead-letters/{key}` | One dead letter |
+| GET | `/_cqrs/admin/api/deferred/{key}` | One deferred message |
+| GET | `/_cqrs/admin/api/sagas/{stateType}/{id}` | One saga |
+| POST | `/_cqrs/admin/api/dead-letters/replay?key={key}` | Explicit replay; disabled by default |
+
+List filters: `tenant`, `type`, `status`, `correlation`, `newer-than`, `older-than`, `limit`, and
+`offset`. `limit` defaults to 50 and is clamped to `MaxLimit` (200 by default).
+
+Safety defaults:
+
+- Loopback-only. `AllowRemote` must stay off unless the route group also has authorization and a
+  trusted reverse proxy.
+- No payloads. Detail endpoints return `null` payloads unless `AllowPayloadInspection` is enabled;
+  then the caller must also pass `includePayload=true`. Sensitive headers are always `***`.
+- Replay is the only mutation. It is disabled unless `EnableDeadLetterReplay` is set, and it is
+  at-least-once; the handler must be idempotent.
+- Unregistered stores list as empty; their detail endpoints return 501.
+- Responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and the page sets a
+  restrictive content security policy.
+
+The dashboard uses runtime JSON serialization and is not part of the NativeAOT certification.
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

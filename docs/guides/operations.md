@@ -9,6 +9,7 @@ incident pressure. Destructive operations must be dry-run first and must leave a
 
 - `Jeninnet.CQRS` — admin contracts (`IOutboxAdminStore`, `IDeadLetterAdminStore`,
   `IDeferredAdminStore`, `ISagaAdminStore`).
+- `Jeninnet.CQRS.AspNetCore` — read-only operations dashboard and JSON API.
 - `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` — EF Core admin stores for outbox, dead letters,
   and deferred messages.
 - `Jeninnet.CQRS.Sagas.EntityFrameworkCore` — EF Core saga admin store.
@@ -78,8 +79,44 @@ the relay is stopped.
   passwords, API keys, credentials, and connection strings become `***`.
 - Payloads are returned only from `GetAsync`; list rows carry a short preview.
 
+## Read-only dashboard
+
+The ASP.NET Core adapter ships an opt-in operations dashboard over the same admin stores:
+
+```csharp
+builder.Services.AddCqrsAdminDashboard(options => {
+    options.PathPrefix = "/_cqrs/admin";
+    options.EnableDeadLetterReplay = true;
+});
+
+app.MapCqrsAdminDashboard().RequireAuthorization("operations");
+```
+
+Open `/_cqrs/admin` for the HTML page. It lists the outbox, dead letters, deferred messages, and
+sagas, and polls the JSON API every five seconds. The page has no external assets and sets a
+restrictive content security policy.
+
+Filters map to the admin contract: `tenant`, `type`, `status`, `correlation`, `newer-than`,
+`older-than`, `limit`, and `offset`. Malformed dates and numbers return 400; the limit is clamped
+to `MaxLimit`.
+
+Safety defaults:
+
+- The dashboard is loopback-only. Set `AllowRemote` only when the route group also requires
+  authorization and sits behind a trusted proxy.
+- Detail endpoints return `null` payloads. Set `AllowPayloadInspection` and pass
+  `includePayload=true` to inspect one; sensitive headers stay redacted as `***`.
+- Dead-letter replay is disabled. Set `EnableDeadLetterReplay` only after confirming the handler
+  is idempotent; replay remains at-least-once.
+- Unregistered stores list as empty; their detail endpoints return 501.
+- Purge, cancel, reschedule, and mark-terminal are not exposed over HTTP. Use the CLI for those
+  confirmed operations.
+
 ## Limits
 
-- There is no web UI in this preview.
 - A replay can duplicate side effects; handlers must be idempotent.
 - The in-memory audit sink is process-local; use a durable sink for compliance.
+- The dashboard has no authentication model of its own; compose `RequireAuthorization` and keep
+  `AllowRemote` off by default.
+- The dashboard is not a replacement for Grafana, OpenTelemetry, or a production alerting system.
+- The dashboard uses runtime JSON serialization and is not part of the NativeAOT certification.

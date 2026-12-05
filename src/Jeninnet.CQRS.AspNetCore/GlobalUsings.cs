@@ -5,11 +5,13 @@
 // Licensed under the MIT License.
 //
 global using System.Globalization;
+global using System.Net;
 global using System.Reflection;
 global using System.Text;
 global using System.Text.Json;
 global using System.Text.Json.Nodes;
 global using System.Text.Json.Serialization;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Validation;
 global using Jeninnet.Validation;
