@@ -1,0 +1,29 @@
+groups:
+  - name: jeninnet-cqrs
+    rules:
+      - alert: CqrsOutboxBacklog
+        expr: sum(cqrs_outbox_pending) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CQRS outbox backlog is growing
+          description: More than 1000 outbox rows are waiting. Check the relay transport and consumer lag.
+
+      - alert: CqrsDeadLetterGrowth
+        expr: sum(cqrs_deadletter_count) > 100
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: CQRS dead-letter count is high
+          description: Inspect the dead letters and replay only after confirming handler idempotency.
+
+      - alert: CqrsSlowHandlers
+        expr: histogram_quantile(0.95, sum(rate(dispatch_duration_bucket[5m])) by (le)) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CQRS handlers are slow
+          description: P95 dispatch duration is above one second. Check downstream stores, brokers, and retry policies.

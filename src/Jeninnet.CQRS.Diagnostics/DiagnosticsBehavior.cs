@@ -45,6 +45,10 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse>(IOptions<CqrsDiagno
                 ])
             : null;
 
+        if(activity is not null) {
+            activity.SetTag(CqrsDiagnosticNames.CORRELATION_ID_TAG, activity.Id);
+        }
+
         try {
             var response = await next(request, cancellationToken).ConfigureAwait(false);
 
@@ -61,7 +65,7 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse>(IOptions<CqrsDiagno
             throw;
         }
         catch(Exception exception) {
-            activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
+            activity?.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
             AddException(activity, exception);
             Record(requestType, outcome: "failure", exceptionType: exception.GetType().FullName, startTimestamp);
 
@@ -73,7 +77,6 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse>(IOptions<CqrsDiagno
         activity?.AddEvent(new ActivityEvent(
             "exception",
             tags: new ActivityTagsCollection {
-                ["exception.message"] = exception.Message,
                 ["exception.type"] = exception.GetType().FullName
             }));
 

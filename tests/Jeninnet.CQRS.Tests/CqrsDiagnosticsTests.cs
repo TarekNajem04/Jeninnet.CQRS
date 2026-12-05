@@ -76,6 +76,7 @@ public class CqrsDiagnosticsTests {
         MSTestAssertions.That(() => stopped.Should().HaveCount(1));
         MSTestAssertions.That(() => stopped[0].OperationName.Should().Be("Dispatch"));
         MSTestAssertions.That(() => TagOf(stopped[0], "cqrs.request").Should().Be(typeof(TestCommand).FullName));
+        MSTestAssertions.That(() => TagOf(stopped[0], CqrsDiagnosticNames.CORRELATION_ID_TAG).Should().NotBeNull());
         MSTestAssertions.That(() => stopped[0].Status.Should().Be(ActivityStatusCode.Ok));
 
         var durations = measurements.Where(m => m.Instrument == "dispatch.duration").ToList();
@@ -126,6 +127,8 @@ public class CqrsDiagnosticsTests {
         MSTestAssertions.That(() => thrown!.Message.Should().Be("boom"));
         MSTestAssertions.That(() => stopped.Should().HaveCount(1));
         MSTestAssertions.That(() => stopped[0].Status.Should().Be(ActivityStatusCode.Error));
+        MSTestAssertions.That(() => stopped[0].Events.SelectMany(static activityEvent => activityEvent.Tags)
+            .Any(static tag => tag.Value?.ToString() == "boom").Should().BeFalse());
 
         var errors = measurements.Where(m => m.Instrument == "dispatch.errors").ToList();
         MSTestAssertions.That(() => errors.Should().HaveCount(1));
@@ -157,6 +160,15 @@ public class CqrsDiagnosticsTests {
         MSTestAssertions.That(() => stopped[0].Status.Should().Be(ActivityStatusCode.Unset));
         MSTestAssertions.That(() => TagOf(measurements.Single(m => m.Instrument == "dispatch.duration"), "cqrs.outcome").Should().Be("cancelled"));
         MSTestAssertions.That(() => measurements.Any(m => m.Instrument == "dispatch.errors").Should().BeFalse());
+    }
+
+    [TestMethod]
+    public void Observability_Catalog_Documents_Metrics_And_Cardinality_Rules() {
+        MSTestAssertions.That(() => CqrsObservability.Metrics.Should().Contain(metric => metric.Name == CqrsDiagnosticNames.DISPATCH_DURATION));
+        MSTestAssertions.That(() => CqrsObservability.Metrics.Should().Contain(metric => metric.Name == CqrsDiagnosticNames.DEADLETTER_COUNT));
+        MSTestAssertions.That(() => CqrsObservability.IsMetricLabelAllowed(CqrsDiagnosticNames.REQUEST_TYPE_TAG).Should().BeTrue());
+        MSTestAssertions.That(() => CqrsObservability.IsMetricLabelAllowed(CqrsDiagnosticNames.CORRELATION_ID_TAG).Should().BeFalse());
+        MSTestAssertions.That(() => CqrsObservability.ForbiddenMetricLabels.Should().Contain(CqrsDiagnosticNames.SAGA_ID_TAG));
     }
 
     [TestMethod]

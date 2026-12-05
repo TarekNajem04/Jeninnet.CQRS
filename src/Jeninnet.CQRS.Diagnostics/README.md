@@ -20,6 +20,12 @@ and produces, per dispatch:
 Wire any OpenTelemetry SDK exporter (OTLP, console, Prometheus) to consume them.
 With both options disabled the behavior is a single-await pass-through.
 
+## Observability recipes
+
+`CqrsObservability` lists the documented metrics, span tags, and the metric-label allow-list. The
+repository ships an import-ready Grafana dashboard and Prometheus alerts under `observability/`.
+Never use message id, correlation id, tenant, handler, or saga id as a metric label.
+
 ## Graph diagnostics
 
 ```csharp

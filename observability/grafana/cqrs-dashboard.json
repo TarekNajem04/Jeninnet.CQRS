@@ -1,0 +1,88 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Dispatch rate by request",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(rate(dispatch_duration_count[5m])) by (cqrs_request)",
+          "legendFormat": "{{cqrs_request}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "P95 dispatch duration (ms)",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(dispatch_duration_bucket[5m])) by (le, cqrs_request))",
+          "legendFormat": "{{cqrs_request}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Handler failures",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(rate(dispatch_errors_total[5m])) by (cqrs_request, cqrs_outcome)",
+          "legendFormat": "{{cqrs_request}} {{cqrs_outcome}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    },
+    {
+      "type": "stat",
+      "title": "Outbox backlog",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "sum(cqrs_outbox_pending)", "legendFormat": "pending" }
+      ],
+      "gridPos": { "h": 8, "w": 4, "x": 12, "y": 8 }
+    },
+    {
+      "type": "stat",
+      "title": "Dead letters",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "sum(cqrs_deadletter_count)", "legendFormat": "dead letters" }
+      ],
+      "gridPos": { "h": 8, "w": 4, "x": 16, "y": 8 }
+    },
+    {
+      "type": "stat",
+      "title": "Oldest deferred age (s)",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "max(cqrs_deferred_oldest_due_seconds)", "legendFormat": "seconds" }
+      ],
+      "gridPos": { "h": 8, "w": 4, "x": 20, "y": 8 }
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["jeninnet", "cqrs"],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {}
+      }
+    ]
+  },
+  "time": { "from": "now-6h", "to": "now" },
+  "title": "Jeninnet CQRS",
+  "uid": "jeninnet-cqrs",
+  "version": 1
+}

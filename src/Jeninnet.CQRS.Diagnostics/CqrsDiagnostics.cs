@@ -66,6 +66,24 @@ public static class CqrsDiagnosticNames {
 
     /// <summary>Gets the seconds unit used by the oldest-due gauge.</summary>
     public const string SECONDS_UNIT = "s";
+
+    /// <summary>Gets the handler tag key (span only; not a metric label).</summary>
+    public const string HANDLER_TAG = "cqrs.handler";
+
+    /// <summary>Gets the transport tag key (span only; not a metric label).</summary>
+    public const string TRANSPORT_TAG = "cqrs.transport";
+
+    /// <summary>Gets the tenant tag key (span only; not a metric label).</summary>
+    public const string TENANT_TAG = "cqrs.tenant";
+
+    /// <summary>Gets the saga id tag key (span only; not a metric label).</summary>
+    public const string SAGA_ID_TAG = "cqrs.saga_id";
+
+    /// <summary>Gets the correlation id tag key (span only; not a metric label).</summary>
+    public const string CORRELATION_ID_TAG = "cqrs.correlation_id";
+
+    /// <summary>Gets the retry-count tag key (span only; not a metric label).</summary>
+    public const string RETRY_COUNT_TAG = "cqrs.retry_count";
 }
 
 /// <summary>

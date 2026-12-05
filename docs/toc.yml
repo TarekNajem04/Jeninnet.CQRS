@@ -52,6 +52,10 @@
       href: guides/scaffolding.md
     - name: Develop locally without a broker
       href: guides/local-dev-host.md
+    - name: Observe a CQRS application
+      href: guides/observe-application.md
+    - name: Runbooks
+      href: guides/runbooks.md
     - name: Operations runbook
       href: guides/operations.md
     - name: Troubleshooting
