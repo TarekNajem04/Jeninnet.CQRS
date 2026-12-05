@@ -31,11 +31,13 @@ host.Consumed.Single<AddProductCommand>();
 host.Published.Single<ProductAdded>();
 host.Sent.Any<ReserveStock>();
 host.Scheduled.Single<SendReminder>();
+host.Sagas.Single<SagaObservationContext>();
 ```
 
 - `Consumed` includes handled commands and queries.
 - `Sent` and `Published` split transport sends from local notifications.
 - `Scheduled` records scheduler calls when `IMessageScheduler` is registered.
+- `Sagas` records observed saga transitions when saga observation is active.
 - `WaitForIdleAsync` throws a timeout with pending work, last activity, and recorded types.
 - Negative assertions read collections directly; they never wait for an inactivity timeout.
 

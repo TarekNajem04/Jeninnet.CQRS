@@ -8,6 +8,7 @@
 using System.Runtime.CompilerServices;
 using Jeninnet.CQRS.Observers;
 using Jeninnet.CQRS.Recurring;
+using Jeninnet.CQRS.Sagas;
 using Jeninnet.CQRS.Scheduling;
 using Jeninnet.CQRS.Serialization;
 using Jeninnet.CQRS.Transports;
@@ -124,6 +125,9 @@ public interface ICqrsTestHarness : IAsyncDisposable {
     /// <summary>Gets scheduled messages.</summary>
     HarnessMessageCollection Scheduled { get; }
 
+    /// <summary>Gets observed saga transitions.</summary>
+    HarnessMessageCollection Sagas { get; }
+
     /// <summary>Resolves a service from the host provider.</summary>
     /// <typeparam name="T">The service type.</typeparam>
     /// <returns>The resolved service.</returns>
@@ -170,6 +174,7 @@ public static class CqrsTestHarnessServiceCollectionExtensions {
         services.AddSingleton<ISendObserver>(static sp => sp.GetRequiredService<HarnessRecorder>());
         services.AddSingleton<IPublishObserver>(static sp => sp.GetRequiredService<HarnessRecorder>());
         services.AddSingleton<IConsumeObserver>(static sp => sp.GetRequiredService<HarnessRecorder>());
+        services.AddSingleton<ISagaObserver>(static sp => sp.GetRequiredService<HarnessRecorder>());
 
         services.AddOptions<JsonMessageSerializerOptions>();
         services.TryAddSingleton<IMessageSerializer>(static sp =>
@@ -278,12 +283,13 @@ public static class CqrsTestHarnessServiceCollectionExtensions {
     }
 }
 
-internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsumeObserver {
+internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsumeObserver, ISagaObserver {
     private readonly object _gate = new();
     private readonly List<HarnessMessageRecord> _sent = [];
     private readonly List<HarnessMessageRecord> _published = [];
     private readonly List<HarnessMessageRecord> _consumed = [];
     private readonly List<HarnessMessageRecord> _scheduled = [];
+    private readonly List<HarnessMessageRecord> _sagas = [];
     private int _inflight;
     private DateTimeOffset _lastActivity = DateTimeOffset.UtcNow;
 
@@ -291,6 +297,7 @@ internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsum
     public IReadOnlyList<HarnessMessageRecord> Published { get { lock(_gate) return _published.ToArray(); } }
     public IReadOnlyList<HarnessMessageRecord> Consumed { get { lock(_gate) return _consumed.ToArray(); } }
     public IReadOnlyList<HarnessMessageRecord> Scheduled { get { lock(_gate) return _scheduled.ToArray(); } }
+    public IReadOnlyList<HarnessMessageRecord> Sagas { get { lock(_gate) return _sagas.ToArray(); } }
     public int Inflight => Volatile.Read(ref _inflight);
     public DateTimeOffset LastActivity { get { lock(_gate) return _lastActivity; } }
 
@@ -379,6 +386,29 @@ internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsum
         End();
         return Task.CompletedTask;
     }
+
+    public Task OnSagaEventAsync(SagaObservationContext context, CancellationToken cancellationToken = default) {
+        MarkActivity();
+        return Task.CompletedTask;
+    }
+
+    public Task OnSagaTransitionAsync(SagaObservationContext context, CancellationToken cancellationToken = default) {
+        Guard.NotNull(context);
+        lock(_gate) {
+            _sagas.Add(new HarnessMessageRecord(context, context.MessageType));
+            _lastActivity = DateTimeOffset.UtcNow;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task OnSagaFaultAsync(SagaObservationContext context, Exception error, CancellationToken cancellationToken = default) {
+        Guard.NotNull(context);
+        lock(_gate) {
+            _sagas.Add(new HarnessMessageRecord(context, context.MessageType));
+            _lastActivity = DateTimeOffset.UtcNow;
+        }
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RecordingMessageScheduler(IMessageScheduler inner, HarnessRecorder recorder) : IMessageScheduler {
@@ -427,6 +457,7 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
     public IServiceProvider Services => _provider;
     public HarnessMessageCollection Sent => new(_recorder.Sent);
     public HarnessMessageCollection Scheduled => new(_recorder.Scheduled);
+    public HarnessMessageCollection Sagas => new(_recorder.Sagas);
 
     public HarnessMessageCollection Published {
         get {

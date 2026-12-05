@@ -7,6 +7,7 @@
 
 using Jeninnet.CQRS.Notifications;
 using Jeninnet.CQRS.Recurring;
+using Jeninnet.CQRS.Sagas;
 using Jeninnet.CQRS.Scheduling;
 using Jeninnet.CQRS.Transports;
 
@@ -74,6 +75,23 @@ public sealed class CqrsTestHarnessTests {
         await scheduler.ScheduleAsync(new PingMessage("scheduled"), TimeSpan.Zero).ConfigureAwait(false);
 
         MSTestAssertions.That(() => harness.Scheduled.Single<PingMessage>().Value.Should().Be("scheduled"));
+    }
+
+    [TestMethod]
+    public async Task Sagas_Records_Observed_Transition() {
+        var services = CreateServices();
+        services.AddCqrsTestHarness();
+
+        await using var harness = await services.BuildCqrsTestHostAsync().ConfigureAwait(false);
+        var observer = harness.GetRequiredService<ISagaObserver>();
+        await observer.OnSagaTransitionAsync(new SagaObservationContext(
+            "saga-1",
+            typeof(PingMessage),
+            typeof(PingMessage),
+            "Active",
+            SagaDispatchStatus.Transitioned)).ConfigureAwait(false);
+
+        MSTestAssertions.That(() => harness.Sagas.Single<SagaObservationContext>().SagaId.Should().Be("saga-1"));
     }
 
     [TestMethod]

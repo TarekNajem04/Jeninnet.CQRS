@@ -33,6 +33,7 @@ host.Consumed.Single<AddProductCommand>();
 host.Published.Single<ProductAdded>();
 host.Sent.Any<ReserveStock>();
 host.Scheduled.Single<SendReminder>();
+host.Sagas.Single<SagaObservationContext>();
 ```
 
 `InvokeAndWaitAsync`/`PublishAndWaitAsync` wait until local activity is idle. If the timeout
