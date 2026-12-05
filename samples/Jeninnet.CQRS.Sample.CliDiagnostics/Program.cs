@@ -36,6 +36,7 @@ namespace Jeninnet.CQRS.Sample.CliDiagnostics {
             ],
             [
                 new CqrsDiagnosticRoute(nameof(PlaceOrder), "local", [nameof(PlaceOrderHandler)], "Source-generated handler registration."),
+                new CqrsDiagnosticRoute("ShipOrder", "transport", ["InMemoryTransport"], "Runtime rider route."),
             ],
             [
                 new CqrsDiagnosticComponent("InMemoryTransport", "transport", "registered", "Local development transport."),

@@ -55,6 +55,19 @@ public sealed class CliTests {
     }
 
     [TestMethod]
+    public void DescribeRouting_All_Includes_Transport_Route() {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exit = CliRunner.Run(["describe-routing", "--all", "--assembly", typeof(CliTests).Assembly.Location, "--json"], output, error);
+
+        MSTestAssertions.That(() => exit.Should().Be(0));
+        using var document = JsonDocument.Parse(output.ToString());
+        var routes = document.RootElement.GetProperty("routes");
+        MSTestAssertions.That(() => routes.EnumerateArray().Any(route => route.GetProperty("status").GetString() == "transport").Should().BeTrue());
+    }
+
+    [TestMethod]
     public void DescribeHandlers_Explains_Discovered_And_Missing() {
         var output = new StringWriter();
         var error = new StringWriter();
@@ -80,6 +93,30 @@ public sealed class CliTests {
         MSTestAssertions.That(() => document.RootElement.GetProperty("diagnosticsAvailable").GetBoolean().Should().BeTrue());
         MSTestAssertions.That(() => document.RootElement.GetProperty("application").GetString().Should().Be("CliTests"));
         MSTestAssertions.That(() => document.RootElement.GetProperty("components").GetArrayLength().Should().Be(1));
+    }
+
+    [TestMethod]
+    public void CheckEnv_With_Diagnostics_Reports_Components() {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exit = CliRunner.Run(["check-env", "--assembly", typeof(CliTests).Assembly.Location, "--json"], output, error);
+
+        MSTestAssertions.That(() => exit.Should().Be(0));
+        using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("diagnostics").GetProperty("components").GetArrayLength().Should().Be(1));
+    }
+
+    [TestMethod]
+    public void Codegen_Endpoint_Preview_Emits_Endpoint_Line() {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exit = CliRunner.Run(["codegen", "preview", "endpoint", "--assembly", typeof(CliTests).Assembly.Location], output, error);
+
+        MSTestAssertions.That(() => exit.Should().Be(0));
+        MSTestAssertions.That(() => output.ToString().Should().Contain("MapCqrsCommand<TestCommand, String>(\"/api/TestCommand\", \"POST\");"));
     }
 
     [TestMethod]
@@ -119,7 +156,10 @@ public sealed class CliTests {
         public CqrsApplicationDescription Describe() => new(
             "CliTests",
             [new CqrsDiagnosticHandler(nameof(TestCommandHandler), nameof(TestCommand), "String", "command")],
-            [new CqrsDiagnosticRoute(nameof(TestCommand), "local", [nameof(TestCommandHandler)])],
+            [
+                new CqrsDiagnosticRoute(nameof(TestCommand), "local", [nameof(TestCommandHandler)]),
+                new CqrsDiagnosticRoute("RemoteCommand", "transport", ["TestTransport"], "Runtime rider route."),
+            ],
             [new CqrsDiagnosticComponent("TestTransport", "transport", "registered")],
             []);
     }

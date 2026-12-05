@@ -366,14 +366,50 @@ public static class CliRunner {
             .ToList();
 
         var assemblyExists = string.IsNullOrWhiteSpace(options.AssemblyPath) || File.Exists(Path.GetFullPath(options.AssemblyPath));
+        CqrsApplicationDescription? diagnostics = null;
+        string? diagnosticsError = null;
+
+        if(assemblyExists && !string.IsNullOrWhiteSpace(options.AssemblyPath)) {
+            try {
+                var load = Task.Run(() => {
+                    var inspection = AssemblyInspector.Inspect(options.AssemblyPath);
+                    var description = ApplicationDiagnostics.TryLoad(inspection, out var error);
+                    return (Description: description, Error: error);
+                });
+
+                if(!load.Wait(options.Timeout)) {
+                    diagnosticsError = $"Timed out after {options.Timeout} while loading diagnostics.";
+                } else {
+                    diagnostics = load.Result.Description;
+                    diagnosticsError = load.Result.Error;
+                }
+            }
+            catch(Exception exception) {
+                diagnosticsError = exception.Message;
+            }
+        }
+
+        var componentFailures = diagnostics?.Components
+            .Where(static component => component.Status.Contains("error", StringComparison.OrdinalIgnoreCase)
+                || component.Status.Contains("missing", StringComparison.OrdinalIgnoreCase))
+            .ToList() ?? [];
+        var ok = assemblyExists && diagnosticsError is null && componentFailures.Count == 0;
+
         if(options.Json) {
             WriteJson(output, new {
                 command = "check-env",
+                ok,
                 runtime = RuntimeInformation.FrameworkDescription,
                 os = RuntimeInformation.OSDescription,
                 currentDirectory = Directory.GetCurrentDirectory(),
                 assembly = options.AssemblyPath,
                 assemblyExists,
+                diagnosticsError,
+                diagnostics = diagnostics is null ? null : new {
+                    application = diagnostics.ApplicationName,
+                    components = diagnostics.Components,
+                    warnings = diagnostics.Warnings,
+                },
                 variables,
             });
         } else {
@@ -385,9 +421,22 @@ public static class CliRunner {
             output.WriteLine(variables.Count == 0
                 ? "env: no JENINNET_CQRS_* variables"
                 : $"env: {string.Join(", ", variables)} (names only)");
+
+            if(diagnostics is not null) {
+                output.WriteLine($"application: {diagnostics.ApplicationName}");
+                foreach(var component in diagnostics.Components) {
+                    output.WriteLine($"  {component.Kind}: {component.Name} [{component.Status}]");
+                }
+            }
+
+            if(diagnosticsError is not null) {
+                output.WriteLine($"diagnostics-error: {diagnosticsError}");
+            }
+
+            output.WriteLine(ok ? "check-env: ok" : "check-env: failed");
         }
 
-        return assemblyExists ? 0 : 1;
+        return ok ? 0 : 1;
     }
 
     private static AssemblyInspection Load(CliOptions options) {

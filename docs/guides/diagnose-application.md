@@ -50,7 +50,9 @@ jeninnet-cqrs check-env --json
 ```
 
 Prints the runtime, OS, working directory, assembly existence, and the names of
-`JENINNET_CQRS_*` environment variables. Values are never printed.
+`JENINNET_CQRS_*` environment variables. Values are never printed. With `--assembly`, it also loads
+the application diagnostics provider and fails when a reported component is `missing` or `error`.
+Assembly loading is bounded by `--timeout` (default 30 seconds).
 
 ## Application-provided diagnostics
 
