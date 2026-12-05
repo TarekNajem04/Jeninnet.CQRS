@@ -28,6 +28,26 @@ public static class ServiceCollectionExtensions {
     }
 
     /// <summary>
+    /// Adds a health check that aggregates the CQRS configuration report.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="name">The health check name. Defaults to <c>cqrs-configuration</c>.</param>
+    /// <param name="tags">Optional tags for filtering health endpoints.</param>
+    /// <returns>The updated service collection.</returns>
+    public static IServiceCollection AddCqrsConfigurationHealthCheck(
+        this IServiceCollection services,
+        string name = "cqrs-configuration",
+        IEnumerable<string>? tags = null) {
+        Guard.NotNull(services);
+        Guard.NotNullOrEmpty(name);
+
+        services.AddHealthChecks()
+                .AddCheck<CqrsConfigurationHealthCheck>(name, tags: tags);
+
+        return services;
+    }
+
+    /// <summary>
     /// Adds durability health checks for the stores registered at this call: <c>deferred</c>
     /// (backlog thresholds) and <c>outbox</c> (lag thresholds). Stores absent at this call are
     /// skipped entirely.

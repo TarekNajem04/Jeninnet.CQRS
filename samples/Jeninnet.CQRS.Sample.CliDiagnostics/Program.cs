@@ -5,6 +5,7 @@
 // Licensed under the MIT License.
 //
 
+using Jeninnet.CQRS.Configuration;
 using Jeninnet.CQRS.Diagnostics;
 using Jeninnet.CQRS.Interfaces;
 using Jeninnet.CQRS.Outbox;
@@ -32,7 +33,7 @@ namespace Jeninnet.CQRS.Sample.CliDiagnostics {
             Task.FromResult(command.Id);
     }
 
-    public sealed class SampleDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics {
+    public sealed class SampleDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics, ICqrsConfigurationReportProvider {
         private readonly ICqrsRoutingDiagnostics _routing;
 
         public SampleDiagnostics() {
@@ -48,6 +49,10 @@ namespace Jeninnet.CQRS.Sample.CliDiagnostics {
         public IReadOnlyList<CqrsRouteExplanation> PreviewSubscriptions(Type messageType) => _routing.PreviewSubscriptions(messageType);
         public CqrsRouteExplanation ExplainRouting(Type messageType) => _routing.ExplainRouting(messageType);
         public CqrsTopologySummary DescribeTopology() => _routing.DescribeTopology();
+
+        public ICqrsConfigurationReport GetReport() => new CqrsConfigurationReport([
+            new CqrsConfigurationFinding("CFG000", CqrsConfigurationSeverity.Info, "configuration", "Sample configuration is valid."),
+        ]);
 
         public CqrsApplicationDescription Describe() => new(
             "CliDiagnosticsSample",

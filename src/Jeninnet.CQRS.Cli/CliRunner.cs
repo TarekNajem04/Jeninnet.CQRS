@@ -7,6 +7,7 @@
 
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Jeninnet.CQRS.Configuration;
 using Jeninnet.CQRS.Diagnostics;
 using Jeninnet.CQRS.Versioning;
 
@@ -402,14 +403,17 @@ public static class CliRunner {
 
         var assemblyExists = string.IsNullOrWhiteSpace(options.AssemblyPath) || File.Exists(Path.GetFullPath(options.AssemblyPath));
         CqrsApplicationDescription? diagnostics = null;
+        ICqrsConfigurationReport? configuration = null;
         string? diagnosticsError = null;
+        string? configurationError = null;
 
         if(assemblyExists && !string.IsNullOrWhiteSpace(options.AssemblyPath)) {
             try {
                 var load = Task.Run(() => {
                     var inspection = AssemblyInspector.Inspect(options.AssemblyPath);
                     var description = ApplicationDiagnostics.TryLoad(inspection, out var error);
-                    return (Description: description, Error: error);
+                    var report = ApplicationConfiguration.TryLoad(inspection, out var reportError);
+                    return (Description: description, Error: error, Report: report, ReportError: reportError);
                 });
 
                 if(!load.Wait(options.Timeout)) {
@@ -417,6 +421,8 @@ public static class CliRunner {
                 } else {
                     diagnostics = load.Result.Description;
                     diagnosticsError = load.Result.Error;
+                    configuration = load.Result.Report;
+                    configurationError = load.Result.ReportError;
                 }
             }
             catch(Exception exception) {
@@ -428,7 +434,11 @@ public static class CliRunner {
             .Where(static component => component.Status.Contains("error", StringComparison.OrdinalIgnoreCase)
                 || component.Status.Contains("missing", StringComparison.OrdinalIgnoreCase))
             .ToList() ?? [];
-        var ok = assemblyExists && diagnosticsError is null && componentFailures.Count == 0;
+        var ok = assemblyExists
+            && diagnosticsError is null
+            && configurationError is null
+            && componentFailures.Count == 0
+            && (configuration?.IsValid ?? true);
 
         if(options.Json) {
             WriteJson(output, new {
@@ -446,6 +456,8 @@ public static class CliRunner {
                     components = diagnostics.Components,
                     warnings = diagnostics.Warnings,
                 },
+                configuration,
+                configurationError,
                 variables,
             });
         } else {
@@ -467,6 +479,14 @@ public static class CliRunner {
 
             if(diagnosticsError is not null) {
                 output.WriteLine($"diagnostics-error: {diagnosticsError}");
+            }
+
+            if(configuration is not null) {
+                output.WriteLine(configuration.ToText());
+            }
+
+            if(configurationError is not null) {
+                output.WriteLine($"configuration-error: {configurationError}");
             }
 
             output.WriteLine(ok ? "check-env: ok" : "check-env: failed");

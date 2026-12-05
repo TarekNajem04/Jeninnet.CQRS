@@ -7,6 +7,7 @@
 
 using System.Text.Json;
 using Jeninnet.CQRS.Cli;
+using Jeninnet.CQRS.Configuration;
 using Jeninnet.CQRS.Diagnostics;
 using Jeninnet.CQRS.Interfaces;
 
@@ -110,6 +111,7 @@ public sealed class CliTests {
         MSTestAssertions.That(() => document.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1));
         MSTestAssertions.That(() => document.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue());
         MSTestAssertions.That(() => document.RootElement.GetProperty("diagnostics").GetProperty("components").GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => document.RootElement.GetProperty("configuration").GetProperty("isValid").GetBoolean().Should().BeTrue());
     }
 
     [TestMethod]
@@ -156,7 +158,7 @@ public sealed class CliTests {
         public Task HandleAsync(TestNotification notification, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class TestDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics {
+    public sealed class TestDiagnostics : ICqrsApplicationDiagnostics, ICqrsRoutingDiagnostics, ICqrsConfigurationReportProvider {
         private static readonly CqrsHandlerRegistration _registration = new(nameof(TestCommand), nameof(TestCommandHandler), "command", "Transient", 0);
         private static readonly CqrsRouteExplanation _route = new(nameof(TestCommand), "local", [nameof(TestCommandHandler)], ["IServiceCollection"], []);
 
@@ -173,5 +175,8 @@ public sealed class CliTests {
         public IReadOnlyList<CqrsRouteExplanation> PreviewSubscriptions(Type messageType) => [ExplainRouting(messageType)];
         public CqrsRouteExplanation ExplainRouting(Type messageType) => messageType == typeof(TestCommand) ? _route : new CqrsRouteExplanation(messageType.Name, "unrouted", [], ["IServiceCollection"], []);
         public CqrsTopologySummary DescribeTopology() => new([_registration], [_route], ["transport"], true);
+        public ICqrsConfigurationReport GetReport() => new CqrsConfigurationReport([
+            new CqrsConfigurationFinding("CFG000", CqrsConfigurationSeverity.Info, "configuration", "Test configuration is valid."),
+        ]);
     }
 }

@@ -313,6 +313,23 @@ public sealed class EfUnitOfWork : IUnitOfWork
 
 ---
 
+## Configuration validation
+
+```csharp
+builder.Services.AddCqrs();
+builder.Services.AddCqrsMessageSerialization();
+// ... handlers, stores, transports
+builder.Services.ValidateCqrs(options => options.FailOnStartup = builder.Environment.IsDevelopment());
+```
+
+`ValidateCqrs()` captures the registration graph, validates required services, duplicate/open
+generic handlers, options validators, and transport/serializer combinations, then logs a summary at
+startup. Resolve `ICqrsConfigurationValidator` (or call `BuildCqrsConfigurationReport()`) for a
+deterministic report. Secrets and connection-string fragments are redacted in text and JSON.
+`AddCqrsConfigurationHealthCheck()` exposes the same report through health checks.
+
+---
+
 ## Target frameworks
 
 The core package ships `net462`, `netstandard2.0`, `net10.0`, and `net11.0` assets. The legacy

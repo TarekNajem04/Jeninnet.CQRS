@@ -4,6 +4,7 @@
 
 ```csharp
 services.AddCqrsHealthChecks(); // registers a "cqrs" check
+services.AddCqrsConfigurationHealthCheck(); // aggregates ValidateCqrs() findings
 services.AddCqrsSagaHealthChecks(); // registers a "sagas" check when ISagaStore exists
 services.AddCqrsRiderHealthChecks(); // registers a "riders" check per named rider
 services.AddCqrsRetentionHealthChecks(); // registers a "retention" freshness check
