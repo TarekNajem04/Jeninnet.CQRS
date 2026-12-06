@@ -13,6 +13,7 @@ Pick one transport provider:
 - `Jeninnet.CQRS.Transport.AzureServiceBus`
 - `Jeninnet.CQRS.Transport.Aws`
 - `Jeninnet.CQRS.Transport.Mqtt`
+- `Jeninnet.CQRS.Transport.Nats`
 - `Jeninnet.CQRS.Transport.Http`
 - `Jeninnet.CQRS.Transport.SignalR`
 
@@ -34,6 +35,8 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 
 - Most broker transports are at-least-once; combine with idempotency.
 - Broker-specific topology, ordering, and auth are documented on the provider package page.
+- NATS JetStream uses durable streams and consumers; a handler failure is naked and eventually
+  dead-lettered to `{subject}.dlq`.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
 
 ## Links
@@ -44,5 +47,6 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - [Azure Service Bus](../packages/jeninnet-cqrs-transport-azureservicebus.md)
 - [AWS](../packages/jeninnet-cqrs-transport-aws.md)
 - [MQTT](../packages/jeninnet-cqrs-transport-mqtt.md)
+- [NATS JetStream](../packages/jeninnet-cqrs-transport-nats.md)
 - [HTTP](../packages/jeninnet-cqrs-transport-http.md)
 - [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)

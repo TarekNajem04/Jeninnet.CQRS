@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>NATS JetStream transport for the Jeninnet CQRS pipeline.</Description>
+        <DisableGlobalFramework>true</DisableGlobalFramework>
+        <TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>
+        <UseCqrsGuard>true</UseCqrsGuard>
+        <UseCqrsNetStandardAttributes>true</UseCqrsNetStandardAttributes>
+        <UseCqrsLock>true</UseCqrsLock>
+        <UseCqrsTaskWait>true</UseCqrsTaskWait>
+        <!-- NATS.Client.Core brings the VSTHRD analyzer; the shared netstandard2.0 Task
+             polyfills intentionally implement WaitAsync and best-effort shutdown. -->
+        <NoWarn>$(NoWarn);VSTHRD002;VSTHRD003</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NATS.Client.JetStream" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Jeninnet.CQRS.Transport.Nats.Tests" />
+    </ItemGroup>
+    <Import Project="..\shared\Transport\Transport.projitems" Label="Shared" />
+</Project>

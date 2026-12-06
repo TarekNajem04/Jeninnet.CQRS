@@ -56,6 +56,8 @@
   href: jeninnet-cqrs-transport-kafka.md
 - name: Jeninnet.CQRS.Transport.Mqtt
   href: jeninnet-cqrs-transport-mqtt.md
+- name: Jeninnet.CQRS.Transport.Nats
+  href: jeninnet-cqrs-transport-nats.md
 - name: Jeninnet.CQRS.Transport.RabbitMq
   href: jeninnet-cqrs-transport-rabbitmq.md
 - name: Jeninnet.CQRS.Transport.SignalR

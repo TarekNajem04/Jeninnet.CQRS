@@ -125,6 +125,7 @@
     <Project Path="src/Jeninnet.CQRS.Transport.AzureServiceBus/Jeninnet.CQRS.Transport.AzureServiceBus.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.Http/Jeninnet.CQRS.Transport.Http.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.Kafka/Jeninnet.CQRS.Transport.Kafka.csproj" />
+    <Project Path="src/Jeninnet.CQRS.Transport.Nats/Jeninnet.CQRS.Transport.Nats.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.Mqtt/Jeninnet.CQRS.Transport.Mqtt.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.RabbitMq/Jeninnet.CQRS.Transport.RabbitMq.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.SignalR/Jeninnet.CQRS.Transport.SignalR.csproj" />
@@ -175,6 +176,7 @@
     <Project Path="tests/Jeninnet.CQRS.Transport.AzureServiceBus.Tests/Jeninnet.CQRS.Transport.AzureServiceBus.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.Http.Tests/Jeninnet.CQRS.Transport.Http.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.Kafka.Tests/Jeninnet.CQRS.Transport.Kafka.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Transport.Nats.Tests/Jeninnet.CQRS.Transport.Nats.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.Mqtt.Tests/Jeninnet.CQRS.Transport.Mqtt.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.RabbitMq.Tests/Jeninnet.CQRS.Transport.RabbitMq.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.SignalR.Tests/Jeninnet.CQRS.Transport.SignalR.Tests.csproj" />

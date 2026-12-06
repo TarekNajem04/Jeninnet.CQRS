@@ -16,11 +16,13 @@
     <!-- MQTTnet 5 drops the netstandard2.0 surface; pin 4.x per ADR-0011. -->
     <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="NATS.Client.JetStream" Version="3.4.1" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Kafka" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.LocalStack" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Mosquitto" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Nats" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
     <PackageVersion Include="Jeninnet.Assertions" Version="1.2.0" />

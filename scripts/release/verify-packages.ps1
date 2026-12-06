@@ -9,7 +9,7 @@ param(
     [string]$Version,
 
     [string]$PackagesDirectory = "artifacts/packages",
-    [int]$ExpectedPackageCount = 31,
+    [int]$ExpectedPackageCount = 33,
     [int]$ExpectedSymbolCount = 0
 )
 

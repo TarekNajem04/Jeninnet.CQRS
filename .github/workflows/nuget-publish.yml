@@ -80,7 +80,7 @@ jobs:
           ./scripts/release/verify-packages.ps1
           -Version "${{ steps.version.outputs.version }}"
           -PackagesDirectory artifacts/packages-dryrun
-          -ExpectedPackageCount 31
+          -ExpectedPackageCount 33
           -ExpectedSymbolCount 29
 
       - name: Upload dry-run packages
@@ -199,7 +199,7 @@ jobs:
           ./scripts/release/verify-packages.ps1
           -Version "${{ steps.version.outputs.version }}"
           -PackagesDirectory ${{ env.PACKAGES_DIR }}
-          -ExpectedPackageCount 31
+          -ExpectedPackageCount 33
           -ExpectedSymbolCount 29
 
       - name: Build release notes from CHANGELOG
