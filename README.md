@@ -24,7 +24,7 @@
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
 - **Status:** `1.0.0-preview.2` — maintenance preview, 2026-12-04. Pin the exact preview version.
-- **Features:** 31 packable packages covering dispatch, durability, sagas, transports, contracts,
+- **Features:** 34 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
   `net462` for the dispatch/observability surface.
@@ -38,7 +38,7 @@ source-generated handler registration, and opt-in pipeline behaviors (logging, e
 handling, metrics, validation, transactions, caching, idempotency, resilience,
 notifications, diagnostics, health checks, rate limiting, JSON/Newtonsoft/MessagePack wire
 formats, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
-riders, AWS SQS/SNS, Azure Service Bus/Kafka/RabbitMQ/MQTT/HTTP/SignalR transports). 31 packable packages:
+riders, AWS SQS/SNS, Azure Service Bus/Kafka/RabbitMQ/MQTT/NATS/HTTP/SignalR/gRPC transports). 34 packable packages:
 `net10.0` + `net11.0`, a `netstandard2.0` asset for every portable package, and `net462` for
 the dispatch/observability
 surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
@@ -101,6 +101,7 @@ Each sample has run instructions in its own `README.md`.
 | `Jeninnet.CQRS.Contracts` | `netstandard2.0` | Zero-dependency message markers and metadata (ADR-0009). |
 | Transports (RabbitMQ, Kafka, Azure Service Bus, AWS SQS/SNS, MQTT, HTTP) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
+| `Jeninnet.CQRS.Transport.Grpc` | `net10.0`, `net11.0` | gRPC server and client use the ASP.NET Core shared framework and HTTP/2; no `netstandard2.0` asset. |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
 | `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | `net10.0;net11.0` | EF Core uses framework-specific package versions; no `netstandard2.0`/`net462` asset (ADR-0004). |
 | `Jeninnet.CQRS.Sagas.EntityFrameworkCore` | `net10.0;net11.0` | EF Core uses framework-specific package versions; no `netstandard2.0`/`net462` asset (ADR-0004). |

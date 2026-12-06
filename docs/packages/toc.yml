@@ -50,6 +50,8 @@
   href: jeninnet-cqrs-transport-aws.md
 - name: Jeninnet.CQRS.Transport.AzureServiceBus
   href: jeninnet-cqrs-transport-azureservicebus.md
+- name: Jeninnet.CQRS.Transport.Grpc
+  href: jeninnet-cqrs-transport-grpc.md
 - name: Jeninnet.CQRS.Transport.Http
   href: jeninnet-cqrs-transport-http.md
 - name: Jeninnet.CQRS.Transport.Kafka

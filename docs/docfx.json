@@ -24,6 +24,7 @@
             "Jeninnet.CQRS.Sagas.EntityFrameworkCore/Jeninnet.CQRS.Sagas.EntityFrameworkCore.csproj",
             "Jeninnet.CQRS.Transport.Aws/Jeninnet.CQRS.Transport.Aws.csproj",
             "Jeninnet.CQRS.Transport.AzureServiceBus/Jeninnet.CQRS.Transport.AzureServiceBus.csproj",
+            "Jeninnet.CQRS.Transport.Grpc/Jeninnet.CQRS.Transport.Grpc.csproj",
             "Jeninnet.CQRS.Transport.Http/Jeninnet.CQRS.Transport.Http.csproj",
             "Jeninnet.CQRS.Transport.Kafka/Jeninnet.CQRS.Transport.Kafka.csproj",
             "Jeninnet.CQRS.Transport.Mqtt/Jeninnet.CQRS.Transport.Mqtt.csproj",

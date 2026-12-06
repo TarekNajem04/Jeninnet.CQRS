@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package jeninnet.cqrs.transport.v1;
+
+option csharp_namespace = "Jeninnet.CQRS.Transport.Grpc.Protocol";
+
+import "google/protobuf/timestamp.proto";
+
+// Generic gRPC transport for Jeninnet CQRS envelopes. The payload stays opaque to gRPC; the
+// configured IMessageSerializer owns the content type and bytes.
+service CqrsTransport {
+  // Sends or publishes one envelope. Send targets one subscriber; publish fans out.
+  rpc Send(TransportRequest) returns (TransportReply);
+
+  // Opens a server-streaming subscription for one message type and subject.
+  rpc Subscribe(SubscribeRequest) returns (stream TransportMessage);
+}
+
+message TransportRequest {
+  string message_id = 1;
+  string message_type = 2;
+  string content_type = 3;
+  bytes payload = 4;
+  string correlation_id = 5;
+  string causation_id = 6;
+  string tenant_id = 7;
+  string partition_key = 8;
+  google.protobuf.Timestamp timestamp = 9;
+  map<string, string> headers = 10;
+  int32 message_version = 11;
+  string delivery_mode = 12;
+  string subject = 13;
+}
+
+message TransportReply {
+  bool accepted = 1;
+  string error = 2;
+}
+
+message SubscribeRequest {
+  string message_type = 1;
+  string subscriber_id = 2;
+  string subject = 3;
+}
+
+message TransportMessage {
+  TransportRequest envelope = 1;
+  bool subscribed = 2;
+}
