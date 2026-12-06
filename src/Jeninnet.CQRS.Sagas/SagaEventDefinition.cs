@@ -52,6 +52,9 @@ internal abstract class SagaEventDefinition {
     /// <summary>Gets the compensations this step contributes once completed.</summary>
     internal List<SagaCompensation> Compensations { get; } = [];
 
+    /// <summary>Gets the notification types this step schedules as saga timeouts.</summary>
+    internal HashSet<Type> TimeoutTypes { get; } = [];
+
     /// <summary>Extracts the correlation id from the event message.</summary>
     internal abstract string Correlate(object message);
 
@@ -139,6 +142,8 @@ internal interface ISagaRuntime {
     IReadOnlyCollection<Type> HandledMessageTypes { get; }
 
     bool IsTerminal(string state);
+
+    bool IsTimeoutEvent(Type messageType);
 
     void EnsureConfigured();
 

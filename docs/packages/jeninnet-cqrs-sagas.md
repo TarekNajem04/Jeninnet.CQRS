@@ -104,6 +104,29 @@ compensations in reverse order **before** writing its target state, persisting p
 command. A failed compensation leaves the state unchanged, so retrying the failure event skips the
 already-compensated steps; this is the restart-safe guarantee.
 
+## Timeline and stuck triage
+
+The timeline is opt-in. `AddCqrsSagaTimeline()` records every transition, reverse compensation
+step, and fault through an `ISagaObserver` and exposes the ordered entries through
+`ISagaTimelineStore`:
+
+```csharp
+builder.Services.AddCqrsSagas<OrderSaga>();
+builder.Services.AddCqrsSagaTimeline();
+```
+
+The default store is in-memory and bounded by `SagaTimelineOptions.MaxEntriesPerSaga` (500 per
+saga). For restart-safe history use `AddCqrsEfSagaTimeline()` from
+`Jeninnet.CQRS.Sagas.EntityFrameworkCore` instead.
+
+Entries carry the timestamp, kind (`Transition`, `Compensation`, `Fault`), from/to state, event
+message, outcome, row version, timeout marker, compensation step id, and fault type/message.
+Events declared with `OnTimeout`/`Schedule` are marked `IsTimeout` when they are dispatched.
+
+`AddCqrsSagas` also registers `ISagaAdminCatalog`, which resolves assembly-qualified, full, or
+simple state type names and classifies terminal states for operators. A simple name shared by two
+machines is ambiguous and is not resolved.
+
 ## Routing slips
 
 A routing slip is a linear, predetermined sequence of activities with automatic reverse

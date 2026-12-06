@@ -9,10 +9,11 @@ incident pressure. Destructive operations must be dry-run first and must leave a
 
 - `Jeninnet.CQRS` — admin contracts (`IOutboxAdminStore`, `IDeadLetterAdminStore`,
   `IDeferredAdminStore`, `ISagaAdminStore`).
-- `Jeninnet.CQRS.AspNetCore` — read-only operations dashboard and JSON API.
+- `Jeninnet.CQRS.AspNetCore` — read-only operations dashboard, saga timeline, and JSON API.
+- `Jeninnet.CQRS.Sagas` — saga timeline observer and in-memory store.
 - `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` — EF Core admin stores for outbox, dead letters,
   and deferred messages.
-- `Jeninnet.CQRS.Sagas.EntityFrameworkCore` — EF Core saga admin store.
+- `Jeninnet.CQRS.Sagas.EntityFrameworkCore` — EF Core saga admin and timeline stores.
 
 ## Register
 
@@ -97,8 +98,9 @@ sagas, and polls the JSON API every five seconds. The page has no external asset
 restrictive content security policy.
 
 Filters map to the admin contract: `tenant`, `type`, `status`, `correlation`, `newer-than`,
-`older-than`, `limit`, and `offset`. Malformed dates and numbers return 400; the limit is clamped
-to `MaxLimit`.
+`older-than`, `limit`, and `offset`. Add `stuck=true` to the snapshot to keep only active sagas
+older than `SagaStuckAfter` (ten minutes by default). Malformed dates and numbers return 400; the
+limit is clamped to `MaxLimit`.
 
 Safety defaults:
 
@@ -112,6 +114,26 @@ Safety defaults:
 - Purge, cancel, reschedule, and mark-terminal are not exposed over HTTP. Use the CLI for those
   confirmed operations.
 
+## Saga timeline
+
+The dashboard's **Timeline** button shows one saga as ordered transitions, timeouts, reverse
+compensation steps, and faults. Enable the recorder explicitly:
+
+```csharp
+builder.Services.AddCqrsSagaTimeline();      // bounded in-memory history
+// or
+builder.Services.AddCqrsEfSagaTimeline();    // durable SagaTimeline table
+```
+
+The JSON endpoint is
+`GET /_cqrs/admin/api/sagas/timeline/{stateType}/{sagaId}`. It returns the current saga summary,
+the chronological entries, `isTerminal`, `isStuck`, `stuckAfterSeconds`, and links to dead letters
+whose keys contain the saga id. The timeline itself never mutates the saga.
+
+`ISagaAdminCatalog` (registered by `AddCqrsSagas`) resolves simple or full state type names and
+supplies terminal-state classification. The stuck filter excludes terminal states and scans at
+most the newest 1000 saga rows, then applies the requested page size.
+
 ## Limits
 
 - A replay can duplicate side effects; handlers must be idempotent.
@@ -119,4 +141,9 @@ Safety defaults:
 - The dashboard has no authentication model of its own; compose `RequireAuthorization` and keep
   `AllowRemote` off by default.
 - The dashboard is not a replacement for Grafana, OpenTelemetry, or a production alerting system.
-- The dashboard uses runtime JSON serialization and is not part of the NativeAOT certification.
+- The dashboard and timeline JSON use runtime serialization and are not part of the NativeAOT
+  certification.
+- Timeline history is bounded in memory (500 entries per saga by default) unless the EF timeline
+  store is registered. The EF store trims the same bound per saga.
+- A stuck threshold is a triage hint, not proof of failure; inspect the timeline and the dead
+  letters before marking a saga terminal.

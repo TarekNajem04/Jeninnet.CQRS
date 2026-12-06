@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 /// <summary>
 /// Dedicated saga database context. Keeping it separate from the idempotency context means a saga
 /// can be adopted without bringing the other durability tables; its schema is the saga table plus
-/// the optional routing-slip table.
+/// the optional archive, routing-slip, and timeline tables.
 /// </summary>
 /// <param name="options">The provider options.</param>
 public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbContext(options) {
@@ -21,6 +21,9 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
 
     /// <summary>Gets the archived terminal sagas.</summary>
     public DbSet<SagaArchiveRecordEntity> SagaArchive => Set<SagaArchiveRecordEntity>();
+
+    /// <summary>Gets the append-only saga timeline.</summary>
+    public DbSet<SagaTimelineRecordEntity> SagaTimeline => Set<SagaTimelineRecordEntity>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
@@ -61,6 +64,21 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.HasIndex(static record => record.DefinitionName);
             entity.HasIndex(static record => record.Status);
             entity.HasIndex(static record => record.UpdatedAtUtc);
+        });
+
+        modelBuilder.Entity<SagaTimelineRecordEntity>(static entity => {
+            entity.HasKey(static record => record.Id);
+            entity.Property(static record => record.Id).ValueGeneratedOnAdd();
+            entity.Property(static record => record.StateType).HasMaxLength(1024);
+            entity.Property(static record => record.SagaId).HasMaxLength(256);
+            entity.Property(static record => record.FromState).HasMaxLength(128);
+            entity.Property(static record => record.ToState).HasMaxLength(128);
+            entity.Property(static record => record.MessageType).HasMaxLength(1024);
+            entity.Property(static record => record.Status).HasMaxLength(32);
+            entity.Property(static record => record.StepId).HasMaxLength(512);
+            entity.Property(static record => record.ErrorType).HasMaxLength(1024);
+            entity.Property(static record => record.ErrorMessage).HasMaxLength(2048);
+            entity.HasIndex(static record => new { record.StateType, record.SagaId, record.TimestampUtc });
         });
     }
 }

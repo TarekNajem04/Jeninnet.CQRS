@@ -156,15 +156,21 @@ public sealed class SagaDispatcher : INotificationObserver {
 
         activity?.SetTag(SagaDiagnosticNames.SagaIdTag, sagaId);
 
-        var observation = new SagaObservationContext(sagaId, machine.StateType, messageType);
+        var isTimeout = machine.IsTimeoutEvent(messageType);
+        var observation = new SagaObservationContext(sagaId, machine.StateType, messageType) {
+            IsTimeout = isTimeout,
+        };
         await ObserveEventAsync(observation, cancellationToken).ConfigureAwait(false);
         SagaConcurrencyException? lastConflict = null;
+        SagaObservationContext? lastObservation = null;
 
         try {
             for(var attempt = 0; attempt <= _maxRetries; attempt++) {
                 using var scope = _scopes.CreateScope();
                 var store = scope.ServiceProvider.GetRequiredService<ISagaStore>();
                 var record = await store.LoadAsync(sagaId, machine.StateType, cancellationToken).ConfigureAwait(false);
+                var previousState = record?.State.CurrentState;
+                var previousVersion = record?.Version;
 
                 ISagaState state;
                 long expectedVersion;
@@ -177,8 +183,13 @@ public sealed class SagaDispatcher : INotificationObserver {
                         activity?.SetTag(SagaDiagnosticNames.StateTag, string.Empty);
 
                         var ignored = new SagaDispatchResult(sagaId, SagaDispatchStatus.Ignored, string.Empty, [], []);
-                        await ObserveTransitionAsync(observation with { State = ignored.State, Status = ignored.Status }, cancellationToken)
-                            .ConfigureAwait(false);
+                        await ObserveTransitionAsync(observation with {
+                            State = ignored.State,
+                            Status = ignored.Status,
+                            PreviousState = previousState,
+                            Version = previousVersion,
+                            CompensatedSteps = [],
+                        }, cancellationToken).ConfigureAwait(false);
 
                         return ignored;
                     }
@@ -193,8 +204,13 @@ public sealed class SagaDispatcher : INotificationObserver {
                         activity?.SetTag(SagaDiagnosticNames.StateTag, record.State.CurrentState);
 
                         var ignored = new SagaDispatchResult(sagaId, SagaDispatchStatus.Ignored, record.State.CurrentState, [], []);
-                        await ObserveTransitionAsync(observation with { State = ignored.State, Status = ignored.Status }, cancellationToken)
-                            .ConfigureAwait(false);
+                        await ObserveTransitionAsync(observation with {
+                            State = ignored.State,
+                            Status = ignored.Status,
+                            PreviousState = previousState,
+                            Version = previousVersion,
+                            CompensatedSteps = [],
+                        }, cancellationToken).ConfigureAwait(false);
 
                         return ignored;
                     }
@@ -205,8 +221,9 @@ public sealed class SagaDispatcher : INotificationObserver {
                     progress = record.ProgressState;
                 }
 
+                IReadOnlyList<string> compensatedSteps = [];
                 if(definition.IsFailure) {
-                    (progress, expectedVersion) = await RunCompensationsAsync(
+                    (progress, expectedVersion, compensatedSteps) = await RunCompensationsAsync(
                         machine,
                         store,
                         scope.ServiceProvider,
@@ -216,6 +233,13 @@ public sealed class SagaDispatcher : INotificationObserver {
                         expectedVersion,
                         cancellationToken).ConfigureAwait(false);
                 }
+
+                lastObservation = observation with {
+                    State = state.CurrentState,
+                    PreviousState = previousState,
+                    Version = expectedVersion,
+                    CompensatedSteps = compensatedSteps,
+                };
 
                 definition.ApplyEffects(state, message);
 
@@ -235,6 +259,12 @@ public sealed class SagaDispatcher : INotificationObserver {
 
                     continue;
                 }
+
+                lastObservation = lastObservation with {
+                    State = state.CurrentState,
+                    Status = status,
+                    Version = expectedVersion + 1,
+                };
 
                 if(definition.IsCompletion) {
                     _metrics.RecordCompleted(machine.StateType, state.CurrentState);
@@ -277,8 +307,7 @@ public sealed class SagaDispatcher : INotificationObserver {
                     state.CurrentState,
                     published,
                     scheduled);
-                await ObserveTransitionAsync(observation with { State = result.State, Status = result.Status }, cancellationToken)
-                    .ConfigureAwait(false);
+                await ObserveTransitionAsync(lastObservation, cancellationToken).ConfigureAwait(false);
 
                 return result;
             }
@@ -289,7 +318,7 @@ public sealed class SagaDispatcher : INotificationObserver {
             throw;
         }
         catch(Exception error) {
-            await ObserveFaultAsync(observation, error, CancellationToken.None).ConfigureAwait(false);
+            await ObserveFaultAsync(lastObservation ?? observation, error, CancellationToken.None).ConfigureAwait(false);
 
             throw;
         }
@@ -304,7 +333,7 @@ public sealed class SagaDispatcher : INotificationObserver {
     private Task ObserveFaultAsync(SagaObservationContext context, Exception error, CancellationToken cancellationToken) =>
         _observers is null ? Task.CompletedTask : _observers.OnFaultAsync(context, error, cancellationToken);
 
-    private static async Task<(SagaProgress Progress, long Version)> RunCompensationsAsync( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
+    private static async Task<(SagaProgress Progress, long Version, IReadOnlyList<string> Compensated)> RunCompensationsAsync( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
         ISagaRuntime machine,
         ISagaStore store,
         IServiceProvider scopeProvider,
@@ -314,6 +343,7 @@ public sealed class SagaDispatcher : INotificationObserver {
         long version,
         CancellationToken cancellationToken) {
         var compensated = new HashSet<string>(progress.CompensatedSteps, StringComparer.Ordinal);
+        var newlyCompensated = new List<string>();
         ICqrsBroker? broker = null;
 
         for(var index = progress.CompletedSteps.Count - 1; index >= 0; index--) {
@@ -333,12 +363,13 @@ public sealed class SagaDispatcher : INotificationObserver {
             await step.Dispatch(broker, cancellationToken).ConfigureAwait(false);
 
             compensated.Add(stepId);
+            newlyCompensated.Add(stepId);
             progress = new SagaProgress(progress.CompletedSteps, compensated);
             await store.SaveAsync(sagaId, machine.StateType, state, version, progress, cancellationToken).ConfigureAwait(false);
             version++;
         }
 
-        return (progress, version);
+        return (progress, version, newlyCompensated);
     }
 
     private static SagaProgress AddCompletedSteps(SagaProgress progress, SagaEventDefinition definition) {

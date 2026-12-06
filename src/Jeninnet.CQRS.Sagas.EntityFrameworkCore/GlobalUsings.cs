@@ -5,6 +5,7 @@
 // Licensed under the MIT License.
 //
 global using System.Text.Json;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Retention;
 global using Jeninnet.CQRS.RoutingSlips;
@@ -14,3 +15,4 @@ global using Jeninnet.CQRS.Serialization;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection.Extensions;
+global using Microsoft.Extensions.Options;

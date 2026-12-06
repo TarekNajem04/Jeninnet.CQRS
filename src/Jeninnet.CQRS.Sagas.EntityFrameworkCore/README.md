@@ -30,6 +30,42 @@ redacts headers through `AdminHeaderRedaction`. Marking a saga terminal sets
 `CurrentState` to `Terminal` and bumps the row version; it never deletes state.
 The operations runbook documents the safe replay and purge procedure.
 
+## Timeline table
+
+`AddCqrsEfSagaTimeline()` replaces the in-memory timeline with `EfSagaTimelineStore` and writes the
+same observer entries to the `SagaTimeline` table:
+
+```csharp
+builder.Services.AddCqrsEfSagas<OrderSaga>(
+    db => db.UseSqlite("Data Source=sagas.db"));
+builder.Services.AddCqrsEfSagaTimeline();
+```
+
+The table is append-only and trimmed to `SagaTimelineOptions.MaxEntriesPerSaga` per saga after each
+append (500 by default). `EnsureCreatedAsync` creates it; existing databases need the additive
+table below. The saga and archive tables are unchanged.
+
+```sql
+CREATE TABLE SagaTimeline (
+    Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    StateType NVARCHAR(1024) NOT NULL,
+    SagaId NVARCHAR(256) NOT NULL,
+    TimestampUtc DATETIMEOFFSET NOT NULL,
+    Kind INT NOT NULL,
+    FromState NVARCHAR(128) NULL,
+    ToState NVARCHAR(128) NULL,
+    MessageType NVARCHAR(1024) NULL,
+    Status NVARCHAR(32) NULL,
+    Version BIGINT NULL,
+    IsTimeout BIT NOT NULL,
+    StepId NVARCHAR(512) NULL,
+    ErrorType NVARCHAR(1024) NULL,
+    ErrorMessage NVARCHAR(2048) NULL
+);
+CREATE INDEX IX_SagaTimeline_StateType_SagaId
+    ON SagaTimeline (StateType, SagaId);
+```
+
 ## Schema
 
 Use `EnsureCreatedAsync` for SQLite/single-node deployments, or apply the managed-migration

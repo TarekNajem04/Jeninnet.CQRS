@@ -31,6 +31,7 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
     private readonly Dictionary<Type, SagaEventDefinition> _events = [];
     private readonly Dictionary<string, SagaCompensation> _compensations = new(StringComparer.Ordinal);
     private readonly HashSet<string> _terminalStates = new(StringComparer.Ordinal);
+    private readonly HashSet<Type> _timeoutEvents = [];
     private readonly Lock _sync = new();
     private bool _configured;
     private bool _configuring;
@@ -89,6 +90,8 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
 
     IReadOnlyCollection<Type> ISagaRuntime.HandledMessageTypes => [.. _events.Keys];
 
+    bool ISagaRuntime.IsTimeoutEvent(Type messageType) => _timeoutEvents.Contains(messageType);
+
     bool ISagaRuntime.TryGetEvent(Type messageType, out SagaEventDefinition definition) {
         if(_events.TryGetValue(messageType, out var found)) {
             definition = found;
@@ -122,6 +125,7 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
                 _events.Clear();
                 _compensations.Clear();
                 _terminalStates.Clear();
+                _timeoutEvents.Clear();
                 _initialState = "Initial";
                 throw;
             }
@@ -143,6 +147,8 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
             if((definition.IsCompletion || definition.IsFailure) && definition.TargetState is not null) {
                 _terminalStates.Add(definition.TargetState);
             }
+
+            _timeoutEvents.UnionWith(definition.TimeoutTypes);
 
             foreach(var compensation in definition.Compensations) {
                 if(_compensations.ContainsKey(compensation.StepId)) {

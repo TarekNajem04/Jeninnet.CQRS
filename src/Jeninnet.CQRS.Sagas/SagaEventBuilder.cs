@@ -223,6 +223,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
         where TTimeout : INotification {
         Guard.NotNull(eventFactory);
 
+        _definition.TimeoutTypes.Add(typeof(TTimeout));
         _definition.Schedules.Add((state, _) => new SagaScheduledCommand(
             typeof(TTimeout),
             timeout,

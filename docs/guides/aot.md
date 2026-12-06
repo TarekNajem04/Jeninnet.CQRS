@@ -45,7 +45,8 @@ outbox=1 dead=1
 | Outbox stage/list/complete | ✅ Certified | in-memory store in the smoke |
 | Dead-letter record/list/remove | ✅ Certified | in-memory store in the smoke |
 | HTTP/JSON error mapping | ✅ Certified | endpoint sample |
-| Operations dashboard (`MapCqrsAdminDashboard`) | ⚠️ Not certified | runtime JSON serialization of admin read models |
+| Operations dashboard (`MapCqrsAdminDashboard`) | ⚠️ Not certified | runtime JSON serialization of admin read models, including the saga timeline |
+| Saga timeline observer/store | ⚠️ Not yet in the smoke | reflection-free, but not exercised by the AOT sample |
 | Reflection registration (`AddCqrsByReflection`) | ⚠️ Not certified | reflection and dynamic generic construction |
 | EF Core stores | ⚠️ Provider-dependent | follow EF Core compiled-model guidance; ADR-0004 |
 | `Jeninnet.Validation.AspNetCore` | ⚠️ Reflection-dependent | documented by the package; no AOT claim |

@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions {
 
         services.AddCqrsObservers();
         services.TryAddSingleton<ISagaStore, InMemorySagaStore>();
+        services.TryAddSingleton<ISagaAdminCatalog, SagaAdminCatalog>();
         services.TryAddSingleton<SagaMetrics>();
         services.TryAddSingleton<SagaObserverDispatcher>();
         services.TryAddSingleton<SagaDispatcher>();

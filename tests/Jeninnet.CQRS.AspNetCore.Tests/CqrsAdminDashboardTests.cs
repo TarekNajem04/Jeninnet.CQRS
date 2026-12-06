@@ -203,8 +203,91 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => response.Content.Headers.ContentType?.MediaType.Should().Be("text/html"));
         MSTestAssertions.That(() => body.Should().Contain("Jeninnet CQRS Admin"));
         MSTestAssertions.That(() => body.Should().Contain("Dead letters"));
+        MSTestAssertions.That(() => body.Should().Contain("Stuck only"));
+        MSTestAssertions.That(() => body.Should().Contain("Timeline"));
         MSTestAssertions.That(() => response.Headers.Contains("Content-Security-Policy").Should().BeTrue());
         MSTestAssertions.That(() => response.Headers.Contains("Cache-Control").Should().BeTrue());
+    }
+
+    [TestMethod]
+    public async Task SagaTimeline_ReturnsOrderedEntriesAndDeadLetterLinksAsync() {
+        // Arrange
+        await using var app = await StartAppAsync();
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+        var baseTime = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        stores.Timeline.Entries.AddRange([
+            new SagaTimelineEntry("saga-1", "Fake.ReserveStock", baseTime, SagaTimelineKind.Transition,
+                ToState: "AwaitingPayment", MessageType: "OrderPlaced", Status: "Created", Version: 1),
+            new SagaTimelineEntry("saga-1", "Fake.ReserveStock", baseTime.AddMinutes(1), SagaTimelineKind.Compensation,
+                FromState: "AwaitingPayment", ToState: "Faulted", MessageType: "PaymentFailed", Version: 2, StepId: "step-2"),
+            new SagaTimelineEntry("saga-1", "Fake.ReserveStock", baseTime.AddMinutes(2), SagaTimelineKind.Transition,
+                FromState: "AwaitingPayment", ToState: "Faulted", MessageType: "PaymentFailed", Status: "Transitioned", Version: 3),
+            new SagaTimelineEntry("saga-1", "Fake.ReserveStock", baseTime.AddMinutes(3), SagaTimelineKind.Transition,
+                FromState: "Waiting", ToState: "TimedOut", MessageType: "TimeoutElapsed", Status: "Transitioned", Version: 4, IsTimeout: true),
+        ]);
+
+        // Act
+        var response = await client.GetAsync("/_cqrs/admin/api/sagas/timeline/ReserveStock/saga-1", TestContext!.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement;
+
+        // Assert
+        MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => root.GetProperty("saga").GetProperty("key").GetString().Should().Be("saga-1"));
+        var entries = root.GetProperty("entries");
+        MSTestAssertions.That(() => entries.GetArrayLength().Should().Be(4));
+        MSTestAssertions.That(() => entries[1].GetProperty("kind").GetString().Should().Be("Compensation"));
+        MSTestAssertions.That(() => entries[1].GetProperty("stepId").GetString().Should().Be("step-2"));
+        MSTestAssertions.That(() => entries[3].GetProperty("isTimeout").GetBoolean().Should().BeTrue());
+        MSTestAssertions.That(() => root.GetProperty("isStuck").GetBoolean().Should().BeTrue());
+        MSTestAssertions.That(() => root.GetProperty("stuckAfterSeconds").GetDouble().Should().Be(600));
+        var deadLetters = root.GetProperty("deadLetters");
+        MSTestAssertions.That(() => deadLetters.GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => deadLetters[0].GetProperty("key").GetString().Should().Be("dl-1"));
+        MSTestAssertions.That(() => deadLetters[0].GetProperty("detailUrl").GetString().Should().Contain("/api/dead-letters/dl-1"));
+        MSTestAssertions.That(() => stores.Timeline.LastStateType.Should().Be("Fake.ReserveStock"));
+        MSTestAssertions.That(() => stores.Timeline.LastLimit.Should().Be(200));
+        MSTestAssertions.That(() => stores.DeadLetters.LastFilter!.CorrelationId.Should().Be("saga-1"));
+    }
+
+    [TestMethod]
+    public async Task SagaTimeline_ReturnsNotFoundForAMissingSagaAsync() {
+        // Arrange
+        await using var app = await StartAppAsync();
+        using var client = app.GetTestClient();
+
+        // Act
+        var response = await client.GetAsync("/_cqrs/admin/api/sagas/timeline/ReserveStock/missing", TestContext!.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.NotFound));
+    }
+
+    [TestMethod]
+    public async Task Snapshot_StuckFilterExcludesTerminalAndFreshSagasAsync() {
+        // Arrange
+        await using var app = await StartAppAsync();
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+        stores.Sagas.Rows.Clear();
+        stores.Sagas.Rows.Add(Row("stuck-1", "saga", "active"));
+        stores.Sagas.Rows.Add(Row("fresh-1", "saga", "active", timestamp: DateTimeOffset.UtcNow));
+        stores.Sagas.Rows.Add(Row("done-1", "saga", "Completed"));
+
+        // Act
+        var response = await client.GetAsync("/_cqrs/admin/api/snapshot?stuck=true&limit=10", TestContext!.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        using var document = JsonDocument.Parse(body);
+        var sagas = document.RootElement.GetProperty("sagas");
+
+        // Assert
+        MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => sagas.GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => sagas[0].GetProperty("key").GetString().Should().Be("stuck-1"));
+        MSTestAssertions.That(() => stores.Sagas.LastFilter!.Limit.Should().Be(1000));
+        MSTestAssertions.That(() => stores.Sagas.LastFilter.Offset.Should().Be(0));
     }
 
     [TestMethod]
@@ -216,6 +299,7 @@ public class CqrsAdminDashboardTests {
         // Act
         var snapshot = await client.GetAsync("/_cqrs/admin/api/snapshot", TestContext!.CancellationToken);
         var detail = await client.GetAsync("/_cqrs/admin/api/outbox/outbox-1", TestContext!.CancellationToken);
+        var timeline = await client.GetAsync("/_cqrs/admin/api/sagas/timeline/ReserveStock/saga-1", TestContext!.CancellationToken);
         var body = await snapshot.Content.ReadAsStringAsync(TestContext.CancellationToken);
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -227,6 +311,7 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => root.GetProperty("deferred").GetArrayLength().Should().Be(0));
         MSTestAssertions.That(() => root.GetProperty("sagas").GetArrayLength().Should().Be(0));
         MSTestAssertions.That(() => detail.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
+        MSTestAssertions.That(() => timeline.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
     }
 
     private static async Task<WebApplication> StartAppAsync(
@@ -243,6 +328,8 @@ public class CqrsAdminDashboardTests {
             builder.Services.AddSingleton<IDeadLetterAdminStore>(stores.DeadLetters);
             builder.Services.AddSingleton<IDeferredAdminStore>(stores.Deferred);
             builder.Services.AddSingleton<ISagaAdminStore>(stores.Sagas);
+            builder.Services.AddSingleton<ISagaAdminCatalog>(stores.Catalog);
+            builder.Services.AddSingleton<ISagaTimelineStore>(stores.Timeline);
         }
 
         builder.Services.AddCqrsAdminDashboard(configure);
@@ -268,6 +355,10 @@ public class CqrsAdminDashboardTests {
         public FakeDeferred Deferred { get; } = new();
 
         public FakeSagas Sagas { get; } = new();
+
+        public FakeSagaCatalog Catalog { get; } = new();
+
+        public FakeSagaTimelineStore Timeline { get; } = new();
     }
 
     private sealed class FakeOutbox : IOutboxAdminStore {
@@ -335,18 +426,67 @@ public class CqrsAdminDashboardTests {
     }
 
     private sealed class FakeSagas : ISagaAdminStore {
+        public List<AdminMessageSummary> Rows { get; } = [Row("saga-1", "saga", "active")];
+
         public AdminMessageFilter? LastFilter { get; private set; }
 
         public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
             LastFilter = filter;
-            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>([Row("saga-1", "saga", "active")]);
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>(
+                Rows.Take(Math.Clamp(filter.Limit, 1, 1000)).ToArray());
         }
 
-        public Task<AdminMessageDetails?> GetAsync(string stateType, string sagaId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<AdminMessageDetails?>(new AdminMessageDetails(Row(sagaId, "saga", "active"), "{\"step\":2}"));
+        public Task<AdminMessageDetails?> GetAsync(string stateType, string sagaId, CancellationToken cancellationToken = default) {
+            var row = Rows.FirstOrDefault(item => string.Equals(item.Key, sagaId, StringComparison.Ordinal));
+
+            return Task.FromResult(row is null ? null : new AdminMessageDetails(row, "{\"step\":2}"));
+        }
 
         public Task<AdminOperationResult> MarkTerminalAsync(string actor, string stateType, string sagaId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AdminOperationResult(sagaId, true));
+    }
+
+    private sealed class FakeSagaCatalog : ISagaAdminCatalog {
+        public bool IsTerminal(string stateType, string state) =>
+            string.Equals(state, "Completed", StringComparison.Ordinal) ||
+            string.Equals(state, "Faulted", StringComparison.Ordinal);
+
+        public string? ResolveStateType(string stateType) =>
+            string.Equals(stateType, "ReserveStock", StringComparison.Ordinal) ? "Fake.ReserveStock" : stateType;
+    }
+
+    private sealed class FakeSagaTimelineStore : ISagaTimelineStore {
+        public List<SagaTimelineEntry> Entries { get; } = [];
+
+        public string? LastStateType { get; private set; }
+
+        public string? LastSagaId { get; private set; }
+
+        public int LastLimit { get; private set; }
+
+        public Task AppendAsync(SagaTimelineEntry entry, CancellationToken cancellationToken = default) {
+            Entries.Add(entry);
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<SagaTimelineEntry>> ListAsync(
+            string stateType,
+            string sagaId,
+            int limit = 200,
+            CancellationToken cancellationToken = default) {
+            LastStateType = stateType;
+            LastSagaId = sagaId;
+            LastLimit = limit;
+
+            var rows = Entries
+                .Where(entry => string.Equals(entry.StateType, stateType, StringComparison.Ordinal) &&
+                                string.Equals(entry.SagaId, sagaId, StringComparison.Ordinal))
+                .Take(limit)
+                .ToArray();
+
+            return Task.FromResult<IReadOnlyList<SagaTimelineEntry>>(rows);
+        }
     }
 
     private static AdminMessageSummary Row(
@@ -354,13 +494,14 @@ public class CqrsAdminDashboardTests {
         string store,
         string status = "pending",
         int attempts = 1,
-        string? error = null) => new(
+        string? error = null,
+        DateTimeOffset? timestamp = null) => new(
             key,
             store,
             "ReserveStock",
             "acme",
             status,
-            new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero),
+            timestamp ?? new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero),
             attempts,
             error is null ? null : "InvalidOperationException",
             error);

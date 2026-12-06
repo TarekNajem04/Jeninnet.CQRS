@@ -38,4 +38,13 @@ public sealed class CqrsAdminOptions {
 
     /// <summary>Gets or sets the maximum accepted page size. Default is 200.</summary>
     public int MaxLimit { get; set; } = 200;
+
+    /// <summary>
+    /// Gets or sets the age at which an active saga is considered stuck. Default is ten minutes;
+    /// terminal states never count.
+    /// </summary>
+    public TimeSpan SagaStuckAfter { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Gets or sets the maximum number of timeline entries returned. Default is 200.</summary>
+    public int TimelineLimit { get; set; } = 200;
 }

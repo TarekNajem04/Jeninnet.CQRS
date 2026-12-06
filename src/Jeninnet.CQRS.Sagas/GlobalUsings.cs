@@ -6,6 +6,7 @@
 //
 global using System.Diagnostics;
 global using System.Diagnostics.Metrics;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Cascading;
 global using Jeninnet.CQRS.DeadLetters;
 global using Jeninnet.CQRS.DeferredDelivery;
@@ -15,6 +16,7 @@ global using Jeninnet.CQRS.Notifications;
 global using Jeninnet.CQRS.Observers;
 global using Jeninnet.CQRS.Polyfills;
 global using Jeninnet.CQRS.RoutingSlips;
+global using Jeninnet.CQRS.Sagas.Administration;
 global using Jeninnet.CQRS.Serialization;
 global using Jeninnet.CQRS.Tenancy;
 global using Microsoft.Extensions.DependencyInjection;

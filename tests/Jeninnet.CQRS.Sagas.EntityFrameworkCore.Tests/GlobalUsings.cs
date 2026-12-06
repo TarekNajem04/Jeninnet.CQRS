@@ -7,6 +7,7 @@
 global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
 global using Jeninnet.CQRS;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Notifications;

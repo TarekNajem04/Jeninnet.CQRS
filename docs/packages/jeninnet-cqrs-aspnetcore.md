@@ -74,10 +74,13 @@ external script, style, or font dependency.
 | GET | `/_cqrs/admin/api/dead-letters/{key}` | One dead letter |
 | GET | `/_cqrs/admin/api/deferred/{key}` | One deferred message |
 | GET | `/_cqrs/admin/api/sagas/{stateType}/{id}` | One saga |
+| GET | `/_cqrs/admin/api/sagas/timeline/{stateType}/{id}` | Ordered saga timeline |
 | POST | `/_cqrs/admin/api/dead-letters/replay?key={key}` | Explicit replay; disabled by default |
 
 List filters: `tenant`, `type`, `status`, `correlation`, `newer-than`, `older-than`, `limit`, and
-`offset`. `limit` defaults to 50 and is clamped to `MaxLimit` (200 by default).
+`offset`. `limit` defaults to 50 and is clamped to `MaxLimit` (200 by default). Add `stuck=true` to
+keep only active sagas older than `SagaStuckAfter` (ten minutes by default). The timeline is
+available when `AddCqrsSagaTimeline()` or `AddCqrsEfSagaTimeline()` is registered.
 
 Safety defaults:
 

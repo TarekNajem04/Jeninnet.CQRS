@@ -101,10 +101,21 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 ? []
                 : (await deferred.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
 
+            var stuckOnly = IsTrue(context.Request.Query["stuck"]);
+            var sagaFilter = stuckOnly ? filter with { Limit = 1000, Offset = 0 } : filter;
             var sagas = services.GetService<ISagaAdminStore>();
             IReadOnlyList<CqrsAdminSummary> sagaRows = sagas is null
                 ? []
-                : (await sagas.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+                : (await sagas.ListAsync(sagaFilter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+
+            if(stuckOnly) {
+                var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+                var sagaCatalog = services.GetService<ISagaAdminCatalog>();
+                sagaRows = sagaRows
+                    .Where(row => !IsTerminal(sagaCatalog, row) && IsStuck(row, now, options.SagaStuckAfter))
+                    .Take(filter.Limit)
+                    .ToList();
+            }
 
             return Results.Json(new CqrsAdminSnapshot(
                 outboxRows,
@@ -164,10 +175,66 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 return StoreNotRegistered("saga");
             }
 
-            var details = await store.GetAsync(stateType, id, context.RequestAborted).ConfigureAwait(false);
+            var canonical = context.RequestServices.GetService<ISagaAdminCatalog>()?.ResolveStateType(stateType) ?? stateType;
+            var details = await store.GetAsync(canonical, id, context.RequestAborted).ConfigureAwait(false);
             return details is null
                 ? Results.NotFound()
                 : Results.Json(Project(details, includePayload, options));
+        });
+
+        group.MapGet("/api/sagas/timeline/{stateType}/{**id}", async (HttpContext context, string stateType, string id, int? limit = null) => {
+            var timelineStore = context.RequestServices.GetService<ISagaTimelineStore>();
+            if(timelineStore is null) {
+                return StoreNotRegistered("saga timeline");
+            }
+
+            var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
+            var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
+            var sagaStore = context.RequestServices.GetService<ISagaAdminStore>();
+            AdminMessageDetails? details = null;
+            if(sagaStore is not null) {
+                details = await sagaStore.GetAsync(canonical, id, context.RequestAborted).ConfigureAwait(false);
+                if(details is null) {
+                    return Results.NotFound();
+                }
+            }
+
+            var entries = await timelineStore.ListAsync(
+                canonical,
+                id,
+                Math.Clamp(limit ?? options.TimelineLimit, 1, 1000),
+                context.RequestAborted).ConfigureAwait(false);
+
+            var last = entries.Count == 0 ? null : entries[entries.Count - 1];
+            var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            var state = details?.Summary.Status ?? last?.ToState ?? string.Empty;
+            var terminal = catalog?.IsTerminal(canonical, state) ?? false;
+            var updated = details?.Summary.TimestampUtc ?? last?.TimestampUtc;
+            var stuck = !terminal && updated is { } timestamp && now - timestamp >= options.SagaStuckAfter;
+
+            var deadLetterStore = context.RequestServices.GetService<IDeadLetterAdminStore>();
+            IReadOnlyList<CqrsAdminDeadLetterLink> deadLetters = deadLetterStore is null
+                ? []
+                : (await deadLetterStore.ListAsync(
+                        new AdminMessageFilter { CorrelationId = id, Limit = 20 },
+                        context.RequestAborted).ConfigureAwait(false))
+                    .Select(row => new CqrsAdminDeadLetterLink(
+                        row.Key,
+                        row.MessageType,
+                        row.Status,
+                        row.Attempts,
+                        row.ErrorMessage,
+                        BuildDeadLetterUrl(options, row.Key)))
+                    .ToList();
+
+            return Results.Json(new CqrsAdminSagaTimeline(
+                details is null ? null : Project(details.Summary),
+                canonical,
+                entries.Select(ProjectTimeline).ToList(),
+                deadLetters,
+                terminal,
+                stuck,
+                options.SagaStuckAfter.TotalSeconds));
         });
 
         group.MapPost("/api/dead-letters/replay", async (HttpContext context, string? key = null) => {
@@ -211,6 +278,32 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
         Results.Problem(
             statusCode: StatusCodes.Status501NotImplemented,
             title: $"The {store} admin store is not registered.");
+
+    private static bool IsTrue(string? value) =>
+        string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(value, "1", StringComparison.Ordinal);
+
+    private static bool IsTerminal(ISagaAdminCatalog? catalog, CqrsAdminSummary summary) =>
+        catalog?.IsTerminal(summary.MessageType, summary.Status) ?? false;
+
+    private static bool IsStuck(CqrsAdminSummary summary, DateTimeOffset now, TimeSpan threshold) =>
+        summary.TimestampUtc is { } timestamp && now - timestamp >= threshold;
+
+    private static string BuildDeadLetterUrl(CqrsAdminOptions options, string key) =>
+        $"{NormalizePrefix(options.PathPrefix)}/api/dead-letters/{Uri.EscapeDataString(key)}";
+
+    private static CqrsAdminTimelineEntry ProjectTimeline(SagaTimelineEntry entry) => new(
+        entry.TimestampUtc,
+        entry.Kind.ToString(),
+        entry.FromState,
+        entry.ToState,
+        entry.MessageType,
+        entry.Status,
+        entry.Version,
+        entry.IsTimeout,
+        entry.StepId,
+        entry.ErrorType,
+        entry.ErrorMessage);
 
     private static CqrsAdminSummary Project(AdminMessageSummary summary) => new(
         summary.Key,
@@ -329,6 +422,20 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 options.MaxLimit,
                 "CqrsAdminOptions.MaxLimit must be greater than or equal to DefaultLimit.");
         }
+
+        if(options.SagaStuckAfter < TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.SagaStuckAfter,
+                "CqrsAdminOptions.SagaStuckAfter must not be negative.");
+        }
+
+        if(options.TimelineLimit < 1) {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.TimelineLimit,
+                "CqrsAdminOptions.TimelineLimit must be at least 1.");
+        }
     }
 }
 
@@ -365,6 +472,36 @@ internal sealed record CqrsAdminDetailsView(
     string? Payload,
     IReadOnlyDictionary<string, string> Headers);
 
+internal sealed record CqrsAdminSagaTimeline(
+    CqrsAdminSummary? Saga,
+    string StateType,
+    IReadOnlyList<CqrsAdminTimelineEntry> Entries,
+    IReadOnlyList<CqrsAdminDeadLetterLink> DeadLetters,
+    bool IsTerminal,
+    bool IsStuck,
+    double StuckAfterSeconds);
+
+internal sealed record CqrsAdminTimelineEntry(
+    DateTimeOffset TimestampUtc,
+    string Kind,
+    string? FromState,
+    string? ToState,
+    string? MessageType,
+    string? Status,
+    long? Version,
+    bool IsTimeout,
+    string? StepId,
+    string? ErrorType,
+    string? ErrorMessage);
+
+internal sealed record CqrsAdminDeadLetterLink(
+    string Key,
+    string MessageType,
+    string Status,
+    int Attempts,
+    string? ErrorMessage,
+    string DetailUrl);
+
 internal static class CqrsAdminPage {
     internal const string Html = """
         <!doctype html>
@@ -381,7 +518,14 @@ internal static class CqrsAdminPage {
             table { border-collapse: collapse; width: 100%; }
             th, td { border-bottom: 1px solid #ddd; padding: .35rem; text-align: left; vertical-align: top; }
             input, select { padding: .35rem; margin-right: .4rem; }
+            label { margin-right: .6rem; }
             button { padding: .35rem .7rem; }
+            a { color: #055; }
+            .badge { display: inline-block; padding: .1rem .35rem; border-radius: .25rem; background: #eee; font-size: .85em; }
+            .badge.timeout { background: #fff3cd; }
+            .badge.fault { background: #f8d7da; }
+            .badge.compensation { background: #d1ecf1; }
+            #timelinePanel { border-top: 2px solid #ddd; padding-top: 1rem; }
           </style>
         </head>
         <body>
@@ -393,12 +537,23 @@ internal static class CqrsAdminPage {
             <input id="status" placeholder="status" />
             <input id="correlation" placeholder="correlation" />
             <input id="limit" value="50" size="4" />
+            <input id="stuck" type="checkbox" /><label for="stuck">Stuck only</label>
             <button onclick="refresh()">Refresh</button>
           </div>
           <section><h2>Outbox</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Timestamp</th></tr></thead><tbody id="outbox"></tbody></table></section>
           <section><h2>Dead letters</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Attempts</th><th>Error</th></tr></thead><tbody id="deadLetters"></tbody></table></section>
           <section><h2>Deferred</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th></tr></thead><tbody id="deferred"></tbody></table></section>
-          <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th></tr></thead><tbody id="sagas"></tbody></table></section>
+          <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th><th>Timeline</th></tr></thead><tbody id="sagas"></tbody></table></section>
+          <section id="timelinePanel" hidden>
+            <h2>Timeline: <span id="timelineTitle"></span> <button type="button" onclick="document.getElementById('timelinePanel').hidden = true">Close</button></h2>
+            <p class="muted" id="timelineMeta"></p>
+            <table>
+              <thead><tr><th>Time</th><th>Kind</th><th>Message</th><th>From</th><th>To</th><th>Version</th><th>Detail</th></tr></thead>
+              <tbody id="timeline"></tbody>
+            </table>
+            <h3>Linked dead letters</h3>
+            <ul id="timelineDeadLetters"></ul>
+          </section>
           <script>
             function esc(value) {
               return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -409,19 +564,77 @@ internal static class CqrsAdminPage {
             function fill(id, rows, project) {
               document.getElementById(id).innerHTML = rows.map(item => row(project(item))).join('');
             }
+            function sagaRow(item) {
+              return '<tr>' +
+                '<td>' + esc(item.key) + '</td>' +
+                '<td>' + esc(item.messageType) + '</td>' +
+                '<td>' + esc(item.status) + '</td>' +
+                '<td>' + esc(item.tenantId) + '</td>' +
+                '<td>' + esc(item.timestampUtc) + '</td>' +
+                '<td><button type="button" onclick="showTimeline(this)" data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Timeline</button></td>' +
+                '</tr>';
+            }
+            function kindCell(entry) {
+              if (entry.kind === 'Compensation') return '<span class="badge compensation">Compensation</span>';
+              if (entry.kind === 'Fault') return '<span class="badge fault">Fault</span>';
+              if (entry.isTimeout) return '<span class="badge timeout">Timeout</span>';
+              return esc(entry.kind);
+            }
+            function showTimeline(button) {
+              const type = button.dataset.type;
+              const id = button.dataset.id;
+              const panel = document.getElementById('timelinePanel');
+              const meta = document.getElementById('timelineMeta');
+              panel.hidden = false;
+              document.getElementById('timelineTitle').textContent = id;
+              document.getElementById('timeline').innerHTML = '';
+              document.getElementById('timelineDeadLetters').innerHTML = '';
+              meta.textContent = 'Loading...';
+              const url = base() + 'api/sagas/timeline/' + encodeURIComponent(type) + '/' + encodeURIComponent(id);
+              fetch(url).then(async response => {
+                if (response.status === 404) { meta.textContent = 'Saga not found.'; return; }
+                if (response.status === 501) { meta.textContent = 'Timeline history is not registered. Add AddCqrsSagaTimeline().'; return; }
+                if (!response.ok) { meta.textContent = 'Timeline request failed.'; return; }
+                const data = await response.json();
+                const last = data.entries.length ? data.entries[data.entries.length - 1] : null;
+                const bits = [];
+                if (data.saga) bits.push('state ' + data.saga.status);
+                if (last && last.version != null) bits.push('version ' + last.version);
+                if (data.isTerminal) bits.push('terminal');
+                if (data.isStuck) bits.push('stuck > ' + data.stuckAfterSeconds + 's');
+                meta.textContent = bits.join(' · ');
+                document.getElementById('timeline').innerHTML = data.entries.map(entry => {
+                  const detail = entry.stepId ? 'step ' + entry.stepId : (entry.errorType ? entry.errorType + ': ' + (entry.errorMessage ?? '') : '');
+                  return '<tr>' +
+                    '<td>' + esc(entry.timestampUtc) + '</td>' +
+                    '<td>' + kindCell(entry) + '</td>' +
+                    '<td>' + esc(entry.messageType) + '</td>' +
+                    '<td>' + esc(entry.fromState) + '</td>' +
+                    '<td>' + esc(entry.toState) + '</td>' +
+                    '<td>' + esc(entry.version) + '</td>' +
+                    '<td>' + esc(detail) + '</td>' +
+                    '</tr>';
+                }).join('');
+                const list = document.getElementById('timelineDeadLetters');
+                list.innerHTML = data.deadLetters.length
+                  ? data.deadLetters.map(x => '<li><a href="' + esc(x.detailUrl) + '">' + esc(x.key) + '</a> — ' + esc(x.messageType) + ' (' + esc(x.status) + ', attempts ' + esc(x.attempts) + ')' + (x.errorMessage ? ': ' + esc(x.errorMessage) : '') + '</li>').join('')
+                  : '<li class="muted">No linked dead letters.</li>';
+              });
+            }
             async function refresh() {
               const params = new URLSearchParams();
               for (const id of ['tenant', 'type', 'status', 'correlation', 'limit']) {
                 const value = document.getElementById(id).value;
                 if (value) params.set(id, value);
               }
+              if (document.getElementById('stuck').checked) params.set('stuck', 'true');
               const response = await fetch(base() + 'api/snapshot?' + params.toString());
               if (!response.ok) return;
               const data = await response.json();
               fill('outbox', data.outbox, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.timestampUtc]);
               fill('deadLetters', data.deadLetters, x => [x.key, x.messageType, x.status, x.attempts, x.errorMessage]);
               fill('deferred', data.deferred, x => [x.key, x.messageType, x.status, x.tenantId, x.timestampUtc]);
-              fill('sagas', data.sagas, x => [x.key, x.messageType, x.status, x.tenantId, x.timestampUtc]);
+              document.getElementById('sagas').innerHTML = data.sagas.map(sagaRow).join('');
             }
             function base() {
               return location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';

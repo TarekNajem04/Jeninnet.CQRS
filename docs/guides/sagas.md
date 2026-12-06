@@ -24,11 +24,33 @@ Define saga state and handlers/steps according to the package API, register the 
 - Send correlated follow-up events and confirm follow-up commands/notifications.
 - Simulate restart and confirm durable saga state is restored (EF Core store).
 
+## Timeline and stuck triage
+
+Enable the optional observer to keep an ordered history per saga:
+
+```csharp
+builder.Services.AddCqrsSagas<OrderSaga>();
+builder.Services.AddCqrsSagaTimeline();      // bounded in-memory history
+// or
+builder.Services.AddCqrsEfSagaTimeline();    // durable SagaTimeline table
+```
+
+The timeline records transitions, declared timeouts, reverse compensation steps, and faults.
+`ISagaTimelineStore.ListAsync` returns the entries in order; `SagaTimelineOptions` bounds the
+in-memory and EF retention per saga (500 by default). The operations dashboard exposes the same
+history at `/_cqrs/admin/api/sagas/timeline/{stateType}/{sagaId}` and can filter the saga list with
+`stuck=true`, using `ISagaAdminCatalog` to exclude terminal states and
+`CqrsAdminOptions.SagaStuckAfter` (ten minutes by default).
+
 ## Limits and notes
 
 - Sagas coordinate workflow; they should not become a dumping ground for domain logic.
 - Correlation IDs must be stable and unique for the workflow instance.
 - Timeouts and compensation paths need explicit tests.
+- Timeline history is diagnostic, not an event-sourcing log. Use a durable outbox or event store
+  when the history is a business record.
+- The in-memory timeline resets on restart; register the EF timeline store when operators must
+  diagnose a saga after a redeploy.
 
 ## Links
 

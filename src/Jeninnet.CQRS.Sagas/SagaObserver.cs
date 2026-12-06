@@ -20,7 +20,19 @@ public sealed record SagaObservationContext(
     Type StateType,
     Type MessageType,
     string? State = null,
-    SagaDispatchStatus? Status = null);
+    SagaDispatchStatus? Status = null) {
+    /// <summary>Gets the state before the transition, when known.</summary>
+    public string? PreviousState { get; init; }
+
+    /// <summary>Gets the persisted row version after the transition, when known.</summary>
+    public long? Version { get; init; }
+
+    /// <summary>Gets the steps compensated by this dispatch, in execution order.</summary>
+    public IReadOnlyList<string>? CompensatedSteps { get; init; }
+
+    /// <summary>Gets whether the event was declared with <c>OnTimeout</c>/<c>Schedule</c>.</summary>
+    public bool IsTimeout { get; init; }
+}
 
 /// <summary>
 /// Observes every saga event. Observers run in registration order before the transition, after a
