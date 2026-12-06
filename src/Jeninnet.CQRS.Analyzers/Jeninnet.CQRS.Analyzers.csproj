@@ -18,11 +18,14 @@
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
         <DevelopmentDependency>true</DevelopmentDependency>
         <IncludeSymbols>false</IncludeSymbols>
-        <Description>Roslyn compile-time misuse analyzers for Jeninnet.CQRS handlers.</Description>
-        <PackageTags>cqrs;roslyn;analyzer;dotnet</PackageTags>
+        <Description>Roslyn misuse analyzers, MediatR/MassTransit migration diagnostics, and MediatR code fixes for Jeninnet.CQRS.</Description>
+        <PackageTags>cqrs;roslyn;analyzer;migration;mediatr;masstransit;dotnet</PackageTags>
 
         <IsRoslynComponent>true</IsRoslynComponent>
         <OutputItemType>Analyzer</OutputItemType>
+        <!-- RS1038: the migration code fix intentionally shares the shipping analyzer assembly
+             with the analyzer. IDEs and the compiler supply the Workspaces assemblies at runtime. -->
+        <NoWarn>$(NoWarn);RS1038</NoWarn>
         <!-- The compiler/IDE supplies Roslyn at runtime; never ship or register a second copy. -->
         <GenerateDependencyFile>false</GenerateDependencyFile>
         <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
@@ -31,6 +34,7 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" ExcludeAssets="runtime" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" ExcludeAssets="runtime" />
     </ItemGroup>
 
     <!-- Pack the analyzers under the conventional analyzer path. -->

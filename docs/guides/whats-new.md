@@ -9,7 +9,7 @@ This page summarizes the visible changes for users upgrading from 1.0.0-preview.
 - EF Core packages now multi-target 
 et10.0;net11.0 with framework-specific EF Core versions.
 - Documentation expanded into a package-by-package book structure (this docs site).
-- Added a MediatR and MassTransit migration guide with a compiled sample.
+- Added a MediatR and MassTransit migration guide with a compiled sample and analyzer suggestions.
 
 ## Upgrade notes
 

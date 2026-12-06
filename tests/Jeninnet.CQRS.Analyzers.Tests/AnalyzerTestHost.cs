@@ -7,14 +7,39 @@
 namespace Jeninnet.CQRS.Analyzers.Tests;
 
 /// <summary>
-/// Builds in-memory compilations and runs <see cref="CqrsMisuseAnalyzer"/> over them.
+/// Builds in-memory compilations and runs the analyzer/code-fix providers over them.
 /// Sources that do not compile are rejected loudly: analyzer results on broken code
 /// would be meaningless.
 /// </summary>
 internal static class AnalyzerTestHost {
     internal static async Task<IReadOnlyList<Diagnostic>> GetAnalyzerDiagnosticsAsync(string source) {
         using var workspace = new AdhocWorkspace();
+        var document = CreateDocument(workspace, source);
+        var compilation = await GetCompilationAsync(document).ConfigureAwait(false);
+        EnsureCompiles(compilation);
 
+        var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(
+            new CqrsMisuseAnalyzer(),
+            new MigrationAnalyzer());
+
+        var diagnostics = await compilation.WithAnalyzers(analyzers)
+                                           .GetAnalyzerDiagnosticsAsync()
+                                           .ConfigureAwait(false);
+
+        return diagnostics.Where(static diagnostic => diagnostic.Id.StartsWith("CQRS", StringComparison.Ordinal)).ToList();
+    }
+
+    internal static async Task<IReadOnlyList<Diagnostic>> GetMigrationDiagnosticsAsync(Document document) {
+        var compilation = await GetCompilationAsync(document).ConfigureAwait(false);
+        var diagnostics = await compilation
+            .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new MigrationAnalyzer()))
+            .GetAnalyzerDiagnosticsAsync()
+            .ConfigureAwait(false);
+
+        return diagnostics.Where(static diagnostic => diagnostic.Id.StartsWith("CQRS", StringComparison.Ordinal)).ToList();
+    }
+
+    internal static Document CreateDocument(AdhocWorkspace workspace, string source) {
         var references = AppDomain.CurrentDomain.GetAssemblies()
                                                 .Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
                                                 .Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location))
@@ -27,13 +52,16 @@ internal static class AnalyzerTestHost {
         var project = workspace.AddProject("TestProject", LanguageNames.CSharp)
                                .WithParseOptions(new CSharpParseOptions(LanguageVersion.Latest))
                                .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
-                               .AddMetadataReferences(references)
-                               .AddDocument("Test.cs", SourceText.From(source))
-                               .Project;
+                               .AddMetadataReferences(references);
 
-        var compilation = await project.GetCompilationAsync().ConfigureAwait(false)
-                          ?? throw new InvalidOperationException("No compilation was produced.");
+        return project.AddDocument("Test.cs", SourceText.From(source));
+    }
 
+    internal static async Task<Compilation> GetCompilationAsync(Document document) =>
+        await document.Project.GetCompilationAsync().ConfigureAwait(false)
+        ?? throw new InvalidOperationException("No compilation was produced.");
+
+    internal static void EnsureCompiles(Compilation compilation) {
         var errors = compilation.GetDiagnostics()
                                 .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                                 .ToList();
@@ -41,12 +69,5 @@ internal static class AnalyzerTestHost {
         if(errors.Count > 0) {
             throw new InvalidOperationException("Test source has errors: " + string.Join("; ", errors.Select(static error => error.GetMessage())));
         }
-
-        var analyzer = new CqrsMisuseAnalyzer();
-        var diagnostics = await compilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(analyzer))
-                                           .GetAnalyzerDiagnosticsAsync()
-                                           .ConfigureAwait(false);
-
-        return diagnostics.Where(static diagnostic => diagnostic.Id.StartsWith("CQRS", StringComparison.Ordinal)).ToList();
     }
 }

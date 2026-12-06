@@ -363,6 +363,30 @@ for broker and store behavior.
 - [ ] Run the [migration sample](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/samples/Jeninnet.CQRS.Sample.Migration)
       and the existing package guides before deleting the old stack.
 
+## Migration analyzer
+
+`Jeninnet.CQRS.Analyzers` detects MediatR and MassTransit symbols without referencing either
+package. The diagnostics are `Info` by default and link back to this guide.
+
+| ID | Detects | Suggested action | Code fix |
+|---|---|---|---|
+| `CQRS0010` | MediatR `IRequest`, `IRequestHandler`, `INotification`, `INotificationHandler`, `IPipelineBehavior`, stream requests | Map to the matching Jeninnet contract | Yes for requests/handlers/notifications/streams; pipeline behaviors are review-only |
+| `CQRS0011` | MassTransit `IConsumer<T>` | Split into `IMessageTransportHandler` plus application dispatch | Review-only |
+| `CQRS0012` | MassTransit state machines | Rebuild as `SagaStateMachine<TState,TEvent>` transitions | Review-only |
+| `CQRS0013` | MassTransit outbox registration calls | Review notification outbox and transport relay semantics | Review-only |
+
+Raise or suppress a rule per project:
+
+```ini
+[*.cs]
+dotnet_diagnostic.CQRS0010.severity = warning
+```
+
+The MediatR request and handler fixes deliberately offer **both** command and query targets; the
+choice changes the domain contract, so it stays with the developer. MassTransit consumers, sagas,
+and outbox registrations are structural changes, so those diagnostics do not rewrite code. The
+analyzer package is compile-time only and adds no runtime dependency to the application.
+
 ## Staged migration
 
 1. **In-process first.** Move commands, queries, and notifications behind `ICqrsBroker` while the
@@ -404,6 +428,7 @@ before publishing natively.
 - [Sagas](sagas.md)
 - [Testing](testing.md)
 - [AOT and trimming](aot.md)
+- [Jeninnet.CQRS.Analyzers](../packages/jeninnet-cqrs-analyzers.md)
 - [Jeninnet.CQRS.Testing](../packages/jeninnet-cqrs-testing.md)
 - [Jeninnet.CQRS.Sagas](../packages/jeninnet-cqrs-sagas.md)
 - [Jeninnet.CQRS.Idempotency.EntityFrameworkCore](../packages/jeninnet-cqrs-idempotency-entityframeworkcore.md)

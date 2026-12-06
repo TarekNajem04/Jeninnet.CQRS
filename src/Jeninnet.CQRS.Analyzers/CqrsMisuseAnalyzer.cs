@@ -72,7 +72,7 @@ public sealed class CqrsMisuseAnalyzer : DiagnosticAnalyzer {
             ordered.Sort(StringComparer.Ordinal);
             context.ReportDiagnostic(Diagnostic.Create(
                 DiagnosticDescriptors.MultipleMessages,
-                IdentifierLocation(type),
+                AnalyzerLocations.Identifier(type),
                 type.Name,
                 ordered[0],
                 ordered[1]));
@@ -173,7 +173,7 @@ public sealed class CqrsMisuseAnalyzer : DiagnosticAnalyzer {
             for(var i = 1; i < ordered.Count; i++) {
                 context.ReportDiagnostic(Diagnostic.Create(
                     DiagnosticDescriptors.DuplicateHandler,
-                    IdentifierLocation(ordered[i]),
+                    AnalyzerLocations.Identifier(ordered[i]),
                     pair.Key,
                     ordered[0].Name,
                     ordered[i].Name));
@@ -222,20 +222,6 @@ public sealed class CqrsMisuseAnalyzer : DiagnosticAnalyzer {
         }
 
         return false;
-    }
-
-    private static Location IdentifierLocation(INamedTypeSymbol type) {
-        foreach(var reference in type.DeclaringSyntaxReferences) {
-            if(reference.GetSyntax() is ClassDeclarationSyntax declaration) {
-                return declaration.Identifier.GetLocation();
-            }
-
-            if(reference.GetSyntax() is RecordDeclarationSyntax record) {
-                return record.Identifier.GetLocation();
-            }
-        }
-
-        return type.Locations.Length > 0 ? type.Locations[0] : Location.None;
     }
 
     private sealed class HandlerRegistration(INamedTypeSymbol Handler, string MessageName) {

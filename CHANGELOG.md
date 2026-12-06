@@ -39,6 +39,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Centralized `GlobalUsings` and a clean analyzer/style inventory with CI info-level format checks.
 - Source-generated endpoint metadata via `CqrsEndpointAttribute` and the endpoint generator.
 - MediatR and MassTransit migration guide with a compiled migration sample and concept mapping.
+- Migration analyzer diagnostics (`CQRS0010`–`CQRS0013`) with MediatR code fixes.
 
 ### Fixed
 

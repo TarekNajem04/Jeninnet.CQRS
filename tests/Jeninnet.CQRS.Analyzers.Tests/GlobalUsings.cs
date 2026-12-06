@@ -9,6 +9,8 @@ global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
 global using Jeninnet.CQRS.Analyzers;
 global using Microsoft.CodeAnalysis;
+global using Microsoft.CodeAnalysis.CodeActions;
+global using Microsoft.CodeAnalysis.CodeFixes;
 global using Microsoft.CodeAnalysis.CSharp;
 global using Microsoft.CodeAnalysis.Diagnostics;
 global using Microsoft.CodeAnalysis.Text;

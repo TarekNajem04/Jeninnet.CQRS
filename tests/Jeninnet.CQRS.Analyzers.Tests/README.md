@@ -15,7 +15,10 @@ that contract.
 - Diagnostic reporting for invalid CQRS handler patterns (for example duplicate handlers, missing
   `CancellationToken` forwarding where the analyzer requires it, or handlers that violate the
   package's declared rules).
-- No-diagnostic cases for valid code, including edge cases that should not trigger a warning.
+- Migration diagnostics for MediatR and MassTransit symbols, and the MediatR code-fix paths that
+  produce compiling command/query/notification flows.
+- No-diagnostic cases for valid code, including lookalike namespaces that should not trigger a
+  migration warning.
 - Analyzer behavior against the handler contracts in `Jeninnet.CQRS`/`Jeninnet.CQRS.Contracts`.
 
 The authoritative rule definitions live in `src/Jeninnet.CQRS.Analyzers/`; this project verifies
@@ -24,7 +27,6 @@ observable behavior.
 ## What This Project Does Not Cover
 
 - Runtime dispatch, pipeline execution, or transport behavior.
-- Code-fix providers (the analyzer package currently reports diagnostics only).
 - Generator output (covered by generator-related tests where applicable).
 
 ## How To Run
