@@ -10,9 +10,11 @@ integration, observability, and testing tools.
 
 1. Read [Getting started](guides/getting-started.md) to build the first command/query flow.
 2. Read [Concepts](guides/concepts.md) to understand the runtime model.
-3. Use the [Package index](packages.md) to pick the exact package you need.
-4. Use the [API reference](xref:Jeninnet.CQRS) for member-level details.
-5. Check [Troubleshooting](guides/troubleshooting.md) when behavior is not what you expect.
+3. Coming from MediatR or MassTransit? Use the
+   [migration guide](guides/migration-mediatr-masstransit.md).
+4. Use the [Package index](packages.md) to pick the exact package you need.
+5. Use the [API reference](xref:Jeninnet.CQRS) for member-level details.
+6. Check [Troubleshooting](guides/troubleshooting.md) when behavior is not what you expect.
 
 ## Package map
 

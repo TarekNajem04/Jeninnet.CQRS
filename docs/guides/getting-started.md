@@ -51,6 +51,8 @@ If you prefer reflection-based registration (not AOT-friendly), use `AddCqrsByRe
 ## Next steps
 
 - Read [Concepts](concepts.md) for the runtime model.
+- Coming from MediatR or MassTransit? Use the
+  [migration guide](migration-mediatr-masstransit.md).
 - Pick a capability from the guides (validation, resilience, idempotency, transports, sagas, etc.).
 - Use the [Package index](../packages.md) to select only the packages you need.
 

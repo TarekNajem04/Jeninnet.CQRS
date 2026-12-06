@@ -100,6 +100,23 @@ public class SourceGeneratorTests {
         // Assert
         MSTestAssertions.That(() => provider.GetRequiredService<IntegrationCallLog>().Calls.Should().Equal(["void:Ping"]));
     }
+
+    [TestMethod]
+    public void AddCqrs_ShouldAllowExplicitOpenGenericBehaviorRegistration() {
+        // Arrange: open generic behaviors cannot be emitted with unresolved type parameters;
+        // the application registers them as open generics explicitly.
+        var services = new ServiceCollection();
+        services.AddCqrs();
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IntegrationOpenGenericBehavior<,>));
+        var provider = services.BuildServiceProvider();
+
+        // Act
+        var behaviors = provider.GetServices<IPipelineBehavior<IntegrationTestCommand, string>>().ToList();
+
+        // Assert
+        MSTestAssertions.That(() => behaviors.Should().ContainSingle(
+            static behavior => behavior is IntegrationOpenGenericBehavior<IntegrationTestCommand, string>));
+    }
 }
 
 // These classes exist only for the Generator to find during the test
@@ -150,4 +167,12 @@ public sealed class IntegrationConventionHandler(IntegrationCallLog log) {
 
         return Task.CompletedTask;
     }
+}
+
+public sealed class IntegrationOpenGenericBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse> {
+    public Task<TResponse> HandleAsync(
+        TRequest request,
+        Func<TRequest, CancellationToken, Task<TResponse>> next,
+        CancellationToken cancellationToken) =>
+        next(request, cancellationToken);
 }

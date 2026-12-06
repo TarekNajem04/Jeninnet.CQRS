@@ -194,6 +194,9 @@ jobs:
           --logger "trx;LogFileName=results.trx"
           --results-directory TestResults/${{ matrix.os }}
 
+      - name: Migration sample smoke
+        run: dotnet run --project samples/Jeninnet.CQRS.Sample.Migration/Jeninnet.CQRS.Sample.Migration.csproj --configuration Release --framework net10.0 --no-build
+
       - name: net462 dispatch smoke
         if: runner.os == 'Windows'
         run: samples/Jeninnet.CQRS.Sample.NetFramework/bin/Release/net462/Jeninnet.CQRS.Sample.NetFramework.exe

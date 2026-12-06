@@ -18,6 +18,7 @@
 
 - [Full documentation](https://tareknajem04.github.io/Jeninnet.CQRS/)
 - [Getting started](https://tareknajem04.github.io/Jeninnet.CQRS/guides/getting-started.html)
+- [Migrate from MediatR and MassTransit](https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-mediatr-masstransit.html)
 - [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
 - [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)

@@ -46,6 +46,13 @@ app.PlaceOrderEndpoint.Map(app);
 Reference this package as an analyzer (`OutputItemType="Analyzer"` for project references). The
 generated code is reflection-free.
 
+Open generic types are skipped because their type arguments are unresolved at generation time.
+Register an open generic pipeline behavior explicitly:
+
+```csharp
+services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
+```
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

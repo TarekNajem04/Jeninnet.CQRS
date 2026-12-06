@@ -12,6 +12,8 @@
       href: guides/getting-started.md
     - name: Concepts
       href: guides/concepts.md
+    - name: Migrate from MediatR and MassTransit
+      href: guides/migration-mediatr-masstransit.md
     - name: Validation
       href: guides/validation.md
     - name: Caching

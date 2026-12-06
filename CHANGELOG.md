@@ -38,9 +38,12 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - AOT/trimming and legacy `netstandard2.0`/`net462` consumer certification.
 - Centralized `GlobalUsings` and a clean analyzer/style inventory with CI info-level format checks.
 - Source-generated endpoint metadata via `CqrsEndpointAttribute` and the endpoint generator.
+- MediatR and MassTransit migration guide with a compiled migration sample and concept mapping.
 
 ### Fixed
 
+- Source-generated registration skips open generic types, so open generic pipeline behaviors
+  no longer produce invalid generated code; register them explicitly as open generics.
 - The validation showcase now describes nested objects and collections with the correct
   descriptor shape and `Threshold` parameter, so JSON Schema and client rules expose the same
   constraints the validator enforces.

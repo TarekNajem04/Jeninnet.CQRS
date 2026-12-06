@@ -21,6 +21,15 @@ app.PlaceOrderEndpoint.Map(app);
 Reference this package as an analyzer (`OutputItemType="Analyzer"` for project references). The
 generated code is reflection-free and participates in NativeAOT trimming.
 
+## Open generic behaviors
+
+`AddCqrs()` skips open generic types because their type arguments are unresolved at generation
+time. Register an open generic pipeline behavior explicitly:
+
+```csharp
+services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
+```
+
 ## Target frameworks
 
 `netstandard2.0` (Roslyn analyzer asset).

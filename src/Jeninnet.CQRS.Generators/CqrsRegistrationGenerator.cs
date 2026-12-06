@@ -68,7 +68,9 @@ public sealed class CqrsRegistrationGenerator : IIncrementalGenerator {
 
         // Pass 1: explicit interface handlers (they always win over convention binding).
         foreach(var typeSymbol in symbols) {
-            if(typeSymbol.IsAbstract) {
+            // Open generic handlers/behaviors cannot be registered with unresolved type arguments.
+            // The application registers those as open generics explicitly.
+            if(typeSymbol.IsAbstract || typeSymbol.TypeParameters.Length > 0) {
                 continue;
             }
 
