@@ -39,6 +39,14 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Centralized `GlobalUsings` and a clean analyzer/style inventory with CI info-level format checks.
 - Source-generated endpoint metadata via `CqrsEndpointAttribute` and the endpoint generator.
 
+### Fixed
+
+- The validation showcase now describes nested objects and collections with the correct
+  descriptor shape and `Threshold` parameter, so JSON Schema and client rules expose the same
+  constraints the validator enforces.
+- Added a normalized snapshot and drift gate for the descriptor, JSON Schema, client rules, and
+  ProblemDetails projections.
+
 ### Removed
 
 - `EfDeferredStoreOptions` and the unused `configureStore` parameter from

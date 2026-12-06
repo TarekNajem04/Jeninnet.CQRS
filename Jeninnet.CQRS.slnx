@@ -188,6 +188,7 @@
     <Project Path="tests/Jeninnet.CQRS.Transport.SignalR.Tests/Jeninnet.CQRS.Transport.SignalR.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transports.Tests/Jeninnet.CQRS.Transports.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Validation.Tests/Jeninnet.CQRS.Validation.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.ValidationShowcase.Tests/Jeninnet.CQRS.ValidationShowcase.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Shared/">
     <Project Path="tests/shared/Jeninnet.CQRS.Sagas.Contracts/Jeninnet.CQRS.Sagas.Contracts.csproj" />

@@ -57,6 +57,7 @@ outbox=1 dead=1
 | Reflection registration (`AddCqrsByReflection`) | ⚠️ Not certified | reflection and dynamic generic construction |
 | EF Core stores | ⚠️ Provider-dependent | follow EF Core compiled-model guidance; ADR-0004 |
 | `Jeninnet.Validation.AspNetCore` | ⚠️ Reflection-dependent | documented by the package; no AOT claim |
+| Validation descriptor export (JSON Schema/client rules) | ⚠️ Not yet in the smoke | descriptors are authored/generated; projection is reflection-free |
 | Third-party transports/serializers | ⚠️ Verify individually | package-specific; no blanket claim |
 
 ## Limits and notes
@@ -65,6 +66,9 @@ outbox=1 dead=1
   used.
 - Newtonsoft.Json and MessagePack are not automatically trim-safe; use their AOT guidance.
 - The AOT smoke proves the generated dispatch and JSON durability paths, not every transport.
+- Validation descriptor projection (`ValidationSchemaWriter`, `ClientRulesWriter`) serializes the
+  supplied descriptor graph and does not discover validators at runtime. The ASP.NET Core
+  validation filter and OpenAPI transformer remain reflection-dependent.
 - Message schema generation is a reflection-based build-time tool and is not part of the AOT
   runtime path.
 - A new reflection-based path must add an ADR or be annotated with a written justification.

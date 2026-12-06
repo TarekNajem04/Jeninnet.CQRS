@@ -30,3 +30,4 @@ Register validators in DI using the contracts provided by `Jeninnet.Validation` 
 
 - Validation is a boundary concern; domain invariants still belong in the domain.
 - The behavior preserves validation error member names, codes, and severity as reported by validators.
+- Descriptor metadata can also drive JSON Schema, client rules, and ProblemDetails. The validation showcase certifies the four projections from one descriptor and pins the result with a drift snapshot.

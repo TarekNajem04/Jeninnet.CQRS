@@ -31,12 +31,44 @@ Register validation and validators in DI. The validation behavior runs in the pi
 - The adapter must match the result type used by the handler/application boundary.
 - Validation is a boundary concern; domain invariants still belong in the domain.
 - `ValidationBehavior` executes each unique validator once. Full `IValidator<T>` validators run through the async path; legacy sync-only/async-only registrations remain supported.
+- The `Jeninnet.Validation.OpenApi` 1.0.0-preview.4 transformer adds required-member metadata to a generated document but does not project every per-member constraint. Use the JSON Schema export as the authoritative constraint contract; the showcase's OpenAPI document is for endpoint discovery.
 
 ## Runnable showcase
 
 The repository includes a runnable showcase at `samples/Jeninnet.CQRS.Sample.ValidationShowcase`.
 It demonstrates CQRS validation behavior, nested/collection errors, async cancellation, localized
 messages, ProblemDetails mapping, OpenAPI, JSON Schema, and client-rules export.
+
+## Metadata parity
+
+The showcase derives four projections from `CreateOrderCommandDescriptorProvider`:
+
+| Projection | API | Contract |
+|---|---|---|
+| Rule inventory | `IValidationDescriptor` | kinds, error codes, parameters |
+| JSON Schema | `ValidationSchemaWriter.WriteToString` | required, minLength, format, exclusiveMinimum, minItems |
+| Client rules | `ClientRulesWriter.WriteToString` | top-level rules, codes, parameters, `serverOnly` |
+| ProblemDetails | `ToProblemErrors` | member paths and messages |
+
+The validator reports nested paths such as `Address.Street` and indexed paths such as
+`Lines[0].Sku`. The certification normalizes indexes to `Lines[].Sku` before comparing the four
+projections.
+
+`tests/Jeninnet.CQRS.ValidationShowcase.Tests` pins the normalized result in a snapshot. The same
+fixture mutates the descriptor and proves that the schema, client-rule, ProblemDetails, and
+snapshot gates fail when the outputs drift. Use the same pattern when a validator owns a public
+contract:
+
+1. Build the descriptor once.
+2. Export JSON Schema and client rules from that descriptor.
+3. Project validation errors to ProblemDetails from representative invalid requests.
+4. Compare normalized member paths, rule kinds, error codes, and parameters before committing the
+   snapshot.
+
+Nested-object and collection rules are marked `serverOnly: true` in client rules. The browser
+runtime does not evaluate them, so the server remains authoritative; JSON Schema still carries
+their constraints.
+
 
 ## Links
 

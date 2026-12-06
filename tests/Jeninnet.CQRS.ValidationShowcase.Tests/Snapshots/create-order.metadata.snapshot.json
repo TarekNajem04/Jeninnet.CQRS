@@ -1,0 +1,239 @@
+{
+    "descriptor": {
+        "validator": "CreateOrderCommandValidator",
+        "model": "Jeninnet.CQRS.Sample.ValidationShowcase.CreateOrderCommand",
+        "rules": [
+            {
+                "path": "Address",
+                "kind": "Nested",
+                "parameters": {}
+            },
+            {
+                "path": "Address.Street",
+                "kind": "NotEmpty",
+                "errorCode": "STREET_REQUIRED",
+                "parameters": {}
+            },
+            {
+                "path": "Customer",
+                "kind": "NotEmpty",
+                "errorCode": "CUSTOMER_REQUIRED",
+                "parameters": {}
+            },
+            {
+                "path": "Email",
+                "kind": "Email",
+                "errorCode": "EMAIL_INVALID",
+                "parameters": {}
+            },
+            {
+                "path": "Lines",
+                "kind": "ForEach",
+                "parameters": {}
+            },
+            {
+                "path": "Lines",
+                "kind": "NotEmpty",
+                "errorCode": "LINES_REQUIRED",
+                "parameters": {}
+            },
+            {
+                "path": "Lines[].Quantity",
+                "kind": "GreaterThan",
+                "errorCode": "LINE_QTY_INVALID",
+                "parameters": {
+                    "Threshold": "0"
+                }
+            },
+            {
+                "path": "Lines[].Sku",
+                "kind": "NotEmpty",
+                "errorCode": "SKU_REQUIRED",
+                "parameters": {}
+            },
+            {
+                "path": "Quantity",
+                "kind": "GreaterThan",
+                "errorCode": "QTY_INVALID",
+                "parameters": {
+                    "Threshold": "0"
+                }
+            }
+        ]
+    },
+    "jsonSchema": {
+        "properties": {
+            "Address": {
+                "type": "object",
+                "required": false
+            },
+            "Address.Street": {
+                "type": "string",
+                "required": true,
+                "minLength": 1
+            },
+            "Customer": {
+                "type": "string",
+                "required": true,
+                "minLength": 1
+            },
+            "Email": {
+                "type": "string",
+                "required": false,
+                "format": "email"
+            },
+            "Lines": {
+                "type": "array",
+                "required": true,
+                "minItems": 1
+            },
+            "Lines[].Quantity": {
+                "type": "number",
+                "required": false,
+                "exclusiveMinimum": 0
+            },
+            "Lines[].Sku": {
+                "type": "string",
+                "required": true,
+                "minLength": 1
+            },
+            "Quantity": {
+                "type": "number",
+                "required": false,
+                "exclusiveMinimum": 0
+            }
+        }
+    },
+    "clientRules": {
+        "schemaVersion": "1.0",
+        "validators": [
+            {
+                "name": "CreateOrderCommandValidator",
+                "type": "Jeninnet.CQRS.Sample.ValidationShowcase.CreateOrderCommand",
+                "members": [
+                    {
+                        "name": "Address",
+                        "rules": [
+                            {
+                                "rule": "Nested",
+                                "serverOnly": true,
+                                "parameters": {}
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Customer",
+                        "rules": [
+                            {
+                                "rule": "NotEmpty",
+                                "errorCode": "CUSTOMER_REQUIRED",
+                                "serverOnly": false,
+                                "parameters": {}
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Email",
+                        "rules": [
+                            {
+                                "rule": "Email",
+                                "errorCode": "EMAIL_INVALID",
+                                "serverOnly": false,
+                                "parameters": {}
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Lines",
+                        "rules": [
+                            {
+                                "rule": "NotEmpty",
+                                "errorCode": "LINES_REQUIRED",
+                                "serverOnly": false,
+                                "parameters": {}
+                            },
+                            {
+                                "rule": "ForEach",
+                                "serverOnly": true,
+                                "parameters": {}
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Quantity",
+                        "rules": [
+                            {
+                                "rule": "GreaterThan",
+                                "errorCode": "QTY_INVALID",
+                                "serverOnly": false,
+                                "parameters": {
+                                    "Threshold": "0"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "problemDetails": {
+        "errors": {
+            "Address.Street": {
+                "messages": [
+                    "Street is required."
+                ],
+                "errorCodes": [
+                    "STREET_REQUIRED"
+                ]
+            },
+            "Customer": {
+                "messages": [
+                    "Customer is required."
+                ],
+                "errorCodes": [
+                    "CUSTOMER_REQUIRED"
+                ]
+            },
+            "Email": {
+                "messages": [
+                    "A valid email is required."
+                ],
+                "errorCodes": [
+                    "EMAIL_INVALID"
+                ]
+            },
+            "Lines": {
+                "messages": [
+                    "At least one line is required."
+                ],
+                "errorCodes": [
+                    "LINES_REQUIRED"
+                ]
+            },
+            "Lines[].Quantity": {
+                "messages": [
+                    "Line quantity must be greater than zero."
+                ],
+                "errorCodes": [
+                    "LINE_QTY_INVALID"
+                ]
+            },
+            "Lines[].Sku": {
+                "messages": [
+                    "SKU is required."
+                ],
+                "errorCodes": [
+                    "SKU_REQUIRED"
+                ]
+            },
+            "Quantity": {
+                "messages": [
+                    "Quantity must be greater than zero."
+                ],
+                "errorCodes": [
+                    "QTY_INVALID"
+                ]
+            }
+        }
+    }
+}

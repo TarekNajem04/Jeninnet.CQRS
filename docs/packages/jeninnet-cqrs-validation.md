@@ -32,6 +32,12 @@ Package references:
 - When the same validator type is registered through multiple interfaces, execution is de-duplicated by concrete type.
 - Default failure mode throws `ValidationException`; result mode maps failures through a configured result adapter.
 
+## Metadata parity
+
+Descriptor metadata can drive JSON Schema, client rules, and ProblemDetails as well as the
+pipeline. The validation showcase certifies the four projections from one descriptor and pins the
+result with a drift snapshot; see [Validation](../guides/validation.md#metadata-parity).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

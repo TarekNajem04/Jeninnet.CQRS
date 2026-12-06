@@ -12,14 +12,28 @@ It demonstrates:
 - OpenAPI document generation (`/openapi/v1.json`)
 - JSON Schema export (`/schema/create-order`)
 - Client rules export (`/client-rules/create-order`)
+- descriptor-to-schema/client-rules/ProblemDetails parity certified by a drift snapshot
+
+## Metadata parity
+
+The descriptor describes `Address` as a nested object and `Lines` as a collection. JSON Schema and
+client rules are exported from the same descriptor, and the ProblemDetails member paths are
+normalized before comparison. The certification fixture is
+`tests/Jeninnet.CQRS.ValidationShowcase.Tests`.
+
+Nested and collection rules are marked `serverOnly: true` in client rules; the browser runtime does
+not evaluate them, so the server remains authoritative. The JSON Schema export is the authoritative
+constraint contract. The preview OpenAPI transformer adds required-member metadata but does not yet
+project every per-member constraint into the generated OpenAPI document.
 
 ## Run
 
 ```bash
-dotnet run --project samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release --framework net10.0
+dotnet run --project samples/Jeninnet.CQRS.Sample.ValidationShowcase/Jeninnet.CQRS.Sample.ValidationShowcase.csproj -c Release --framework net10.0 --no-launch-profile
 ```
 
 The sample starts a local web app, performs in-process smoke checks, prints verification lines, and exits.
+`--no-launch-profile` keeps the smoke independent of IDE launch settings and their environment profile.
 
 ## AOT smoke
 

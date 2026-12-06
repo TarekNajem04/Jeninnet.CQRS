@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:0");
 
 builder.Services.AddCqrs();
+builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddCqrsValidationBehavior();
 builder.Services.AddSingleton<IUserNameStore, InMemoryUserNameStore>();
 builder.Services.AddScoped<IValidator<CreateOrderCommand>, CreateOrderCommandValidator>();
@@ -237,14 +238,30 @@ namespace Jeninnet.CQRS.Sample.ValidationShowcase {
     }
 
     public sealed class CreateOrderCommandDescriptorProvider : IValidationDescriptorProvider {
+        private static readonly IValidationDescriptor _address = new ValidationDescriptor(
+            $"{nameof(CreateOrderCommandValidator)}.Address",
+            [new ValidationMemberDescriptor("Street", [new ValidationRuleDescriptor("NotEmpty", errorCode: "STREET_REQUIRED")], typeof(string))],
+            typeof(AddressDto));
+
+        private static readonly IValidationDescriptor _line = new ValidationDescriptor(
+            $"{nameof(CreateOrderCommandValidator)}.Lines",
+            [
+                new ValidationMemberDescriptor("Sku", [new ValidationRuleDescriptor("NotEmpty", errorCode: "SKU_REQUIRED")], typeof(string)),
+                new ValidationMemberDescriptor("Quantity", [new ValidationRuleDescriptor("GreaterThan", parameters: new Dictionary<string, object?> { ["Threshold"] = 0 }, errorCode: "LINE_QTY_INVALID")], typeof(int))
+            ],
+            typeof(OrderLineDto));
+
         public IValidationDescriptor Describe() => new ValidationDescriptor(
             nameof(CreateOrderCommandValidator),
             [
                 new ValidationMemberDescriptor("Customer", [new ValidationRuleDescriptor("NotEmpty", errorCode: "CUSTOMER_REQUIRED")], typeof(string)),
                 new ValidationMemberDescriptor("Email", [new ValidationRuleDescriptor("Email", errorCode: "EMAIL_INVALID")], typeof(string)),
-                new ValidationMemberDescriptor("Quantity", [new ValidationRuleDescriptor("GreaterThan", parameters: new Dictionary<string, object?> { ["value"] = 0 }, errorCode: "QTY_INVALID")], typeof(int)),
-                new ValidationMemberDescriptor("Address.Street", [new ValidationRuleDescriptor("NotEmpty", errorCode: "STREET_REQUIRED")], typeof(string)),
-                new ValidationMemberDescriptor("Lines", [new ValidationRuleDescriptor("NotEmpty", errorCode: "LINES_REQUIRED")], typeof(IReadOnlyList<OrderLineDto>))
+                new ValidationMemberDescriptor("Quantity", [new ValidationRuleDescriptor("GreaterThan", parameters: new Dictionary<string, object?> { ["Threshold"] = 0 }, errorCode: "QTY_INVALID")], typeof(int)),
+                new ValidationMemberDescriptor("Address", [new ValidationRuleDescriptor("Nested", nestedDescriptor: _address)], typeof(AddressDto)),
+                new ValidationMemberDescriptor("Lines", [
+                    new ValidationRuleDescriptor("NotEmpty", errorCode: "LINES_REQUIRED"),
+                    new ValidationRuleDescriptor("ForEach", nestedDescriptor: _line)
+                ], typeof(IReadOnlyList<OrderLineDto>))
             ],
             typeof(CreateOrderCommand));
     }
