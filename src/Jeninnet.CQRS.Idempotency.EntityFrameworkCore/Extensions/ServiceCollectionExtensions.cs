@@ -68,11 +68,9 @@ public static class ServiceCollectionExtensions {
     /// </remarks>
     /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
     /// <param name="configureDb">Registers the <see cref="IDbContextFactory{IdempotencyDbContext}"/> when given.</param>
-    /// <param name="configureStore">Configures <see cref="EfDeferredStoreOptions"/> when given.</param>
     public static IServiceCollection AddCqrsEfDeferredDelivery(
         this IServiceCollection services,
-        Action<DbContextOptionsBuilder>? configureDb = null,
-        Action<EfDeferredStoreOptions>? configureStore = null) {
+        Action<DbContextOptionsBuilder>? configureDb = null) {
         ArgumentNullException.ThrowIfNull(services);
 
         AddMessagingSupport(services);
@@ -81,12 +79,6 @@ public static class ServiceCollectionExtensions {
 
         if(configureDb is not null) {
             services.AddDbContextFactory<IdempotencyDbContext>(configureDb);
-        }
-
-        services.AddOptions<EfDeferredStoreOptions>();
-
-        if(configureStore is not null) {
-            services.Configure(configureStore);
         }
 
         services.AddSingleton<IDeferredStore, EfDeferredStore>();

@@ -33,7 +33,6 @@ public class EfDeferredStoreBenchmarks {
 
         _store = new EfDeferredStore(
             _factory,
-            Options.Create(new EfDeferredStoreOptions()),
             new JsonMessageSerializer(Options.Create(new JsonMessageSerializerOptions())),
             new ClaimCheckPolicy(Options.Create(new ClaimCheckOptions()), []),
             new MessageUpgradePolicy());

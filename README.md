@@ -21,16 +21,18 @@
 - [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
 - [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)
+- [Migrations and compatibility](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
-- **Status:** `1.0.0-preview.2` — maintenance preview, 2026-12-04. Pin the exact preview version.
+- **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
 - **Features:** 36 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
   `net462` for the dispatch/observability surface.
 - **Release notes / roadmap:**
   [CHANGELOG](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md) ·
-  [ROADMAP](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/ROADMAP.md)
+  [ROADMAP](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/ROADMAP.md) ·
+  [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md)
 - **Security:** report privately through GitHub Security Advisories.
 
 A lightweight, modular CQRS framework for .NET: commands, queries, a unified broker,

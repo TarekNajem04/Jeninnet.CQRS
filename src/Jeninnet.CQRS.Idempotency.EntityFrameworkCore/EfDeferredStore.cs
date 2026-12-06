@@ -22,7 +22,6 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 /// </remarks>
 public sealed class EfDeferredStore( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
     IDbContextFactory<IdempotencyDbContext> factory,
-    IOptions<EfDeferredStoreOptions> options,
     IMessageSerializer serializer,
     ClaimCheckPolicy claimChecks,
     MessageUpgradePolicy upgrades,
@@ -30,9 +29,6 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
     TimeProvider? clock = null,
     ITenantContext? tenant = null) : IKeyedDeferredStore {
     private readonly IDbContextFactory<IdempotencyDbContext> _factory = factory ?? throw new ArgumentNullException(nameof(factory));
-#pragma warning disable RCS1213 // Retained for API compatibility; options are currently unused.
-    private readonly EfDeferredStoreOptions _options = (options ?? throw new ArgumentNullException(nameof(options))).Value; // NOSONAR: Constructor parameter is retained for API compatibility; options are currently unused.
-#pragma warning restore RCS1213
     private readonly IMessageSerializer _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
     private readonly ClaimCheckPolicy _claimChecks = claimChecks ?? throw new ArgumentNullException(nameof(claimChecks));
     private readonly MessageUpgradePolicy _upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));

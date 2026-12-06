@@ -6,8 +6,13 @@ summary.
 
 ## Release principles
 
-- **SemVer.** Previews use `1.0.0-preview.N`, release candidates use `1.0.0-rc.N`, stable uses
-  `1.0.0`; additive features use minor versions; breaking changes require a major version.
+- **Pre-1.0 compatibility.** Until the first official stable `1.0.0.0` release, every release is a
+  development and maintenance snapshot. There is no scope freeze; features, fixes, API changes,
+  and removals may ship together. Source/binary compatibility between preview packages is not
+  guaranteed. Record every intentional change in [MIGRATIONS.md](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+- **SemVer after 1.0.0.0.** Previews use `1.0.0-preview.N`, release candidates use `1.0.0-rc.N`,
+  stable uses `1.0.0`; after the first stable release, additive features use minor versions and
+  breaking changes require a major version.
 - **One product version.** `Directory.Build.props` owns the single solution-wide `<Version>`;
   package projects must not declare their own version. `AssemblyVersion`/`FileVersion` stay
   numeric because they cannot carry a prerelease label.
@@ -20,22 +25,23 @@ summary.
 
 | Release line | Status | Scope |
 |---|---|---|
-| `1.0.0-preview.2` | **Current — prepared 2026-12-04** | Dependency, analyzer, and test-infrastructure maintenance; no new scope |
+| `Unreleased` | **Current development line** | Maintenance plus additive development; no scope freeze |
+| `1.0.0-preview.2` | **Base preview — prepared 2026-12-04** | Dependency, analyzer, test-infrastructure maintenance plus post-preview development |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
-| `1.0.0-preview.3` … `preview.N` | **Conditional** | Post-preview fixes and API feedback; no new scope |
+| `1.0.0-preview.3` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
 | `1.0.0-rc.1` … `rc.N` | **Conditional** | Release-candidate hardening; release-blocking fixes only |
-| `1.0.0` | **Planned** | Public-surface stabilization; compiled EF Core models; schema registry |
-| `1.1.0-preview.1` … `1.1.0` | **Planned** | Additive post-1.0 capabilities driven by adopter feedback |
+| `1.0.0` | **Planned compatibility boundary** | First official `1.0.0.0`; compiled EF Core models; schema registry |
+| `1.1.0-preview.1` … `1.1.0` | **Planned** | Post-1.0 additive capabilities under SemVer |
 
 # 1.0.0-preview.2 — Current, prepared 2026-12-04
 
-**Goal:** keep the first public preview current without changing scope. This preview refreshes
-dependency patches, adds a centralized analyzer baseline, clears every analyzer and compiler
-warning at source, and moves the test suite to `Jeninnet.Assertions`. Existing constructor calls
-remain source-compatible; the only public additions are exception constructors and optional logging
-parameters. As with any preview, binary compatibility between preview packages is not guaranteed.
+**Goal:** continue development and maintenance without a scope freeze. This line refreshes
+dependencies, adds a centralized analyzer baseline, clears every analyzer and compiler warning at
+source, moves the test suite to `Jeninnet.Assertions`, and adds the transport, operations,
+durability, and developer-experience work recorded in the changelog. Existing preview APIs may
+change or be removed; see [MIGRATIONS.md](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
 
-**Remaining after this preview:** collect API feedback; freeze the public surface for `1.0.0`;
+**Remaining after this preview:** collect API feedback; stabilize the public surface for `1.0.0`;
 ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
 `netstandard2.0` client split, `ADR-0011` MQTTnet 5); run the quarterly release audit.
@@ -48,7 +54,7 @@ RabbitMQ/Kafka/Azure Service Bus/AWS/MQTT/HTTP/SignalR transports, contracts, ob
 docs, AOT, and 31 packages. Release gates: 0/0 Debug/Release builds, 28/28 test-assembly runs,
 DocFX 0/0, AOT smoke, 31 packages/29 symbols, and the dispatch benchmark fast set.
 
-**Remaining after this preview:** collect API feedback; freeze the public surface for `1.0.0`;
+**Remaining after this preview:** collect API feedback; stabilize the public surface for `1.0.0`;
 ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
 `netstandard2.0` client split, `ADR-0011` MQTTnet 5); run the quarterly release audit.
@@ -121,7 +127,7 @@ ship compiled EF Core models and schema-registry integration; revisit the deferr
 
 ## Post-preview / 1.0.0 candidates
 
-- [ ] Stabilize and freeze the public surface toward `1.0.0`
+- [ ] Stabilize the public surface toward `1.0.0`
 - [ ] Compiled EF Core models for the durable stores (trimming)
 - [ ] Schema registry integration for contract-first messaging
 - [ ] Post-1.0 sample decision: [ADR-0012](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0012-shared-jeninnet-samples.md) keeps focused samples in their owning repositories and creates `Jeninnet.Samples` only after two cross-product showcases ship.

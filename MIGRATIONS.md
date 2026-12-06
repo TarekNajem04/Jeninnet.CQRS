@@ -1,0 +1,99 @@
+# Migrations and compatibility
+
+This file is the public record of compatibility policy and of every intentional public API change
+that adopters may need to migrate.
+
+## Current policy: pre-1.0 development and maintenance
+
+Until the first official stable **`1.0.0.0`** release:
+
+- Every release is a **development and maintenance release**. There is no scope freeze and no
+  distinction between "maintenance-only" and "feature" previews.
+- New features, packages, and target-framework support may be added at any time.
+- Public APIs may be **added, renamed, changed, split, or removed** without compatibility shims.
+- Source compatibility and binary compatibility between preview packages are **not guaranteed**.
+- Public APIs that exist only to preserve compatibility with an older preview are removed instead
+  of being carried forward.
+- Every intentional rename, removal, or behavior break is recorded in the migration log below with
+  the old shape, the new shape, and the required adopter action.
+
+`1.0.0.0` is the compatibility boundary. Changes made **after** that stable release follow SemVer:
+breaking public changes require a major version, and deprecations receive a migration path.
+
+> Package SemVer is expressed as `1.0.0`; `1.0.0.0` refers to the stable assembly/file version of
+> that first official release.
+
+## Current development line
+
+The current line is `1.0.0-preview.2` plus post-preview development. It contains additive work and
+one compatibility-only removal:
+
+- Added gRPC, NATS JetStream, Redis Streams, and Google Cloud Pub/Sub transports.
+- Added the read-only operations dashboard/API, saga timeline and stuck-saga triage, deterministic
+  schema registry, and distributed scheduler leadership.
+- Certificated AOT/trimming and legacy `netstandard2.0`/`net462` consumers.
+- Removed the unused `EfDeferredStoreOptions` compatibility surface.
+
+## Migration log
+
+| Date | Version | Change | Migration |
+|---|---|---|---|
+| 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.Grpc`. | Add the new package when gRPC messaging is required; no change to existing transports. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.Nats`. | Add the new package when NATS JetStream is required; no change to existing transports. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.Redis`. | Add the new package when Redis Streams is required; no change to existing transports. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.GooglePubSub`. | Add the new package when Google Cloud Pub/Sub is required; no change to existing transports. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Removed `EfDeferredStoreOptions` and the unused `configureStore` parameter from `AddCqrsEfDeferredDelivery`. The option's `MaxAttempts` value was never read. | Remove the second delegate and the `EfDeferredStoreOptions` configuration. If constructing `EfDeferredStore` directly, remove the `IOptions<EfDeferredStoreOptions>` argument. |
+
+### `EfDeferredStoreOptions` removal
+
+Before:
+
+```csharp
+builder.Services.AddCqrsEfDeferredDelivery(
+    db => db.UseSqlite("Data Source=app.db"),
+    store => store.MaxAttempts = 10);
+```
+
+After:
+
+```csharp
+builder.Services.AddCqrsEfDeferredDelivery(
+    db => db.UseSqlite("Data Source=app.db"));
+```
+
+Direct construction before:
+
+```csharp
+var store = new EfDeferredStore(
+    factory,
+    Options.Create(new EfDeferredStoreOptions()),
+    serializer,
+    claimChecks,
+    upgrades);
+```
+
+Direct construction after:
+
+```csharp
+var store = new EfDeferredStore(
+    factory,
+    serializer,
+    claimChecks,
+    upgrades);
+```
+
+The removed options type and parameter had no runtime effect. No other public API removal is
+recorded for this development line.
+
+## Compatibility suppressions
+
+`src/Jeninnet.CQRS/CompatibilitySuppressions.xml` remains because it suppresses **target-framework
+asset-shape** differences for source-linked `TimeProvider`/`ITimer` polyfills. It is not a
+compatibility promise between releases and does not preserve removed preview APIs.
+
+## Recording a future change
+
+Add a row to the migration log whenever a public API is renamed, removed, or changes behavior.
+Include the date, version, old shape, new shape, and the exact adopter action. Before `1.0.0.0`,
+the required action may be "delete the old call"; after `1.0.0.0`, provide a deprecation path and
+follow SemVer.

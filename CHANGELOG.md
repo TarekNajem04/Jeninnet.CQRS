@@ -6,26 +6,58 @@ The format is inspired by Keep a Changelog. `1.0.0-preview.2` is the latest publ
 and is not a stable release declaration. Changes after this preview are tracked under
 `[Unreleased]` until they ship.
 
+**Compatibility policy:** until the first official stable `1.0.0.0` release, every release is a
+development and maintenance snapshot. There is no scope freeze, and public APIs may change or be
+removed without compatibility shims. See [MIGRATIONS.md](MIGRATIONS.md) for the policy and every
+intentional migration. SemVer compatibility begins after `1.0.0.0`.
+
 ---
 
 ## Versions
 
 | Version | Status |
 |---|---|
-| `1.0.0-preview.2` | Current preview, prepared 2026-12-04 |
+| `Unreleased` | Current development and maintenance line |
+| `1.0.0-preview.2` | Base preview, prepared 2026-12-04 |
 | `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
 
 ---
 
+## [Unreleased]
+
+**Status:** Development and maintenance line after `1.0.0-preview.2`. The scope is not frozen;
+additions, changes, and removals are allowed before the first official `1.0.0.0` release.
+
+### Added
+
+- gRPC, NATS JetStream, Redis Streams, and Google Cloud Pub/Sub transports.
+- Read-only operations dashboard/API and saga timeline/stuck-saga triage.
+- Deterministic schema registry with manifest/export and compatibility commands.
+- Distributed scheduler leader election with a `scheduler-leader` health check.
+- AOT/trimming and legacy `netstandard2.0`/`net462` consumer certification.
+- Centralized `GlobalUsings` and a clean analyzer/style inventory with CI info-level format checks.
+
+### Removed
+
+- `EfDeferredStoreOptions` and the unused `configureStore` parameter from
+  `AddCqrsEfDeferredDelivery`; the option was never read. See [MIGRATIONS.md](MIGRATIONS.md).
+
+### Migration
+
+- See [MIGRATIONS.md](MIGRATIONS.md) for the current pre-1.0 compatibility policy and the
+  `EfDeferredStore` migration.
+
+---
+
 ## [1.0.0-preview.2] - 2026-12-04
 
-**Status:** Current preview. Dependency, analyzer, and test-infrastructure maintenance; no new
-feature scope and no breaking source-level changes.
+**Status:** Base preview prepared 2026-12-04. It began as dependency, analyzer, and
+test-infrastructure maintenance; post-release development is tracked under `[Unreleased]`.
 
 ### Dependencies and tooling
 
-- Refreshed the AWS SDK packages: `AWSSDK.S3` 4.1.3.1, `AWSSDK.SimpleNotificationService`
+- Refreshed the AWS SDK packages: `AWSSDK.S3` 4.1.4, `AWSSDK.SimpleNotificationService`
   4.1.0.3, and `AWSSDK.SQS` 4.1.0.3.
 - Moved `Jeninnet.Validation` and `Jeninnet.Validation.Abstractions` to `1.0.0-preview.4`.
 - Added Roslynator 5.0.1 analyzers centrally with `PrivateAssets="all"`; package references stay
