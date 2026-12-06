@@ -78,7 +78,7 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
 
         rows.Reverse();
 
-        return rows.Select(static row => new SagaTimelineEntry(
+        return rows.ConvertAll(static row => new SagaTimelineEntry(
             row.SagaId,
             row.StateType,
             row.TimestampUtc,
@@ -91,7 +91,7 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
             row.IsTimeout,
             row.StepId,
             row.ErrorType,
-            row.ErrorMessage)).ToList();
+            row.ErrorMessage));
     }
 
     private async Task TrimAsync(SagaDbContext db, string stateType, string sagaId, CancellationToken cancellationToken) {

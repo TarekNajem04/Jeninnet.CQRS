@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 internal static class AdminStoreSupport {

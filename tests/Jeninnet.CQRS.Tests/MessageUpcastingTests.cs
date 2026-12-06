@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Text.Json;
-using Jeninnet.CQRS.Versioning;
-
 namespace Jeninnet.CQRS.Tests;
 
 [TestClass]

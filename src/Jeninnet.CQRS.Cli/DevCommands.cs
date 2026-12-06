@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Diagnostics;
-using System.Net;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Starts a loopback-only local development host.</summary>

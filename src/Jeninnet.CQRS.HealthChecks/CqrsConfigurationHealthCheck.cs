@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Configuration;
-
 namespace Jeninnet.CQRS.HealthChecks;
 
 /// <summary>Health check that aggregates the CQRS configuration report.</summary>

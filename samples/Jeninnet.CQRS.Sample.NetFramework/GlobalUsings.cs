@@ -6,4 +6,5 @@
 //
 global using Jeninnet.CQRS;
 global using Jeninnet.CQRS.Interfaces;
+global using Jeninnet.CQRS.Sample.NetFramework;
 global using Microsoft.Extensions.DependencyInjection;

@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Reflection;
-using Jeninnet.CQRS.Interfaces;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>One handler discovered in an application assembly.</summary>

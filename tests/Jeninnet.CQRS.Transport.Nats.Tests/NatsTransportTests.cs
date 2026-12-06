@@ -54,7 +54,7 @@ public sealed class NatsTransportTests : TransportContractTests {
         var prefix = UniquePrefix();
 
         return Task.FromResult<IMessageTransport>(new NatsTransport(
-            Options.Create(CreateOptions(prefix)),
+            Options.Create(CreateOptions()),
             serializer,
             handlers,
             new TransportNamingConvention(prefix)));
@@ -65,7 +65,7 @@ public sealed class NatsTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.NakDelay = TimeSpan.FromSeconds(2);
         options.MaxDeliveryAttempts = 10;
         var namingConvention = new TransportNamingConvention(prefix);
@@ -104,7 +104,7 @@ public sealed class NatsTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         var namingConvention = new TransportNamingConvention(prefix);
         var firstProbe = new TransportProbe();
         var first = new NatsTransport(Options.Create(options), CreateSerializer(), [firstProbe], namingConvention);
@@ -139,7 +139,7 @@ public sealed class NatsTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.MaxDeliveryAttempts = 1;
         options.NakDelay = TimeSpan.FromMilliseconds(50);
         var namingConvention = new TransportNamingConvention(prefix);
@@ -215,7 +215,7 @@ public sealed class NatsTransportTests : TransportContractTests {
         throw new TimeoutException("The dead-letter message was not received.");
     }
 
-    private static NatsTransportOptions CreateOptions(string prefix) {
+    private static NatsTransportOptions CreateOptions() {
         var options = new NatsTransportOptions {
             Url = _url ?? throw new InvalidOperationException("The NATS container is not available."),
             Name = "jeninnet-cqrs-nats-tests",

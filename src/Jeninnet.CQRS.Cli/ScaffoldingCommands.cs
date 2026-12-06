@@ -5,19 +5,19 @@
 // Licensed under the MIT License.
 //
 
-using System.Text.Json;
-using System.Text.RegularExpressions;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Scaffolds commands, queries, endpoints, sagas, and transport tests.</summary>
-public static class ScaffoldingCommands {
+public static partial class ScaffoldingCommands {
     private static readonly JsonSerializerOptions _json = new() {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static readonly Regex _identifier = new("^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
+    [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
+    private static partial Regex IdentifierPattern();
+
+    private static readonly Regex _identifier = IdentifierPattern();
 
     /// <summary>Runs the scaffold command.</summary>
     public static int Run(CliOptions options, TextWriter output, TextWriter error) {
@@ -83,7 +83,7 @@ public static class ScaffoldingCommands {
     }
 
     private static IEnumerable<ScaffoldFile> BuildFiles(string kind, string name, string ns) {
-        var header = "//\n// Copyright (c) Jeninnet.\n// Licensed under the MIT License.\n//\n\n";
+        const string header = "//\n// Copyright (c) Jeninnet.\n// Licensed under the MIT License.\n//\n\n";
 
         return kind switch {
             "command" => [

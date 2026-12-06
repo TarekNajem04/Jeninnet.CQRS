@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Cli;
-
 namespace Jeninnet.CQRS.Cli.Tests;
 
 [TestClass]

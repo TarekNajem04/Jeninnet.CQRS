@@ -59,7 +59,7 @@ public static class MessageSchemaGenerator {
         var names = new HashSet<string>(StringComparer.Ordinal);
 
         foreach(var property in messageType.GetProperties(BindingFlags.Public | BindingFlags.Instance)) {
-            if(property.GetMethod is null || !property.GetMethod.IsPublic || property.GetIndexParameters().Length > 0) {
+            if(property.GetMethod?.IsPublic != true || property.GetIndexParameters().Length > 0) {
                 continue;
             }
 
@@ -77,21 +77,21 @@ public static class MessageSchemaGenerator {
             }
 
             var (required, nullable) = GetPresence(property);
-            var shape = Describe(property.PropertyType);
+            var (jsonType, format, itemJsonType, itemFormat, enumValues) = Describe(property.PropertyType);
 
             properties.Add(new MessageSchemaProperty(
                 name,
-                shape.JsonType,
+                jsonType,
                 required,
                 nullable,
-                shape.Format,
-                shape.ItemJsonType,
-                shape.ItemFormat,
-                shape.EnumValues,
+                format,
+                itemJsonType,
+                itemFormat,
+                enumValues,
                 property.PropertyType.ToString()));
         }
 
-        properties.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.Ordinal));
+        properties.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
 
         return new MessageSchema(
             messageType.FullName ?? messageType.Name,
@@ -163,12 +163,17 @@ public static class MessageSchemaGenerator {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
 
         if(underlying.IsEnum) {
-            var values = Enum.GetValues(underlying)
+            var numbers = Enum.GetValues(underlying)
                 .Cast<object>()
                 .Select(static value => Convert.ToInt64(value, CultureInfo.InvariantCulture))
-                .OrderBy(static value => value)
-                .Select(static value => value.ToString(CultureInfo.InvariantCulture))
                 .ToArray();
+
+            Array.Sort(numbers);
+
+            var values = new string[numbers.Length];
+            for(var index = 0; index < numbers.Length; index++) {
+                values[index] = numbers[index].ToString(CultureInfo.InvariantCulture);
+            }
 
             return ("integer", null, null, null, values);
         }
@@ -243,15 +248,15 @@ public static class MessageSchemaGenerator {
         }
 
         if(TryGetDictionaryValueType(underlying, out var valueType)) {
-            var value = Describe(valueType);
+            var (jsonType, format, _, _, _) = Describe(valueType);
 
-            return ("object", null, value.JsonType, value.Format, null);
+            return ("object", null, jsonType, format, null);
         }
 
         if(TryGetEnumerableItemType(underlying, out var itemType)) {
-            var item = Describe(itemType);
+            var (jsonType, format, _, _, _) = Describe(itemType);
 
-            return ("array", null, item.JsonType, item.Format, null);
+            return ("array", null, jsonType, format, null);
         }
 
         return ("object", null, null, null, null);

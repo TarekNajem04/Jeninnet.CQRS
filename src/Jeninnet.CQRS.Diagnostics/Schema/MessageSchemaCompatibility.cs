@@ -177,16 +177,16 @@ public static class MessageSchemaCompatibility {
     }
 
     private static int CompareChanges(MessageSchemaChange left, MessageSchemaChange right) {
-        var result = string.Compare(left.MessageType, right.MessageType, StringComparison.Ordinal);
+        var result = string.CompareOrdinal(left.MessageType, right.MessageType);
         if(result != 0) {
             return result;
         }
 
-        result = string.Compare(left.Property ?? string.Empty, right.Property ?? string.Empty, StringComparison.Ordinal);
+        result = string.CompareOrdinal(left.Property ?? string.Empty, right.Property ?? string.Empty);
         if(result != 0) {
             return result;
         }
 
-        return string.Compare(left.Kind, right.Kind, StringComparison.Ordinal);
+        return string.CompareOrdinal(left.Kind, right.Kind);
     }
 }

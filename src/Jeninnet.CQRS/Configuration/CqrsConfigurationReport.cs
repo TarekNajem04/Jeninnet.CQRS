@@ -99,10 +99,17 @@ public sealed class CqrsConfigurationException(ICqrsConfigurationReport report)
 }
 
 /// <summary>Redacts secrets and connection-string fragments from diagnostic text.</summary>
-public static class CqrsConfigurationRedaction {
-    private static readonly System.Text.RegularExpressions.Regex _secretPattern = new(
+public static partial class CqrsConfigurationRedaction {
+#if NET7_0_OR_GREATER
+    [GeneratedRegex(@"(?i)(password|pwd|secret|token|api[-_]?key|connection\s*string)\s*=\s*[^;,\s]+", RegexOptions.Compiled)]
+    private static partial Regex SecretPattern();
+
+    private static readonly Regex _secretPattern = SecretPattern();
+#else
+    private static readonly Regex _secretPattern = new(
         @"(?i)(password|pwd|secret|token|api[-_]?key|connection\s*string)\s*=\s*[^;,\s]+",
-        System.Text.RegularExpressions.RegexOptions.Compiled);
+        RegexOptions.Compiled);
+#endif
 
     /// <summary>Replaces sensitive assignment values with <c>***</c>.</summary>
     public static string Redact(string value) {

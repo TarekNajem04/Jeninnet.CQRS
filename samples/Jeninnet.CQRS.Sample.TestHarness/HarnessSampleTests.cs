@@ -9,15 +9,17 @@ namespace Jeninnet.CQRS.Sample.TestHarness;
 
 [TestClass]
 public sealed class HarnessSampleTests {
+    public TestContext? TestContext { get; set; }
+
     [TestMethod]
-    public async Task Handler_And_Cascading_Dispatches_Are_Tracked() {
+    public async Task Handler_And_Cascading_Dispatches_Are_TrackedAsync() {
         var services = CreateServices();
         services.AddTransient<ICommandHandler<PlaceOrder, string>, PlaceOrderHandler>();
         services.AddTransient<ICommandHandler<ReserveStock, string>, ReserveStockHandler>();
         services.AddCqrsTestHarness();
 
         await using var host = await services.BuildCqrsTestHostAsync().ConfigureAwait(false);
-        var orderId = await host.InvokeAndWaitAsync<PlaceOrder, string>(new PlaceOrder("order-1")).ConfigureAwait(false);
+        var orderId = await host.InvokeAndWaitAsync<PlaceOrder, string>(new PlaceOrder("order-1"), TestContext!.CancellationToken).ConfigureAwait(false);
 
         MSTestAssertions.That(() => orderId.Should().Be("order-1"));
         MSTestAssertions.That(() => host.Consumed.Single<PlaceOrder>().Id.Should().Be("order-1"));
@@ -25,14 +27,14 @@ public sealed class HarnessSampleTests {
     }
 
     [TestMethod]
-    public async Task Saga_Transitions_And_Follow_Ups_Are_Tracked() {
+    public async Task Saga_Transitions_And_Follow_Ups_Are_TrackedAsync() {
         var services = CreateServices();
         services.AddCqrsTestHarness();
 
         await using var host = await services.BuildCqrsTestHostAsync().ConfigureAwait(false);
         using var saga = host.CreateSagaHarness<SampleSagaState, SampleStarted>(new SampleSaga());
 
-        var result = await saga.When(new SampleStarted("saga-1")).ConfigureAwait(false);
+        var result = await saga.When(new SampleStarted("saga-1"), TestContext!.CancellationToken).ConfigureAwait(false);
 
         result.ShouldHaveTransitionedTo("Completed");
         result.ShouldHavePublished<SampleFollowUp>(message => message.Id == "saga-1");

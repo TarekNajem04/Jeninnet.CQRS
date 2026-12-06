@@ -5,6 +5,4 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Cli;
-
 return CliRunner.Run(args, Console.Out, Console.Error);

@@ -16,6 +16,7 @@ global using Jeninnet.CQRS.RoutingSlips;
 global using Jeninnet.CQRS.Sagas;
 global using Jeninnet.CQRS.Sagas.Contracts;
 global using Jeninnet.CQRS.Sagas.EntityFrameworkCore;
+global using Jeninnet.CQRS.Sagas.EntityFrameworkCore.Administration;
 global using Jeninnet.CQRS.Sagas.EntityFrameworkCore.Extensions;
 global using Jeninnet.CQRS.Sagas.Extensions;
 global using Jeninnet.CQRS.Serialization;

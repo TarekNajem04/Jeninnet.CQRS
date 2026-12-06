@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Reflection;
-using Jeninnet.CQRS.Diagnostics;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Loads the optional application-provided diagnostics provider.</summary>
@@ -21,9 +18,9 @@ public static class ApplicationDiagnostics {
         error = null;
 
         var providerType = inspection.Types
-            .Where(static type => type is { IsClass: true, IsAbstract: false })
-            .Where(static type => type.IsPublic || type.IsNestedPublic)
-            .Where(static type => typeof(ICqrsApplicationDiagnostics).IsAssignableFrom(type))
+            .Where(static type => type is { IsClass: true, IsAbstract: false } &&
+                                  (type.IsPublic || type.IsNestedPublic) &&
+                                  typeof(ICqrsApplicationDiagnostics).IsAssignableFrom(type))
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
             .FirstOrDefault();
 
@@ -47,9 +44,9 @@ public static class ApplicationDiagnostics {
         error = null;
 
         var providerType = inspection.Types
-            .Where(static type => type is { IsClass: true, IsAbstract: false })
-            .Where(static type => type.IsPublic || type.IsNestedPublic)
-            .Where(static type => typeof(ICqrsRoutingDiagnostics).IsAssignableFrom(type))
+            .Where(static type => type is { IsClass: true, IsAbstract: false } &&
+                                  (type.IsPublic || type.IsNestedPublic) &&
+                                  typeof(ICqrsRoutingDiagnostics).IsAssignableFrom(type))
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
             .FirstOrDefault();
 

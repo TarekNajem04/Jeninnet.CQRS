@@ -5,12 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Text.Json;
-using Jeninnet.CQRS.Cli;
-using Jeninnet.CQRS.Configuration;
-using Jeninnet.CQRS.Diagnostics;
-using Jeninnet.CQRS.Interfaces;
-
 namespace Jeninnet.CQRS.Cli.Tests;
 
 [TestClass]

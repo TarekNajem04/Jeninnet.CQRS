@@ -5,12 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Runtime.InteropServices;
-using System.Text.Json;
-using Jeninnet.CQRS.Configuration;
-using Jeninnet.CQRS.Diagnostics;
-using Jeninnet.CQRS.Versioning;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Runs the CLI commands.</summary>
@@ -467,7 +461,7 @@ public static class CliRunner {
             output.WriteLine($"runtime: {RuntimeInformation.FrameworkDescription}");
             output.WriteLine($"os: {RuntimeInformation.OSDescription}");
             output.WriteLine($"cwd: {Directory.GetCurrentDirectory()}");
-            output.WriteLine($"assembly: {(options.AssemblyPath ?? "(not supplied)")}");
+            output.WriteLine($"assembly: {options.AssemblyPath ?? "(not supplied)"}");
             output.WriteLine($"assembly-exists: {assemblyExists}");
             output.WriteLine(variables.Count == 0
                 ? "env: no JENINNET_CQRS_* variables"
@@ -504,9 +498,9 @@ public static class CliRunner {
         var warnings = new List<string>();
 
         foreach(var type in inspection.Types
-            .Where(static type => type is { IsClass: true, IsAbstract: false })
-            .Where(static type => type.IsPublic || type.IsNestedPublic)
-            .Where(static type => typeof(IMessageUpcaster).IsAssignableFrom(type))) {
+            .Where(static type => type is { IsClass: true, IsAbstract: false } &&
+                                  (type.IsPublic || type.IsNestedPublic) &&
+                                  typeof(IMessageUpcaster).IsAssignableFrom(type))) {
             try {
                 upcasters.Add((IMessageUpcaster)Activator.CreateInstance(type)!);
             }

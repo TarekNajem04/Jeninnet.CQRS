@@ -53,7 +53,7 @@ internal sealed class SagaRecordingBroker : ICqrsBroker {
     IAsyncEnumerable<TItem> IQueryDispatcher.StreamAsync<TQuery, TItem>(TQuery query, CancellationToken cancellationToken) {
         Add(query);
 
-        return Empty<TItem>();
+        return EmptyAsync<TItem>();
     }
 
     /// <inheritdoc />
@@ -94,7 +94,7 @@ internal sealed class SagaRecordingBroker : ICqrsBroker {
         }
     }
 
-    private static async IAsyncEnumerable<TItem> Empty<TItem>() {
+    private static async IAsyncEnumerable<TItem> EmptyAsync<TItem>() {
         await Task.CompletedTask.ConfigureAwait(false);
 
         yield break;

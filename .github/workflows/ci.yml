@@ -90,7 +90,7 @@ jobs:
         run: dotnet build Jeninnet.CQRS.slnx --configuration Debug --no-restore
 
       - name: Verify formatting
-        run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore
+        run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore --severity info
 
   legacy-consumer:
 
@@ -148,7 +148,7 @@ jobs:
         run: dotnet restore Jeninnet.CQRS.slnx
 
       - name: Verify formatting
-        run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore
+        run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore --severity info
 
   build-and-test:
 

@@ -5,18 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Runtime.CompilerServices;
-using Jeninnet.CQRS.Observers;
-using Jeninnet.CQRS.Recurring;
-using Jeninnet.CQRS.Sagas;
-using Jeninnet.CQRS.Scheduling;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-
 namespace Jeninnet.CQRS.Testing;
 
 /// <summary>
@@ -295,13 +283,13 @@ internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsum
     private int _inflight;
     private DateTimeOffset _lastActivity = DateTimeOffset.UtcNow;
 
-    public IReadOnlyList<HarnessMessageRecord> Sent { get { lock(_gate) return _sent.ToArray(); } }
-    public IReadOnlyList<HarnessMessageRecord> Published { get { lock(_gate) return _published.ToArray(); } }
-    public IReadOnlyList<HarnessMessageRecord> Consumed { get { lock(_gate) return _consumed.ToArray(); } }
-    public IReadOnlyList<HarnessMessageRecord> Scheduled { get { lock(_gate) return _scheduled.ToArray(); } }
-    public IReadOnlyList<HarnessMessageRecord> Sagas { get { lock(_gate) return _sagas.ToArray(); } }
+    public IReadOnlyList<HarnessMessageRecord> Sent { get { lock(_gate) { return _sent.ToArray(); } } }
+    public IReadOnlyList<HarnessMessageRecord> Published { get { lock(_gate) { return _published.ToArray(); } } }
+    public IReadOnlyList<HarnessMessageRecord> Consumed { get { lock(_gate) { return _consumed.ToArray(); } } }
+    public IReadOnlyList<HarnessMessageRecord> Scheduled { get { lock(_gate) { return _scheduled.ToArray(); } } }
+    public IReadOnlyList<HarnessMessageRecord> Sagas { get { lock(_gate) { return _sagas.ToArray(); } } }
     public int Inflight => Volatile.Read(ref _inflight);
-    public DateTimeOffset LastActivity { get { lock(_gate) return _lastActivity; } }
+    public DateTimeOffset LastActivity { get { lock(_gate) { return _lastActivity; } } }
 
     public void MarkActivity() {
         lock(_gate) {
@@ -442,7 +430,6 @@ internal sealed class RecordingMessageScheduler(IMessageScheduler inner, Harness
 }
 
 internal sealed class CqrsTestHarness : ICqrsTestHarness {
-    private readonly IServiceProvider _provider;
     private readonly bool _ownsProvider;
     private readonly HarnessRecorder _recorder;
     private readonly CqrsTestHarnessOptions _options;
@@ -450,7 +437,7 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
     private readonly TestCqrsBroker? _recordingBroker;
 
     public CqrsTestHarness(IServiceProvider provider, bool ownsProvider = true) {
-        _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+        Services = provider ?? throw new ArgumentNullException(nameof(provider));
         _ownsProvider = ownsProvider;
         _recorder = provider.GetRequiredService<HarnessRecorder>();
         _options = provider.GetService<CqrsTestHarnessOptions>() ?? new CqrsTestHarnessOptions();
@@ -458,7 +445,7 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
         _recordingBroker = _broker as TestCqrsBroker;
     }
 
-    public IServiceProvider Services => _provider;
+    public IServiceProvider Services { get; }
     public HarnessMessageCollection Sent => new(_recorder.Sent);
     public HarnessMessageCollection Scheduled => new(_recorder.Scheduled);
     public HarnessMessageCollection Sagas => new(_recorder.Sagas);
@@ -490,7 +477,7 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
         }
     }
 
-    public T GetRequiredService<T>() where T : notnull => _provider.GetRequiredService<T>();
+    public T GetRequiredService<T>() where T : notnull => Services.GetRequiredService<T>();
 
     public Task<TResult> InvokeAsync<TCommand, TResult>(TCommand command, CancellationToken cancellationToken = default) where TCommand : ICommand<TResult> {
         return _broker.DispatchAsync<TCommand, TResult>(command, cancellationToken);
@@ -558,7 +545,7 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
     }
 
     public ValueTask DisposeAsync() {
-        if(_ownsProvider && _provider is IAsyncDisposable disposable) {
+        if(_ownsProvider && Services is IAsyncDisposable disposable) {
             return disposable.DisposeAsync();
         }
 

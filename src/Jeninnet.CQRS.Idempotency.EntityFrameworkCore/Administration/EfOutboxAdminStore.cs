@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-using Microsoft.EntityFrameworkCore;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 /// <summary>EF Core admin operations for outbox rows.</summary>

@@ -31,6 +31,10 @@ namespace System.Runtime.CompilerServices {
 }
 
 namespace System.Diagnostics.CodeAnalysis {
+    /// <summary>Specifies that a parameter accepts a null value even when its type does not allow it.</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue, Inherited = false)]
+    internal sealed class AllowNullAttribute : Attribute;
+
     /// <summary>Specifies that a parameter must not be null even when its type allows it.</summary>
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue, Inherited = false)]
     internal sealed class DisallowNullAttribute : Attribute;

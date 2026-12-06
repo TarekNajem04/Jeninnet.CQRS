@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Administration;
 
 /// <summary>Registers EF Core saga admin operations.</summary>

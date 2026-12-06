@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 /// <summary>Registers EF Core admin stores for outbox, dead-letter, and deferred rows.</summary>

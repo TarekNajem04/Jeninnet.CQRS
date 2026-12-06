@@ -4,10 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Text.Json;
-using Jeninnet.CQRS.Diagnostics.Schema;
-using Jeninnet.CQRS.Schema;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Schema manifest export and compatibility commands.</summary>

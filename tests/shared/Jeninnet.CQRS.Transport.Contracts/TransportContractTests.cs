@@ -17,7 +17,6 @@ namespace Jeninnet.CQRS.Transport.Contracts;
 /// new messages. Broker-specific behavior (confirms, reconnects, offsets) belongs to the broker
 /// package's own tests.
 /// </remarks>
-[TestClass]
 public abstract class TransportContractTests {
     /// <summary>Gets or sets the MSTest context (used for cancellation).</summary>
     public TestContext? TestContext { get; set; }

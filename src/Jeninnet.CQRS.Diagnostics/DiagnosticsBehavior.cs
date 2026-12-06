@@ -45,9 +45,7 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse>(IOptions<CqrsDiagno
                 ])
             : null;
 
-        if(activity is not null) {
-            activity.SetTag(CqrsDiagnosticNames.CORRELATION_ID_TAG, activity.Id);
-        }
+        activity?.SetTag(CqrsDiagnosticNames.CORRELATION_ID_TAG, activity.Id);
 
         try {
             var response = await next(request, cancellationToken).ConfigureAwait(false);

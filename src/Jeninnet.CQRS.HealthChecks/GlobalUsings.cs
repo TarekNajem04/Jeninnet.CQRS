@@ -6,6 +6,7 @@
 //
 global using System.Collections.Generic;
 global using System.Diagnostics.CodeAnalysis;
+global using Jeninnet.CQRS.Configuration;
 global using Jeninnet.CQRS.DeferredDelivery;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Outbox;

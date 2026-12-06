@@ -5,12 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Notifications;
-using Jeninnet.CQRS.Recurring;
-using Jeninnet.CQRS.Sagas;
-using Jeninnet.CQRS.Scheduling;
-using Jeninnet.CQRS.Transports;
-
 namespace Jeninnet.CQRS.Tests;
 
 [TestClass]

@@ -5,11 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Jeninnet.CQRS.Administration;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Durable-store admin commands.</summary>

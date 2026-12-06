@@ -5,16 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Text.Json;
-using Jeninnet.CQRS;
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.DeferredDelivery;
-using Jeninnet.CQRS.Extensions;
-using Jeninnet.CQRS.Interfaces;
-using Jeninnet.CQRS.Sample.DevHost;
-using Jeninnet.CQRS.Testing;
-using Jeninnet.CQRS.Transports;
-
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://127.0.0.1:5088");
 

@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Sample.NetFramework;
-
 var services = new ServiceCollection();
 services.AddSingleton<ICqrsBroker, CqrsBroker>();
 services.AddSingleton<ICommandDispatcher, CommandDispatcher>();

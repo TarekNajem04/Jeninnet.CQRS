@@ -7,6 +7,7 @@
 global using System.Diagnostics.CodeAnalysis;
 global using System.Text;
 global using System.Text.Json;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.ClaimCheck;
 global using Jeninnet.CQRS.DeadLetters;
 global using Jeninnet.CQRS.DeferredDelivery;

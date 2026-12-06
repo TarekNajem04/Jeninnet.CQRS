@@ -5,17 +5,10 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Scheduling;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Jeninnet.CQRS.Diagnostics;
 
 /// <summary>Registration diagnostics over a service-collection snapshot.</summary>
 public sealed class CqrsRegistrationDiagnostics : ICqrsRegistrationDiagnostics {
-    private readonly IReadOnlyList<CqrsHandlerRegistration> _handlers;
-
     /// <summary>Initializes diagnostics over the supplied registrations.</summary>
     public CqrsRegistrationDiagnostics(IEnumerable<ServiceDescriptor> descriptors) {
         Guard.NotNull(descriptors);
@@ -38,24 +31,24 @@ public sealed class CqrsRegistrationDiagnostics : ICqrsRegistrationDiagnostics {
                 descriptor.ServiceType.ContainsGenericParameters || handlerType.ContainsGenericParameters));
         }
 
-        _handlers = handlers;
+        Handlers = handlers;
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<CqrsHandlerRegistration> Handlers => _handlers;
+    public IReadOnlyList<CqrsHandlerRegistration> Handlers { get; }
 
     /// <inheritdoc />
     public IReadOnlyList<CqrsHandlerRegistration> HandlersFor(Type messageType) {
         Guard.NotNull(messageType);
 
-        return [.. _handlers.Where(handler => string.Equals(handler.MessageType, messageType.Name, StringComparison.Ordinal))];
+        return [.. Handlers.Where(handler => string.Equals(handler.MessageType, messageType.Name, StringComparison.Ordinal))];
     }
 
     /// <inheritdoc />
     public CqrsHandlerMatch Explain(Type candidateType) {
         Guard.NotNull(candidateType);
 
-        var matches = _handlers
+        var matches = Handlers
             .Where(handler => string.Equals(handler.HandlerType, candidateType.Name, StringComparison.Ordinal))
             .ToList();
 
@@ -160,7 +153,7 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
             .OrderBy(static name => name, StringComparer.Ordinal)
             .ToList();
 
-        var routes = messageTypes.Select(ExplainRouting).ToList();
+        var routes = messageTypes.ConvertAll(ExplainRouting);
         return new CqrsTopologySummary(_registrations.Handlers, routes, _components, _outboxEnrolled);
     }
 
@@ -233,7 +226,6 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
 
         return [.. components.Distinct(StringComparer.Ordinal).OrderBy(static name => name, StringComparer.Ordinal)];
     }
-
 }
 
 /// <summary>Registers routing diagnostics over a service-collection snapshot.</summary>

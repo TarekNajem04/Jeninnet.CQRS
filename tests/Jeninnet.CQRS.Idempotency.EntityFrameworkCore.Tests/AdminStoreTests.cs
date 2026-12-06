@@ -5,10 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-using Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
-using Microsoft.EntityFrameworkCore;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
 [TestClass]

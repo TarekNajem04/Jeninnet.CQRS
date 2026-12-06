@@ -125,7 +125,7 @@ public sealed class ConsumerInboxTests {
                 current.EnableMeasurementEvents(instrument);
             }
         };
-        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, state) => {
+        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) => {
             if(instrument.Name != InboxDiagnosticNames.Duplicates) {
                 return;
             }

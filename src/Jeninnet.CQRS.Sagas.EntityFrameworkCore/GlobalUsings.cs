@@ -4,6 +4,7 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+global using System.Text;
 global using System.Text.Json;
 global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Extensions;

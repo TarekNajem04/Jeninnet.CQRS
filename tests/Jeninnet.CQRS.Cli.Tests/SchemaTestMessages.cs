@@ -4,8 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using Jeninnet.CQRS;
-
 namespace Jeninnet.CQRS.Cli.Tests;
 
 /// <summary>A message used by the schema generator and compatibility tests.</summary>

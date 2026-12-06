@@ -5,28 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Jeninnet.Assertions;
-using Jeninnet.Assertions.MSTest;
-using Jeninnet.CQRS.Extensions;
-using Jeninnet.CQRS.Interfaces;
-using Jeninnet.CQRS.Sample.ValidationShowcase;
-using Jeninnet.CQRS.Validation;
-using Jeninnet.CQRS.Validation.Extensions;
-using Jeninnet.Validation;
-using Jeninnet.Validation.Abstractions;
-using Jeninnet.Validation.AspNetCore;
-using Jeninnet.Validation.ClientRules;
-using Jeninnet.Validation.JsonSchema;
-using Jeninnet.Validation.Metadata;
-using Jeninnet.Validation.OpenApi;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:0");
 
@@ -123,9 +101,9 @@ try {
     var previousCulture = CultureInfo.CurrentUICulture;
     try {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-        var en = await CaptureMessage(broker).ConfigureAwait(false);
+        var en = await CaptureMessageAsync(broker).ConfigureAwait(false);
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ar");
-        var ar = await CaptureMessage(broker).ConfigureAwait(false);
+        var ar = await CaptureMessageAsync(broker).ConfigureAwait(false);
         Console.WriteLine($"[4/5] Localized messages: en='{en}' ar='{ar}'");
         MSTestAssertions.That(() => en.Should().NotBe(ar));
     }
@@ -160,7 +138,7 @@ finally {
     await app.StopAsync().ConfigureAwait(false);
 }
 
-static async Task<string> CaptureMessage(ICqrsBroker broker) {
+static async Task<string> CaptureMessageAsync(ICqrsBroker broker) {
     try {
         await broker.DispatchAsync<CreateOrderCommand, string>(
             new CreateOrderCommand("", "user@example.com", 1, new AddressDto("Main", "Geleen"), [new OrderLineDto("SKU-1", 1)]),
@@ -186,12 +164,12 @@ namespace Jeninnet.CQRS.Sample.ValidationShowcase {
     }
 
     public sealed class CreateOrderCommandValidator : IValidator<CreateOrderCommand>, ISyncValidator<CreateOrderCommand>, IAsyncValidator<CreateOrderCommand>, IValidationDescriptorProvider {
-        private static readonly IValidationDescriptor Descriptor = new CreateOrderCommandDescriptorProvider().Describe();
+        private static readonly IValidationDescriptor _descriptor = new CreateOrderCommandDescriptorProvider().Describe();
         private readonly IUserNameStore _store;
 
         public CreateOrderCommandValidator(IUserNameStore store) => _store = store;
 
-        public IValidationDescriptor Describe() => Descriptor;
+        public IValidationDescriptor Describe() => _descriptor;
 
         public ValidationResult Validate(CreateOrderCommand request) => ValidateCore(request);
         public ValidationResult Validate(CreateOrderCommand request, IEnumerable<string>? ruleSets) => Validate(request);
@@ -252,9 +230,7 @@ namespace Jeninnet.CQRS.Sample.ValidationShowcase {
 
         private static ValidationResult ToResult(List<ValidationError> errors) {
             var collector = new ValidationErrorCollector();
-            foreach(var e in errors) {
-                collector.Add(e);
-            }
+            collector.AddRange(errors);
 
             return ValidationResult.FromErrors(collector);
         }

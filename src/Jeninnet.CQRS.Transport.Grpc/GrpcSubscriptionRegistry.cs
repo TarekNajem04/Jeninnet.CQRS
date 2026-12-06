@@ -24,6 +24,11 @@ internal sealed class GrpcSubscriptionRegistry {
             key,
             static _ => new ConcurrentDictionary<string, GrpcSubscriber>(StringComparer.Ordinal));
         var subscriber = new GrpcSubscriber(subscriberId, stream);
+
+        if(subscribers.TryRemove(subscriberId, out var previous)) {
+            previous.Dispose();
+        }
+
         subscribers[subscriberId] = subscriber;
 
         return subscriber;
@@ -34,8 +39,9 @@ internal sealed class GrpcSubscriptionRegistry {
         Guard.NotNullOrWhiteSpace(key);
         Guard.NotNull(subscriber);
 
-        if(_subscriptions.TryGetValue(key, out var subscribers)) {
-            subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(subscriber.SubscriberId, subscriber));
+        if(_subscriptions.TryGetValue(key, out var subscribers) &&
+           subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(subscriber.SubscriberId, subscriber))) {
+            subscriber.Dispose();
         }
     }
 
@@ -61,8 +67,9 @@ internal sealed class GrpcSubscriptionRegistry {
         for(var index = 0; index < snapshot.Length; index++) {
             if(results[index]) {
                 delivered++;
-            } else if(!cancellationToken.IsCancellationRequested) {
-                subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(snapshot[index].SubscriberId, snapshot[index]));
+            } else if(!cancellationToken.IsCancellationRequested &&
+                      subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(snapshot[index].SubscriberId, snapshot[index]))) {
+                snapshot[index].Dispose();
             }
         }
 
@@ -88,8 +95,9 @@ internal sealed class GrpcSubscriptionRegistry {
                 return true;
             }
 
-            if(!cancellationToken.IsCancellationRequested) {
-                subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(subscriber.SubscriberId, subscriber));
+            if(!cancellationToken.IsCancellationRequested &&
+               subscribers.TryRemove(new KeyValuePair<string, GrpcSubscriber>(subscriber.SubscriberId, subscriber))) {
+                subscriber.Dispose();
             }
         }
 
@@ -98,9 +106,10 @@ internal sealed class GrpcSubscriptionRegistry {
 }
 
 /// <summary>One active server-streaming subscriber.</summary>
-internal sealed class GrpcSubscriber {
+internal sealed class GrpcSubscriber : IDisposable {
     private readonly IServerStreamWriter<TransportMessage> _stream;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private int _disposed;
 
     public GrpcSubscriber(string subscriberId, IServerStreamWriter<TransportMessage> stream) {
         SubscriberId = subscriberId ?? throw new ArgumentNullException(nameof(subscriberId));
@@ -115,14 +124,28 @@ internal sealed class GrpcSubscriber {
         return await TryWriteAsync(new TransportMessage { Envelope = request }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public void Dispose() {
+        if(Interlocked.Exchange(ref _disposed, 1) == 0) {
+            _gate.Dispose();
+        }
+    }
+
     public Task<bool> TryWriteAckAsync(CancellationToken cancellationToken) =>
         TryWriteAsync(new TransportMessage { Subscribed = true }, cancellationToken);
 
     private async Task<bool> TryWriteAsync(TransportMessage message, CancellationToken cancellationToken) {
+        if(Volatile.Read(ref _disposed) != 0) {
+            return false;
+        }
+
         try {
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) {
+            return false;
+        }
+        catch(ObjectDisposedException) {
             return false;
         }
 
@@ -131,12 +154,16 @@ internal sealed class GrpcSubscriber {
 
             return true;
         }
+        catch(ObjectDisposedException) {
+            return false;
+        }
         catch(Exception) {
             return false;
         }
         finally {
-            _gate.Release();
+            if(Volatile.Read(ref _disposed) == 0) {
+                _gate.Release();
+            }
         }
     }
-
 }

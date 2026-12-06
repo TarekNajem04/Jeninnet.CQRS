@@ -11,7 +11,6 @@ namespace Jeninnet.CQRS.Sagas.Contracts;
 /// EF Core suites derive from it; the store implementation is supplied by
 /// <see cref="CreateRepository"/>.
 /// </summary>
-[TestClass]
 public abstract class SagaRepositoryContractTests {
     /// <summary>Gets or sets the MSTest context (used for cancellation).</summary>
     public TestContext? TestContext { get; set; }

@@ -54,7 +54,7 @@ public static class MessageSchemaJsonSchema {
             definitions.Add((name, BuildSchema(message)));
         }
 
-        definitions.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.Ordinal));
+        definitions.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
 
         return definitions;
     }
@@ -64,11 +64,11 @@ public static class MessageSchemaJsonSchema {
         var required = new List<string>();
 
         foreach(var property in message.Properties.OrderBy(static item => item.Name, StringComparer.Ordinal)) {
-            var schema = new JsonObject();
-
-            schema["type"] = property.Nullable
-                ? new JsonArray(property.JsonType, "null")
-                : property.JsonType;
+            var schema = new JsonObject {
+                ["type"] = property.Nullable
+                    ? new JsonArray(property.JsonType, "null")
+                    : property.JsonType,
+            };
 
             if(!string.IsNullOrWhiteSpace(property.Format)) {
                 schema["format"] = property.Format;

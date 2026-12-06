@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Loads the optional application-provided admin store provider.</summary>
@@ -17,9 +15,9 @@ public static class ApplicationAdminStores {
         error = null;
 
         var providerType = inspection.Types
-            .Where(static type => type is { IsClass: true, IsAbstract: false })
-            .Where(static type => type.IsPublic || type.IsNestedPublic)
-            .Where(static type => typeof(ICqrsAdminStoreProvider).IsAssignableFrom(type))
+            .Where(static type => type is { IsClass: true, IsAbstract: false } &&
+                                  (type.IsPublic || type.IsNestedPublic) &&
+                                  typeof(ICqrsAdminStoreProvider).IsAssignableFrom(type))
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
             .FirstOrDefault();
 

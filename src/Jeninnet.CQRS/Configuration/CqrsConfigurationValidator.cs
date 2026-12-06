@@ -5,17 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.DeferredDelivery;
-using Jeninnet.CQRS.Interfaces;
-using Jeninnet.CQRS.Outbox;
-using Jeninnet.CQRS.Scheduling;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-
 namespace Jeninnet.CQRS.Configuration;
 
 /// <summary>Validates the built service registrations for common configuration failures.</summary>
@@ -45,7 +34,7 @@ public sealed class CqrsConfigurationValidator(
                 "Call AddCqrsMessageSerialization() or register a serializer."));
         }
 
-        CheckHandlers(services, findings);
+        CheckHandlers(findings);
         CheckOptions(findings);
 
         if(hasTransport && !hasSerializer) {
@@ -66,7 +55,7 @@ public sealed class CqrsConfigurationValidator(
         return new CqrsConfigurationReport(findings);
     }
 
-    private void CheckHandlers(HashSet<Type> services, List<CqrsConfigurationFinding> findings) {
+    private void CheckHandlers(List<CqrsConfigurationFinding> findings) {
         var handlers = _descriptors
             .Select(static (descriptor, index) => (Descriptor: descriptor, Contract: HandlerContractOf(descriptor.ServiceType), Index: index))
             .Where(static item => item.Contract is not null)
@@ -96,23 +85,23 @@ public sealed class CqrsConfigurationValidator(
             }
         }
 
-        foreach(var item in handlers.Where(static item => item.Contract!.Value.OpenGeneric)) {
+        foreach(var (descriptor, _, _) in handlers.Where(static item => item.Contract!.Value.OpenGeneric)) {
             findings.Add(new CqrsConfigurationFinding("CFG033", CqrsConfigurationSeverity.Warning, "handlers",
-                $"Handler '{item.Descriptor.ServiceType.Name}' is an open generic registration.", "Close the registration with a request type."));
+                $"Handler '{descriptor.ServiceType.Name}' is an open generic registration.", "Close the registration with a request type."));
         }
 
         using var scope = _provider.CreateScope();
-        foreach(var item in handlers.Where(static item => !item.Contract!.Value.OpenGeneric)) {
+        foreach(var (descriptor, _, _) in handlers.Where(static item => !item.Contract!.Value.OpenGeneric)) {
             try {
-                if(scope.ServiceProvider.GetService(item.Descriptor.ServiceType) is null) {
+                if(scope.ServiceProvider.GetService(descriptor.ServiceType) is null) {
                     findings.Add(new CqrsConfigurationFinding("CFG034", CqrsConfigurationSeverity.Error, "handlers",
-                        $"Handler '{item.Descriptor.ServiceType.Name}' cannot be resolved.",
+                        $"Handler '{descriptor.ServiceType.Name}' cannot be resolved.",
                         "Check its constructor dependencies and lifetime."));
                 }
             }
             catch(Exception exception) {
                 findings.Add(new CqrsConfigurationFinding("CFG035", CqrsConfigurationSeverity.Error, "handlers",
-                    $"Handler '{item.Descriptor.ServiceType.Name}' failed to resolve: {exception.Message}",
+                    $"Handler '{descriptor.ServiceType.Name}' failed to resolve: {exception.Message}",
                     "Fix the constructor dependency chain."));
             }
         }

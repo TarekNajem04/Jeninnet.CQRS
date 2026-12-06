@@ -14,7 +14,7 @@ internal static class Guard {
     /// <summary>Throws <see cref="ArgumentNullException"/> when <paramref name="value"/> is null.</summary>
     /// <param name="value">The value to check.</param>
     /// <param name="parameterName">Captured automatically at the call site.</param>
-    public static void NotNull([System.Diagnostics.CodeAnalysis.NotNull] object? value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string? parameterName = null) {
+    public static void NotNull([System.Diagnostics.CodeAnalysis.AllowNull, System.Diagnostics.CodeAnalysis.NotNull] object value, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(value))] string? parameterName = null) {
 #if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(value, parameterName);
 #else

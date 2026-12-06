@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Configuration;
-
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Loads an optional application-provided configuration report.</summary>
@@ -17,9 +15,9 @@ public static class ApplicationConfiguration {
         error = null;
 
         var providerType = inspection.Types
-            .Where(static type => type is { IsClass: true, IsAbstract: false })
-            .Where(static type => type.IsPublic || type.IsNestedPublic)
-            .Where(static type => typeof(ICqrsConfigurationReportProvider).IsAssignableFrom(type))
+            .Where(static type => type is { IsClass: true, IsAbstract: false } &&
+                                  (type.IsPublic || type.IsNestedPublic) &&
+                                  typeof(ICqrsConfigurationReportProvider).IsAssignableFrom(type))
             .OrderBy(static type => type.FullName, StringComparer.Ordinal)
             .FirstOrDefault();
 

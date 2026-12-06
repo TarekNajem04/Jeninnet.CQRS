@@ -5,18 +5,13 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-using Microsoft.EntityFrameworkCore;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 /// <summary>EF Core admin operations for dead letters.</summary>
 public sealed class EfDeadLetterAdminStore(
     IDbContextFactory<IdempotencyDbContext> contextFactory,
-    TimeProvider clock,
     IServiceProvider services) : IDeadLetterAdminStore {
     private readonly IDbContextFactory<IdempotencyDbContext> _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
-    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
     /// <inheritdoc />

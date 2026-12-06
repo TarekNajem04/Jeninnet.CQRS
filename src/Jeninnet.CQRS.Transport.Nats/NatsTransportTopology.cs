@@ -40,7 +40,7 @@ internal static class NatsTransportTopology {
         var builder = new StringBuilder(value.Length);
 
         foreach(var character in value) {
-            builder.Append(character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' or '-'
+            builder.Append(character is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_' or '-'
                 ? character
                 : '_');
         }

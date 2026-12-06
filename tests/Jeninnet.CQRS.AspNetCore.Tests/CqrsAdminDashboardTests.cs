@@ -164,9 +164,9 @@ public class CqrsAdminDashboardTests {
 
         // Assert
         MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.OK));
-        var replay = stores.DeadLetters.LastReplay.GetValueOrDefault();
-        MSTestAssertions.That(() => replay.Actor.Should().Be("cqrs-admin-api"));
-        MSTestAssertions.That(() => replay.Key.Should().Be("dl-1"));
+        var (actor, key) = stores.DeadLetters.LastReplay.GetValueOrDefault();
+        MSTestAssertions.That(() => actor.Should().Be("cqrs-admin-api"));
+        MSTestAssertions.That(() => key.Should().Be("dl-1"));
     }
 
     [TestMethod]

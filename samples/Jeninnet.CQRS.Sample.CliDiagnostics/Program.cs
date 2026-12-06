@@ -5,15 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Configuration;
-using Jeninnet.CQRS.Diagnostics;
-using Jeninnet.CQRS.Interfaces;
-using Jeninnet.CQRS.Outbox;
-using Jeninnet.CQRS.Sample.CliDiagnostics;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.DependencyInjection;
-
 var description = new SampleDiagnostics().Describe();
 
 Console.WriteLine($"{description.ApplicationName}: {description.Handlers.Count} handler(s), {description.Routes.Count} route(s)");

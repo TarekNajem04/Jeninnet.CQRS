@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Text.Json;
-
 namespace Jeninnet.CQRS.Versioning;
 
 /// <summary>
@@ -63,7 +61,7 @@ public sealed class JsonMessageUpgrader(IMessageUpcaster upcaster) : IMessageUpg
 
         var payload = JsonSerializer.SerializeToElement(message, _options);
         var upcasted = _upcaster.Upcast(payload);
-        return JsonSerializer.Deserialize(upcasted, _upcaster.MessageType, _options)
+        return upcasted.Deserialize(_upcaster.MessageType, _options)
             ?? throw new InvalidOperationException($"Upcaster '{_upcaster.GetType().Name}' produced a null payload.");
     }
 }

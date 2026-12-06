@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-using Jeninnet.CQRS.Sagas.EntityFrameworkCore.Administration;
-
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
 
 [TestClass]

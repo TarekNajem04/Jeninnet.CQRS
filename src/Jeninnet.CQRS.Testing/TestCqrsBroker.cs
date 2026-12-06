@@ -34,7 +34,7 @@ public sealed class TestCqrsBroker(ICqrsBroker inner) : ICqrsBroker {
     public int Inflight => Volatile.Read(ref _inflight);
 
     /// <summary>Gets the last activity instant.</summary>
-    public DateTimeOffset LastActivity { get { lock(_activityGate) return _lastActivity; } }
+    public DateTimeOffset LastActivity { get { lock(_activityGate) { return _lastActivity; } } }
 
     /// <summary>Marks activity and increments the in-flight counter.</summary>
     public void Begin() {

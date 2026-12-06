@@ -4,12 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Jeninnet.CQRS.Cli;
-using Jeninnet.CQRS.Diagnostics.Schema;
-using Jeninnet.CQRS.Schema;
-
 namespace Jeninnet.CQRS.Cli.Tests;
 
 /// <summary>
@@ -148,11 +142,11 @@ public sealed class SchemaTests {
         var baselinePath = TempFile(".json");
 
         try {
-            var exportExit = Run("schema", "export", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--output", baselinePath).Exit;
+            var (exportExit, _, _) = Run("schema", "export", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--output", baselinePath);
             MSTestAssertions.That(() => exportExit.Should().Be(0));
 
             // Act: the committed baseline matches the current assembly.
-            var unchangedExit = Run("schema", "check", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--baseline", baselinePath).Exit;
+            var (unchangedExit, _, _) = Run("schema", "check", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--baseline", baselinePath);
 
             // Mutate the baseline: changing the amount from number to string is breaking.
             var baselineNode = JsonNode.Parse(File.ReadAllText(baselinePath))!.AsObject();
@@ -161,12 +155,12 @@ public sealed class SchemaTests {
             amount["jsonType"] = "string";
             File.WriteAllText(baselinePath, baselineNode.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
-            var breaking = Run("schema", "check", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--baseline", baselinePath, "--json");
-            using var report = JsonDocument.Parse(breaking.Output);
+            var (breakingExit, breakingOutput, _) = Run("schema", "check", "--assembly", assembly, "--type", nameof(SchemaOrderPlaced), "--baseline", baselinePath, "--json");
+            using var report = JsonDocument.Parse(breakingOutput);
 
             // Assert
             MSTestAssertions.That(() => unchangedExit.Should().Be(0));
-            MSTestAssertions.That(() => breaking.Exit.Should().Be(1));
+            MSTestAssertions.That(() => breakingExit.Should().Be(1));
             MSTestAssertions.That(() => report.RootElement.GetProperty("compatible").GetBoolean().Should().BeFalse());
             MSTestAssertions.That(() => report.RootElement.GetProperty("breaking").EnumerateArray()
                 .Any(change => change.GetProperty("kind").GetString() == "property-type-changed")

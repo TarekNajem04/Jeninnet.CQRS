@@ -11,7 +11,6 @@ namespace Jeninnet.CQRS.ClaimCheck.Contracts;
 /// file-system, Azure Blob, and Amazon S3 suites derive from it; each supplies a fresh store and
 /// its maintenance surface.
 /// </summary>
-[TestClass]
 public abstract class ClaimCheckContractTests {
     /// <summary>Gets or sets the MSTest context (used for cancellation).</summary>
     public TestContext? TestContext { get; set; }

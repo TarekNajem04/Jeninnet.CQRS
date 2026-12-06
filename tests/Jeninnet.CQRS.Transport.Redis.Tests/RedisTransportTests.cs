@@ -55,7 +55,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         var prefix = UniquePrefix();
 
         return Task.FromResult<IMessageTransport>(new RedisTransport(
-            Options.Create(CreateOptions(prefix)),
+            Options.Create(CreateOptions()),
             serializer,
             handlers,
             new TransportNamingConvention(prefix)));
@@ -66,7 +66,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.ClaimIdleTime = TimeSpan.FromMilliseconds(200);
         options.RecoveryInterval = TimeSpan.FromMilliseconds(100);
         options.MaxDeliveryAttempts = 10;
@@ -106,7 +106,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         var namingConvention = new TransportNamingConvention(prefix);
         var firstProbe = new TransportProbe();
         var first = new RedisTransport(Options.Create(options), CreateSerializer(), [firstProbe], namingConvention);
@@ -142,7 +142,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.MaxDeliveryAttempts = 1;
         options.ClaimIdleTime = TimeSpan.FromMilliseconds(100);
         options.RecoveryInterval = TimeSpan.FromMilliseconds(50);
@@ -175,7 +175,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         // Arrange
         RequireBroker();
         var prefix = UniquePrefix();
-        var options = CreateOptions(prefix);
+        var options = CreateOptions();
         options.MaxDeliveryAttempts = 2;
         options.ClaimIdleTime = TimeSpan.FromMilliseconds(150);
         options.RecoveryInterval = TimeSpan.FromMilliseconds(50);
@@ -220,7 +220,7 @@ public sealed class RedisTransportTests : TransportContractTests {
         MSTestAssertions.That(() => hostedServices.Should().NotBeEmpty("the transport must start and stop with the host"));
     }
 
-    private static RedisTransportOptions CreateOptions(string prefix) {
+    private static RedisTransportOptions CreateOptions() {
         var options = new RedisTransportOptions {
             ConnectionString = _connectionString ?? throw new InvalidOperationException("The Redis container is not available."),
             ConnectTimeout = TimeSpan.FromSeconds(5),

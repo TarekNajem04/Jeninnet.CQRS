@@ -5,12 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Configuration;
-using Jeninnet.CQRS.HealthChecks.Extensions;
-using Jeninnet.CQRS.Serialization;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-
 namespace Jeninnet.CQRS.Tests;
 
 [TestClass]

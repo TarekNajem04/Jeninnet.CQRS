@@ -62,15 +62,15 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
         group.AddEndpointFilter(async (context, next) => {
             var httpContext = context.HttpContext;
-            httpContext.Response.Headers["Cache-Control"] = "no-store";
-            httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            httpContext.Response.Headers.CacheControl = "no-store";
+            httpContext.Response.Headers.XContentTypeOptions = "nosniff";
 
             var remote = httpContext.Connection.RemoteIpAddress;
             if(!options.AllowRemote && remote is not null && !IPAddress.IsLoopback(remote)) {
                 return Results.Problem(
+                    detail: "Enable CqrsAdminOptions.AllowRemote only behind an authenticated proxy or an explicit authorization policy.",
                     statusCode: StatusCodes.Status403Forbidden,
-                    title: "The CQRS admin dashboard is loopback-only.",
-                    detail: "Enable CqrsAdminOptions.AllowRemote only behind an authenticated proxy or an explicit authorization policy.");
+                    title: "The CQRS admin dashboard is loopback-only.");
             }
 
             return await next(context).ConfigureAwait(false);
@@ -246,9 +246,9 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
             if(!options.EnableDeadLetterReplay) {
                 return Results.Problem(
+                    detail: "Set CqrsAdminOptions.EnableDeadLetterReplay only after confirming the handler is idempotent.",
                     statusCode: StatusCodes.Status403Forbidden,
-                    title: "Dead-letter replay is disabled.",
-                    detail: "Set CqrsAdminOptions.EnableDeadLetterReplay only after confirming the handler is idempotent.");
+                    title: "Dead-letter replay is disabled.");
             }
 
             var store = context.RequestServices.GetService<IDeadLetterAdminStore>();
@@ -269,7 +269,7 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
     }
 
     private static IResult ServePage(HttpContext context) {
-        context.Response.Headers["Content-Security-Policy"] =
+        context.Response.Headers.ContentSecurityPolicy =
             "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'";
         return Results.Content(CqrsAdminPage.Html, "text/html; charset=utf-8");
     }
@@ -386,9 +386,9 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
     private static IResult InvalidFilter(string name, string expected) =>
         Results.Problem(
+            detail: $"Use {expected}.",
             statusCode: StatusCodes.Status400BadRequest,
-            title: $"The '{name}' filter is invalid.",
-            detail: $"Use {expected}.");
+            title: $"The '{name}' filter is invalid.");
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;

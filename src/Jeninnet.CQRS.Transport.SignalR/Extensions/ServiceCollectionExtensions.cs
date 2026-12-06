@@ -5,9 +5,6 @@
 // Licensed under the MIT License.
 //
 #if !NETSTANDARD2_0
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Routing;
-
 namespace Jeninnet.CQRS.Transport.SignalR.Extensions;
 
 #else
