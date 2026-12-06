@@ -23,6 +23,12 @@ public sealed class ScheduledMessageRecord : ITenantOwned {
     /// <summary>Gets or sets the serialized message.</summary>
     public byte[] Payload { get; set; } = [];
 
+    /// <summary>
+    /// Gets or sets the encoded W3C trace context captured when the schedule was created.
+    /// <see langword="null"/> for legacy rows; each fire then starts a new trace.
+    /// </summary>
+    public string? TraceContext { get; set; }
+
     /// <summary>Gets or sets 0 for one-shot or 1 for recurring.</summary>
     public int Kind { get; set; }
 

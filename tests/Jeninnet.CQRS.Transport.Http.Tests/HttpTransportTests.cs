@@ -148,6 +148,42 @@ public sealed class HttpTransportTests : TransportContractTests {
         MSTestAssertions.That(() => mode.Should().Be(CqrsTransportMode.External));
     }
 
+    [TestMethod]
+    public void HttpWire_KeepsW3cTraceHeadersUnprefixed_AndRoundTripsThem() {
+        // Arrange
+        var envelope = new TransportEnvelope(
+            "message-1",
+            typeof(TracePayload).AssemblyQualifiedName!,
+            "application/json",
+            new byte[] { 1, 2, 3 },
+            null,
+            null,
+            null,
+            null,
+            DateTimeOffset.UnixEpoch,
+            new Dictionary<string, string>(StringComparer.Ordinal) {
+                [TransportHeaders.TraceParent] = "00-11111111111111111111111111111111-2222222222222222-01",
+                [TransportHeaders.TraceState] = "vendor=value",
+                [TransportHeaders.Baggage] = "note=http",
+                ["custom"] = "kept",
+            },
+            new TransportTopology("orders", "orders", "orders", "orders"),
+            TransportDeliveryMode.Publish);
+
+        // Act
+        var headers = HttpTransportWire.CreateHeaders(envelope);
+        var restored = HttpTransportWire.ReadEnvelope(headers, [1, 2, 3]);
+
+        // Assert: W3C headers stay standard; other envelope headers keep the prefix.
+        MSTestAssertions.That(() => headers.ContainsKey(TransportHeaders.TraceParent).Should().BeTrue());
+        MSTestAssertions.That(() => headers.ContainsKey(HttpTransportHeaders.HeaderPrefix + TransportHeaders.TraceParent).Should().BeFalse());
+        MSTestAssertions.That(() => headers[HttpTransportHeaders.HeaderPrefix + "custom"].Should().Be("kept"));
+        MSTestAssertions.That(() => restored.Headers[TransportHeaders.TraceParent].Should().Be("00-11111111111111111111111111111111-2222222222222222-01"));
+        MSTestAssertions.That(() => restored.Headers[TransportHeaders.Baggage].Should().Be("note=http"));
+    }
+
+    private sealed record TracePayload(int Value);
+
     private static HttpTransport CreateSecureTransport(string apiKey, string secret) {
         var options = new HttpTransportOptions {
             Endpoint = $"http://localhost/secure/{Guid.NewGuid():N}",

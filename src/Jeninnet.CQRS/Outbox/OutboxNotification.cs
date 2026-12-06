@@ -15,7 +15,7 @@ namespace Jeninnet.CQRS.Outbox;
 /// <param name="notification">The notification instance. Never <see langword="null"/>.</param>
 /// <param name="stagedAtUtc">When the notification was accepted.</param>
 /// <param name="tenantId">The tenant that published the notification, or <see langword="null"/>.</param>
-public sealed class OutboxNotification<TNotification>(TNotification notification, DateTimeOffset stagedAtUtc, string? tenantId = null) : IDeferredEnvelope
+public sealed class OutboxNotification<TNotification>(TNotification notification, DateTimeOffset stagedAtUtc, string? tenantId = null) : IDeferredEnvelope, ITraceContextCarrier
     where TNotification : INotification {
     /// <summary>Gets the notification instance.</summary>
     public TNotification Notification { get; } = notification ?? throw new ArgumentNullException(nameof(notification));
@@ -36,13 +36,23 @@ public sealed class OutboxNotification<TNotification>(TNotification notification
     public string? TenantId { get; } = tenantId;
 
     /// <inheritdoc />
-    public IDeferredEnvelope WithTenant(string? tenantId) =>
-        new OutboxNotification<TNotification>(Notification, DueUtc, tenantId);
+    public string? TraceContext { get; init; }
 
     /// <inheritdoc />
-    public Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
+    public IDeferredEnvelope WithTenant(string? tenantId) =>
+        new OutboxNotification<TNotification>(Notification, DueUtc, tenantId) { TraceContext = TraceContext };
+
+    /// <inheritdoc />
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new OutboxNotification<TNotification>(Notification, DueUtc, TenantId) { TraceContext = traceContext };
+
+    /// <inheritdoc />
+    public async Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
         Guard.NotNull(services);
 
-        return services.GetRequiredService<IDirectNotificationPublisher>().PublishAsync(Notification, cancellationToken);
+        var tracing = services.GetService<ITransportTracing>();
+        using var activity = tracing?.StartConsume(typeof(TNotification).FullName ?? typeof(TNotification).Name, TraceContext);
+
+        await services.GetRequiredService<IDirectNotificationPublisher>().PublishAsync(Notification, cancellationToken).ConfigureAwait(false);
     }
 }

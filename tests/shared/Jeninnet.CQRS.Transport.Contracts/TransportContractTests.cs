@@ -79,6 +79,34 @@ public abstract class TransportContractTests {
         MSTestAssertions.That(() => roundTripped.Should().Be(message));
     }
 
+    /// <summary>An active W3C trace context is written to the envelope headers.</summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task Publish_CarriesTheCurrentW3cTraceContextAsync() {
+        // Arrange
+        var serializer = CreateSerializer();
+        var probe = new TransportProbe();
+        using var source = new ActivitySource("Jeninnet.CQRS.Transport.Contracts.Trace");
+        using var listener = new ActivityListener {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, source.Name, StringComparison.Ordinal),
+            Sample = static (ref _) => ActivitySamplingResult.AllData,
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var producer = source.StartActivity("producer")!;
+        producer.SetBaggage("tenant", "acme");
+
+        // Act
+        await RunAsync(serializer, [probe], async (transport, cancellationToken) => {
+            await transport.PublishAsync(new TransportContractMessage("traced", 3), cancellationToken: cancellationToken).ConfigureAwait(false);
+            await WaitForAsync(() => probe.Received.Count >= 1, "trace propagation").ConfigureAwait(false);
+        }).ConfigureAwait(false);
+
+        // Assert
+        var envelope = probe.Received.Single();
+        MSTestAssertions.That(() => envelope.Headers[TransportHeaders.TraceParent].Should().Be(producer.Id));
+        MSTestAssertions.That(() => envelope.Headers[TransportHeaders.Baggage].Should().Be("tenant=acme"));
+    }
+
     /// <summary>Publish fans out to every registered consumer.</summary>
     [TestMethod]
     public async Task Publish_ReachesEveryConsumerAsync() {

@@ -12,7 +12,7 @@ namespace Jeninnet.CQRS.DeferredDelivery;
 /// assembly (reconstruction lives in the EF Core package).
 /// </summary>
 /// <typeparam name="TCommand">The command type.</typeparam>
-public sealed class DeferredEnvelope<TCommand>(TCommand command, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope
+public sealed class DeferredEnvelope<TCommand>(TCommand command, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope, ITraceContextCarrier
     where TCommand : ICommand {
     /// <summary>Gets the command.</summary>
     public TCommand Command { get; } = command ?? throw new ArgumentNullException(nameof(command));
@@ -30,17 +30,27 @@ public sealed class DeferredEnvelope<TCommand>(TCommand command, DateTimeOffset 
     public string? TenantId { get; init; }
 
     /// <inheritdoc />
+    public string? TraceContext { get; init; }
+
+    /// <inheritdoc />
     object IDeferredEnvelope.Command => Command;
 
     /// <inheritdoc />
     public IDeferredEnvelope WithTenant(string? tenantId) =>
-        new DeferredEnvelope<TCommand>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId };
+        new DeferredEnvelope<TCommand>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId, TraceContext = TraceContext };
 
     /// <inheritdoc />
-    public Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new DeferredEnvelope<TCommand>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = TenantId, TraceContext = traceContext };
+
+    /// <inheritdoc />
+    public async Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
         Guard.NotNull(services);
 
-        return services.GetRequiredService<ICqrsBroker>().DispatchAsync(Command, cancellationToken);
+        var tracing = services.GetService<ITransportTracing>();
+        using var activity = tracing?.StartConsume(typeof(TCommand).FullName ?? typeof(TCommand).Name, TraceContext);
+
+        await services.GetRequiredService<ICqrsBroker>().DispatchAsync(Command, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -49,7 +59,7 @@ public sealed class DeferredEnvelope<TCommand>(TCommand command, DateTimeOffset 
 /// </summary>
 /// <typeparam name="TCommand">The command type.</typeparam>
 /// <typeparam name="TResult">The (discarded) result type.</typeparam>
-public sealed class DeferredResultEnvelope<TCommand, TResult>(TCommand command, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope
+public sealed class DeferredResultEnvelope<TCommand, TResult>(TCommand command, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope, ITraceContextCarrier
     where TCommand : ICommand<TResult> {
     /// <summary>Gets the command.</summary>
     public TCommand Command { get; } = command ?? throw new ArgumentNullException(nameof(command));
@@ -67,15 +77,25 @@ public sealed class DeferredResultEnvelope<TCommand, TResult>(TCommand command, 
     public string? TenantId { get; init; }
 
     /// <inheritdoc />
+    public string? TraceContext { get; init; }
+
+    /// <inheritdoc />
     object IDeferredEnvelope.Command => Command;
 
     /// <inheritdoc />
     public IDeferredEnvelope WithTenant(string? tenantId) =>
-        new DeferredResultEnvelope<TCommand, TResult>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId };
+        new DeferredResultEnvelope<TCommand, TResult>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId, TraceContext = TraceContext };
+
+    /// <inheritdoc />
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new DeferredResultEnvelope<TCommand, TResult>(Command, DueUtc, ExpiresAtUtc, Version) { TenantId = TenantId, TraceContext = traceContext };
 
     /// <inheritdoc />
     public async Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
         Guard.NotNull(services);
+
+        var tracing = services.GetService<ITransportTracing>();
+        using var activity = tracing?.StartConsume(typeof(TCommand).FullName ?? typeof(TCommand).Name, TraceContext);
 
         await services.GetRequiredService<ICqrsBroker>().DispatchAsync<TCommand, TResult>(Command, cancellationToken).ConfigureAwait(false);
     }

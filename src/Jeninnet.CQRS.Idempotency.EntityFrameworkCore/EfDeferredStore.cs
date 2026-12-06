@@ -104,6 +104,7 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
             Key = key,
             CommandType = command.GetType().AssemblyQualifiedName ?? command.GetType().FullName ?? command.GetType().Name,
             Payload = claimCheckKey is null ? PayloadText.Encode(bytes) : string.Empty,
+            TraceContext = (envelope as ITraceContextCarrier)?.TraceContext,
             ClaimCheckKey = claimCheckKey,
             MessageVersion = Math.Max(envelope.Version, _upgrades.CurrentVersion(command.GetType())),
             RecurringKey = recurring?.UniqueKey,
@@ -144,7 +145,8 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
                             record.TimeZoneId ?? TimeZoneInfo.Utc.Id,
                             (RecurringOverlapPolicy)(record.RecurringOverlap ?? 0)),
                     _envelopes,
-                    record.TenantId);
+                    record.TenantId,
+                    record.TraceContext);
             }
             catch(InvalidOperationException) {
                 envelope = null;

@@ -48,7 +48,9 @@ public static class HttpTransportWire {
         }
 
         foreach(var pair in envelope.Headers) {
-            headers[HttpTransportHeaders.HeaderPrefix + pair.Key] = pair.Value;
+            var name = TransportTraceContext.CanonicalHeaderName(pair.Key)
+                ?? (HttpTransportHeaders.HeaderPrefix + pair.Key);
+            headers[name] = pair.Value;
         }
 
         return headers;
@@ -91,6 +93,9 @@ public static class HttpTransportWire {
         foreach(var pair in normalized) { // NOSONAR: Explicit loop is clearer and faster than a LINQ pipeline here.
             if(pair.Key.StartsWith(HttpTransportHeaders.HeaderPrefix, StringComparison.OrdinalIgnoreCase)) {
                 envelopeHeaders[pair.Key.Substring(HttpTransportHeaders.HeaderPrefix.Length)] = pair.Value;
+            } else if(TransportTraceContext.CanonicalHeaderName(pair.Key) is { } traceName) {
+                // W3C trace headers stay unprefixed so a proxy or another service can correlate.
+                envelopeHeaders[traceName] = pair.Value;
             }
         }
 

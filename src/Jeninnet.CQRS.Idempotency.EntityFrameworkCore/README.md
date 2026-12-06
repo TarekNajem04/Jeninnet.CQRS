@@ -310,6 +310,7 @@ CREATE TABLE DeferredCommands (
     CommandType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
+    TraceContext NVARCHAR(8192) NULL,
     MessageVersion INT NULL,
     RecurringKey NVARCHAR(256) NULL,
     CronExpression NVARCHAR(128) NULL,
@@ -334,6 +335,7 @@ CREATE TABLE DeadLetters (
     CommandType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
+    TraceContext NVARCHAR(8192) NULL,
     DueUtc DATETIMEOFFSET NOT NULL,
     ExpiresAtUtc DATETIMEOFFSET NULL,
     Attempts INT NOT NULL,
@@ -354,6 +356,7 @@ CREATE TABLE OutboxNotifications (
     NotificationType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
+    TraceContext NVARCHAR(8192) NULL,
     StagedAtUtc DATETIMEOFFSET NOT NULL,
     LeaseOwner NVARCHAR(256) NULL,
     LeaseExpiresAtUtc DATETIMEOFFSET NULL,
@@ -404,6 +407,7 @@ CREATE TABLE ScheduledMessages (
     MessageType NVARCHAR(1024) NOT NULL,
     ContentType NVARCHAR(256) NOT NULL,
     Payload VARBINARY(MAX) NOT NULL,
+    TraceContext NVARCHAR(8192) NULL,
     Kind INT NOT NULL,
     NextRunUtc DATETIMEOFFSET NOT NULL,
     NextRunTicks BIGINT NOT NULL,
@@ -484,6 +488,11 @@ ALTER TABLE Records ADD ClaimCheckKey NVARCHAR(256) NULL;
 ALTER TABLE DeferredCommands ADD ClaimCheckKey NVARCHAR(256) NULL;
 ALTER TABLE DeadLetters ADD ClaimCheckKey NVARCHAR(256) NULL;
 ALTER TABLE OutboxNotifications ADD ClaimCheckKey NVARCHAR(256) NULL;
+-- W3C trace context for outbox, deferred, dead-letter, and scheduler rows:
+ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(8192) NULL;
 -- plus CREATE TABLE ClaimChecks above
 -- plus CREATE TABLE RequestInbox above when request/response is enabled
 -- plus CREATE TABLE ScheduledMessages above when the scheduler is enabled

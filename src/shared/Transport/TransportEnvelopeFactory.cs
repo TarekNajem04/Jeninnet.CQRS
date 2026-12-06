@@ -34,6 +34,21 @@ internal static class TransportEnvelopeFactory {
 
         TransportHeaders.SetMetadata(headers, messageTypeName, messageVersion, contentType);
 
+        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.TraceContext)) {
+            var persisted = TransportTraceContext.Decode(context.Options!.TraceContext);
+
+            if(persisted is not null) {
+                foreach(var pair in persisted) {
+                    if(!headers.ContainsKey(pair.Key)) {
+                        headers[pair.Key] = pair.Value;
+                    }
+                }
+            }
+        }
+
+        // The producer context is injected only when no explicit or persisted traceparent exists.
+        TransportTraceContext.Inject(headers);
+
         if(context.BrokerHeaders) {
             headers[TransportEnvelopeHeaders.MessageId] = messageId;
 

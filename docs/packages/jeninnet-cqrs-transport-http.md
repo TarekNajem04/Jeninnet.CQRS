@@ -57,6 +57,8 @@ it win (`TryAdd`).
   topology names).
 - Caller headers are prefixed with `x-cqrs-header-` and restored by
   `HttpTransportWire.ReadEnvelope(headers, body)`.
+- W3C `traceparent`, `tracestate`, and `baggage` keep their standard unprefixed names so a proxy or
+  another service can join the trace.
 
 The receive side can call `HttpTransportWire.ReadEnvelope` and
 `HttpTransportWire.VerifySignature` instead of reimplementing the header contract. Inbound

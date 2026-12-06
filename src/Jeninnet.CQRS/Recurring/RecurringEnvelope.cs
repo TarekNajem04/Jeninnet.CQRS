@@ -12,7 +12,7 @@ namespace Jeninnet.CQRS.Recurring;
 /// command through the normal broker.
 /// </summary>
 /// <typeparam name="TCommand">The command type.</typeparam>
-public sealed class RecurringEnvelope<TCommand> : IRecurringEnvelope
+public sealed class RecurringEnvelope<TCommand> : IRecurringEnvelope, ITraceContextCarrier
     where TCommand : ICommand {
     /// <summary>
     /// Initializes a recurring envelope.
@@ -78,16 +78,26 @@ public sealed class RecurringEnvelope<TCommand> : IRecurringEnvelope
     public string? TenantId { get; init; }
 
     /// <inheritdoc />
+    public string? TraceContext { get; init; }
+
+    /// <inheritdoc />
     public IDeferredEnvelope WithTenant(string? tenantId) =>
-        new RecurringEnvelope<TCommand>(Command, Cron, UniqueKey, TimeZone, Overlap, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId };
+        new RecurringEnvelope<TCommand>(Command, Cron, UniqueKey, TimeZone, Overlap, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId, TraceContext = TraceContext };
+
+    /// <inheritdoc />
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new RecurringEnvelope<TCommand>(Command, Cron, UniqueKey, TimeZone, Overlap, DueUtc, ExpiresAtUtc, Version) { TenantId = TenantId, TraceContext = traceContext };
 
     /// <inheritdoc />
     public IDeferredEnvelope CreateNext(DateTimeOffset dueUtc) =>
-        new RecurringEnvelope<TCommand>(Command, Cron, UniqueKey, TimeZone, Overlap, dueUtc, expiresAtUtc: null, Version) { TenantId = TenantId };
+        new RecurringEnvelope<TCommand>(Command, Cron, UniqueKey, TimeZone, Overlap, dueUtc, expiresAtUtc: null, Version) { TenantId = TenantId, TraceContext = TraceContext };
 
     /// <inheritdoc />
     public async Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) {
         Guard.NotNull(services);
+
+        var tracing = services.GetService<ITransportTracing>();
+        using var activity = tracing?.StartConsume(typeof(TCommand).FullName ?? typeof(TCommand).Name, TraceContext);
 
         var clock = services.GetRequiredService<TimeProvider>();
         var scheduler = services.GetRequiredService<IRecurringScheduler>();

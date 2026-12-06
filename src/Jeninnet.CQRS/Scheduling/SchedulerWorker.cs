@@ -188,6 +188,7 @@ public sealed class SchedulerWorker : BackgroundService {
                 messageType,
                 new TransportMessageOptions {
                     TenantId = _tenant?.Resolve(lease.Message.TenantId),
+                    TraceContext = lease.Message.TraceContext,
                     Headers = new Dictionary<string, string>(StringComparer.Ordinal) {
                         [SchedulerHeaders.Key] = lease.Message.Key,
                     },

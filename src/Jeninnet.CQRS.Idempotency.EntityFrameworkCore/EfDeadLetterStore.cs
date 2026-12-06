@@ -57,6 +57,7 @@ public sealed class EfDeadLetterStore(
             Key = key,
             CommandType = commandTypeName,
             Payload = claimCheckKey is null ? PayloadText.Encode(bytes) : string.Empty,
+            TraceContext = (envelope as ITraceContextCarrier)?.TraceContext,
             ClaimCheckKey = claimCheckKey,
             DueUtc = envelope.DueUtc,
             ExpiresAtUtc = envelope.ExpiresAtUtc,
@@ -259,7 +260,8 @@ public sealed class EfDeadLetterStore(
             record.ExpiresAtUtc,
             _serializer,
             factory: _envelopes,
-            tenantId: record.TenantId);
+            tenantId: record.TenantId,
+            traceContext: record.TraceContext);
     }
 
     private static DeadLetterEntry ToEntry(DeadLetterRecord record, IDeferredEnvelope envelope) =>

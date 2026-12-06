@@ -15,7 +15,7 @@ namespace Jeninnet.CQRS.DeferredDelivery;
 /// <param name="dueUtc">When the command became due.</param>
 /// <param name="expiresAtUtc">When the entry expires, if ever.</param>
 /// <param name="version">The stored message schema version.</param>
-public sealed class UnresolvedCommandEnvelope(string commandTypeName, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope {
+public sealed class UnresolvedCommandEnvelope(string commandTypeName, DateTimeOffset dueUtc, DateTimeOffset? expiresAtUtc, int version = 1) : IDeferredEnvelope, ITraceContextCarrier {
     /// <summary>Gets the stored type name that could not be resolved.</summary>
     public string CommandTypeName { get; } = commandTypeName ?? throw new ArgumentNullException(nameof(commandTypeName));
 
@@ -38,8 +38,15 @@ public sealed class UnresolvedCommandEnvelope(string commandTypeName, DateTimeOf
     public string? TenantId { get; init; }
 
     /// <inheritdoc />
+    public string? TraceContext { get; init; }
+
+    /// <inheritdoc />
     public IDeferredEnvelope WithTenant(string? tenantId) =>
-        new UnresolvedCommandEnvelope(CommandTypeName, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId };
+        new UnresolvedCommandEnvelope(CommandTypeName, DueUtc, ExpiresAtUtc, Version) { TenantId = tenantId, TraceContext = TraceContext };
+
+    /// <inheritdoc />
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new UnresolvedCommandEnvelope(CommandTypeName, DueUtc, ExpiresAtUtc, Version) { TenantId = TenantId, TraceContext = traceContext };
 
     /// <inheritdoc />
     public Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) =>

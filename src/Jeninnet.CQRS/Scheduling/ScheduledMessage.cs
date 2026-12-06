@@ -40,7 +40,13 @@ public sealed record ScheduledMessage(
     string? TimeZoneId,
     int Attempts,
     long Version,
-    string? TenantId = null);
+    string? TenantId = null) {
+    /// <summary>
+    /// Gets the encoded W3C trace context captured when the schedule was created, or
+    /// <see langword="null"/> for legacy rows and schedules created outside an activity.
+    /// </summary>
+    public string? TraceContext { get; init; }
+}
 
 /// <summary>Per-schedule options.</summary>
 public sealed class ScheduledMessageOptions {

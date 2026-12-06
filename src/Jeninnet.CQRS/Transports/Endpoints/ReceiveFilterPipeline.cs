@@ -25,8 +25,9 @@ public sealed class ReceiveFilterPipeline {
     private readonly TransportMessageReader _reader;
     private readonly IReceiveMiddleware[] _middlewares;
     private readonly MessageObserverInvoker? _observers;
+    private readonly ITransportTracing? _tracing;
 
-    /// <summary>Initializes the pipeline.</summary>
+    /// <summary>Initializes the pipeline without consumer tracing.</summary>
     /// <param name="scopes">Creates a scope per filtered delivery so scoped filters dispose correctly.</param>
     /// <param name="endpoints">The immutable endpoint/filter snapshot.</param>
     /// <param name="reader">Decodes the payload with the envelope's negotiated content type.</param>
@@ -37,12 +38,30 @@ public sealed class ReceiveFilterPipeline {
         EndpointConfigurationRegistry endpoints,
         TransportMessageReader reader,
         IEnumerable<IReceiveMiddleware>? middlewares = null,
-        MessageObserverInvoker? observers = null) {
+        MessageObserverInvoker? observers = null)
+        : this(scopes, endpoints, reader, middlewares, observers, null) {
+    }
+
+    /// <summary>Initializes the pipeline with optional consumer tracing.</summary>
+    /// <param name="scopes">Creates a scope per filtered delivery so scoped filters dispose correctly.</param>
+    /// <param name="endpoints">The immutable endpoint/filter snapshot.</param>
+    /// <param name="reader">Decodes the payload with the envelope's negotiated content type.</param>
+    /// <param name="middlewares">Consumer middleware in registration order; empty when none are registered.</param>
+    /// <param name="observers">Consume observers; <see langword="null"/> when observation is not configured.</param>
+    /// <param name="tracing">Consumer tracing; <see langword="null"/> when diagnostics are not registered.</param>
+    public ReceiveFilterPipeline(
+        IServiceScopeFactory scopes,
+        EndpointConfigurationRegistry endpoints,
+        TransportMessageReader reader,
+        IEnumerable<IReceiveMiddleware>? middlewares = null,
+        MessageObserverInvoker? observers = null,
+        ITransportTracing? tracing = null) {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _endpoints = endpoints ?? throw new ArgumentNullException(nameof(endpoints));
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _middlewares = middlewares?.ToArray() ?? [];
         _observers = observers;
+        _tracing = tracing;
     }
 
     /// <summary>
@@ -62,6 +81,7 @@ public sealed class ReceiveFilterPipeline {
         Guard.NotNull(handler);
         Guard.NotNull(envelope);
 
+        using var activity = _tracing?.StartConsume(envelope);
         var messageType = ResolveMessageType(envelope.MessageType);
         var endpoint = messageType is null ? null : _endpoints.Find(messageType);
         var observation = _observers is { HasConsumeObservers: true }
@@ -82,9 +102,17 @@ public sealed class ReceiveFilterPipeline {
             return handled;
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            activity?.SetStatus(ActivityStatusCode.Unset);
             throw;
         }
         catch(Exception error) {
+            if(activity is not null) {
+                activity.SetStatus(ActivityStatusCode.Error, error.GetType().Name);
+                activity.AddEvent(new ActivityEvent(
+                    "exception",
+                    tags: new ActivityTagsCollection { ["exception.type"] = error.GetType().FullName }));
+            }
+
             if(observation is not null) {
                 await _observers!.OnConsumeFaultAsync(observation, error, CancellationToken.None).ConfigureAwait(false);
             }

@@ -30,6 +30,30 @@ Each dispatch starts an internal `Dispatch` span on `ActivitySource` `Jeninnet.C
 Parent/child links follow the normal `Activity` rules. If an HTTP server span exists, dispatch spans
 become its children.
 
+## Distributed trace context
+
+Every transport envelope carries the W3C `traceparent`, `tracestate`, and `baggage` headers when an
+activity is current. Explicit headers and `TransportMessageOptions.TraceContext` win, so an outbox
+relay, deferred delivery, dead-letter replay, or scheduler fire keeps the producer trace instead of
+adopting the relay's background activity.
+
+The receive pipeline starts a `Transport.Consume` consumer span on `ActivitySource`
+`Jeninnet.CQRS` with the envelope's remote parent and restores its baggage. The dispatch span is a
+child of that consumer span, so one trace covers producer -> broker -> consumer -> handler. The
+consumer span carries `cqrs.message`, `messaging.operation`, `messaging.message.id`,
+`messaging.destination.name`, `cqrs.correlation_id`, and `cqrs.tenant` tags.
+
+- `AddCqrsDiagnostics()` is required for consumer spans. Without it, headers are still injected and
+  persisted; there is simply no span to sample.
+- The HTTP transport keeps the W3C headers unprefixed; other transports store them in their native
+  message headers.
+- Missing or malformed headers are ignored; the consumer starts a root span instead of failing the
+  message.
+- Only `Activity.Baggage` is forwarded. The library never adds tenant ids, payloads, or secrets to
+  baggage. Keep baggage small (the limit is 8192 characters) and do not use it for secrets.
+- The EF Core outbox, deferred, dead-letter, and scheduler rows persist the encoded context in a
+  nullable `TraceContext` column; legacy rows without it keep working.
+
 ## Metrics
 
 | Metric | Type | Unit | Allowed labels |

@@ -13,7 +13,7 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 /// </summary>
 internal static class OutboxEnvelopeSerializer {
     /// <summary>Rebuilds a closed notification envelope, or returns <see langword="null"/> for ghosts.</summary>
-    internal static IDeferredEnvelope? Rebuild(string notificationTypeName, ReadOnlySpan<byte> payload, DateTimeOffset stagedAtUtc, IMessageSerializer serializer, string? tenantId = null) {
+    internal static IDeferredEnvelope? Rebuild(string notificationTypeName, ReadOnlySpan<byte> payload, DateTimeOffset stagedAtUtc, IMessageSerializer serializer, string? tenantId = null, string? traceContext = null) {
         var notificationType = Type.GetType(notificationTypeName, throwOnError: false);
 
         if(notificationType is null || !typeof(INotification).IsAssignableFrom(notificationType)) {
@@ -33,7 +33,10 @@ internal static class OutboxEnvelopeSerializer {
         }
 
         var envelopeType = typeof(OutboxNotification<>).MakeGenericType(notificationType);
+        var envelope = (IDeferredEnvelope)Activator.CreateInstance(envelopeType, notification, stagedAtUtc, tenantId)!;
 
-        return (IDeferredEnvelope)Activator.CreateInstance(envelopeType, notification, stagedAtUtc, tenantId)!;
+        return string.IsNullOrWhiteSpace(traceContext)
+            ? envelope
+            : ((ITraceContextCarrier)envelope).WithTraceContext(traceContext);
     }
 }

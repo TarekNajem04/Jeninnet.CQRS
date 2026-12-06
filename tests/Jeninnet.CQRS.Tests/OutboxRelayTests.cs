@@ -212,6 +212,30 @@ public class OutboxRelayTests {
     }
 
     [TestMethod]
+    public async Task Relay_ForwardsTheStagedTraceContextToTheTransportAsync() {
+        // Arrange
+        await using var host = BuildHost();
+        var traceContext = TransportTraceContext.Encode(new Dictionary<string, string>(StringComparer.Ordinal) {
+            [TransportHeaders.TraceParent] = "00-11111111111111111111111111111111-2222222222222222-01",
+            [TransportHeaders.TraceState] = "vendor=value",
+            [TransportHeaders.Baggage] = "note=relay",
+        });
+        MSTestAssertions.That(() => traceContext.Should().NotBeNull());
+        await host.Store.StageAsync(new OutboxNotification<RelayNotification>(
+            new RelayNotification("traced"),
+            host.Clock.GetUtcNow()) {
+            TraceContext = traceContext,
+        }).ConfigureAwait(false);
+
+        // Act
+        await host.Worker.RelayOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert: the relay publishes with the producer context, not its own background activity.
+        MSTestAssertions.That(() => host.Transport.Published.Should().HaveCount(1));
+        MSTestAssertions.That(() => host.Transport.Published[0].Options!.TraceContext.Should().Be(traceContext));
+    }
+
+    [TestMethod]
     public async Task AddCqrsOutboxRelay_StandsTheInProcessDispatcherDownAsync() {
         // Arrange
         var clock = new ManualClock();

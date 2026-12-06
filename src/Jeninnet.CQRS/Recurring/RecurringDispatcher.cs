@@ -45,6 +45,7 @@ public sealed class RecurringDispatcher(IKeyedDeferredStore store, TimeProvider 
         var nextDue = cron.GetNextOccurrence(_clock.GetUtcNow(), options.TimeZone);
         var envelope = new RecurringEnvelope<TCommand>(command, cron, uniqueKey, options.TimeZone, options.Overlap, nextDue) {
             TenantId = _tenant?.Current,
+            TraceContext = TransportTraceContext.Capture(),
         };
         var entryKey = RecurringKeys.Entry(uniqueKey, nextDue);
         var inserted = await _store.TryStageAsync(entryKey, envelope, cancellationToken).ConfigureAwait(false);

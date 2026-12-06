@@ -27,6 +27,15 @@ public static class TransportHeaders {
     /// <summary>The historical message type header emitted before the metadata was standardized.</summary>
     public const string LegacyMessageType = "x-message-type";
 
+    /// <summary>The W3C <c>traceparent</c> header.</summary>
+    public const string TraceParent = "traceparent";
+
+    /// <summary>The W3C <c>tracestate</c> header.</summary>
+    public const string TraceState = "tracestate";
+
+    /// <summary>The W3C <c>baggage</c> header.</summary>
+    public const string Baggage = "baggage";
+
     /// <summary>
     /// Writes the standard metadata headers, overriding caller-supplied values for the same keys.
     /// </summary>

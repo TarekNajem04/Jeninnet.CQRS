@@ -24,6 +24,12 @@ public sealed class OutboxRecord : ITenantOwned {
     public string Payload { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the encoded W3C trace context captured when the row was staged.
+    /// <see langword="null"/> for legacy rows; delivery then starts a new trace.
+    /// </summary>
+    public string? TraceContext { get; set; }
+
+    /// <summary>
     /// Gets or sets the claim-check key when the payload lives outside the row.
     /// <see langword="null"/> means <see cref="Payload"/> is inline (both shapes are readable).
     /// </summary>

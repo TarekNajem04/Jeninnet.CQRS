@@ -17,6 +17,7 @@ global using Jeninnet.CQRS.Inbox;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Jobs;
 global using Jeninnet.CQRS.Outbox;
+global using Jeninnet.CQRS.Polyfills;
 global using Jeninnet.CQRS.Recurring;
 global using Jeninnet.CQRS.RequestResponse;
 global using Jeninnet.CQRS.Retention;

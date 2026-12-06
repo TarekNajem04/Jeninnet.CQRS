@@ -174,7 +174,9 @@ public class CqrsEndpointTests {
 
         var app = builder.Build();
         app.MapOpenApi();
+#pragma warning disable RCS1196 // The explicit type keeps the generated extension unambiguous.
         GeneratedWidgetEndpoint.Map(app);
+#pragma warning restore RCS1196
         app.MapCqrsCommand<CreateWidget, Widget>("/widgets", HttpMethods.Post);
         app.MapCqrsCommand<DeleteWidget>("/widgets/{Name}", HttpMethods.Delete);
         app.MapCqrsQuery<GetWidget, Widget>("/widgets");

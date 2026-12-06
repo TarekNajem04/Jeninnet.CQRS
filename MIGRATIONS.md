@@ -45,6 +45,26 @@ one compatibility-only removal:
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.GooglePubSub`. | Add the new package when Google Cloud Pub/Sub is required; no change to existing transports. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `CqrsEndpointAttribute` and the source-generated endpoint mapper. | Add the attribute to an empty `static partial` endpoint class and reference `Jeninnet.CQRS.Generators` as an analyzer. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Removed `EfDeferredStoreOptions` and the unused `configureStore` parameter from `AddCqrsEfDeferredDelivery`. The option's `MaxAttempts` value was never read. | Remove the second delegate and the `EfDeferredStoreOptions` configuration. If constructing `EfDeferredStore` directly, remove the `IOptions<EfDeferredStoreOptions>` argument. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added W3C trace-context propagation across transports, the receive pipeline, outbox, deferred delivery, dead letters, recurring dispatch, and the scheduler. EF message tables gained a nullable `TraceContext` column. | New databases created with `EnsureCreated` need no action. For an existing schema, add `TraceContext NVARCHAR(8192) NULL` to `DeferredCommands`, `DeadLetters`, `OutboxNotifications`, and `ScheduledMessages`; legacy rows read as no trace. The new `TransportMessageOptions.TraceContext`, `ITraceContextCarrier`, `ITransportTracing`, and `TransportTraceContext` members are additive. |
+
+
+### W3C trace-context persistence
+
+The core envelope writes `traceparent`, `tracestate`, and `baggage` from the current activity. The
+EF stores persist the encoded context in a nullable column so an outbox relay, deferred pump,
+dead-letter replay, or scheduler fire keeps the producer trace. New databases get the column from
+`EnsureCreated`; existing databases need:
+
+```sql
+ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(8192) NULL;
+```
+
+Rows written before the change have `NULL` and start a new trace on delivery. No application code
+change is required; only hosts that implement `IDeferredEnvelope` directly may optionally implement
+`ITraceContextCarrier` to participate.
 
 ### `EfDeferredStoreOptions` removal
 

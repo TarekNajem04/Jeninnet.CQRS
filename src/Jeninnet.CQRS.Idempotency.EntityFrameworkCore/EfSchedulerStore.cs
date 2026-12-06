@@ -32,6 +32,7 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
             MessageType = message.MessageType,
             ContentType = message.ContentType,
             Payload = message.Payload,
+            TraceContext = message.TraceContext,
             Kind = (int)message.Kind,
             NextRunUtc = message.NextRunUtc,
             NextRunTicks = message.NextRunUtc.UtcTicks,
@@ -229,7 +230,9 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
             record.TimeZoneId,
             record.Attempts,
             record.Version,
-            record.TenantId);
+            record.TenantId) {
+            TraceContext = record.TraceContext,
+        };
 
     private static void ValidateKeyOwner(string key, string owner) {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);

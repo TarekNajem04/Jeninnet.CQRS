@@ -396,6 +396,15 @@ blocked by their dependencies (see the
 - Combine with **Domain Events** to update read models asynchronously.  
 - Add **unit and integration tests** for each handler and behavior to ensure end-to-end correctness.
 
+## Distributed trace context
+
+`TransportHeaders` defines the W3C `traceparent`, `tracestate`, and `baggage` names.
+`TransportTraceContext` captures the current activity into an envelope and a durable encoded shape;
+`ITraceContextCarrier` marks outbox, deferred, recurring, dead-letter, and scheduler envelopes that
+preserve it. `TransportMessageOptions.TraceContext` lets a relay republish the original producer
+context. Register `AddCqrsDiagnostics()` to start the `Transport.Consume` consumer span on the
+receive pipeline; without it, headers and durable context still flow but no span is produced.
+
 ## Related packages
 
 - [Jeninnet.CQRS.Contracts](../packages/jeninnet-cqrs-contracts.md)

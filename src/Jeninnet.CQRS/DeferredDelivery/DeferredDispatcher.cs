@@ -71,6 +71,7 @@ public sealed class DeferredDispatcher(
             now + (delay < TimeSpan.Zero ? TimeSpan.Zero : delay),
             _options.TimeToLive is null ? null : now + _options.TimeToLive) {
             TenantId = _tenant?.Current,
+            TraceContext = TransportTraceContext.Capture(),
         };
         var key = await _store.StageAsync(envelope, cancellationToken).ConfigureAwait(false);
 
@@ -89,6 +90,7 @@ public sealed class DeferredDispatcher(
             now + (delay < TimeSpan.Zero ? TimeSpan.Zero : delay),
             _options.TimeToLive is null ? null : now + _options.TimeToLive) {
             TenantId = _tenant?.Current,
+            TraceContext = TransportTraceContext.Capture(),
         };
         var key = await _store.StageAsync(envelope, cancellationToken).ConfigureAwait(false);
 

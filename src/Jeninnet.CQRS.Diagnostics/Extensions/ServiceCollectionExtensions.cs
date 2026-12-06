@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions {
         // Always registered (even with defaults) so the IOptions infrastructure exists.
         services.Configure<CqrsDiagnosticsOptions>(o => configure?.Invoke(o));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(DiagnosticsBehavior<,>));
+        services.TryAddSingleton<ITransportTracing, CqrsTransportTracing>();
 
         return services;
     }

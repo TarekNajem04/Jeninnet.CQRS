@@ -30,6 +30,10 @@ public sealed class OutboxNotificationPublisher(OutboxSession session, TimeProvi
         where TNotification : INotification {
         Guard.NotNull(notification);
 
-        return _session.StageAsync(new OutboxNotification<TNotification>(notification, _clock.GetUtcNow(), _tenant?.Current), cancellationToken);
+        return _session.StageAsync(
+            new OutboxNotification<TNotification>(notification, _clock.GetUtcNow(), _tenant?.Current) {
+                TraceContext = TransportTraceContext.Capture(),
+            },
+            cancellationToken);
     }
 }

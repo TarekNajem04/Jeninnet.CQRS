@@ -23,6 +23,12 @@ public sealed class DeferredRecord : ITenantOwned {
     /// <summary>Gets or sets the JSON payload of the command.</summary>
     public string Payload { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gets or sets the encoded W3C trace context captured when the row was staged.
+    /// <see langword="null"/> for legacy rows; delivery then starts a new trace.
+    /// </summary>
+    public string? TraceContext { get; set; }
+
     /// <summary>Gets or sets the message schema version; <see langword="null"/> legacy rows mean version 1.</summary>
     public int? MessageVersion { get; set; }
 

@@ -49,6 +49,7 @@ public sealed class EfOutboxStore(
             Key = key,
             NotificationType = message.GetType().AssemblyQualifiedName ?? message.GetType().FullName ?? message.GetType().Name,
             Payload = claimCheckKey is null ? PayloadText.Encode(bytes) : string.Empty,
+            TraceContext = (notification as ITraceContextCarrier)?.TraceContext,
             ClaimCheckKey = claimCheckKey,
             StagedAtUtc = notification.DueUtc,
         });
@@ -343,6 +344,6 @@ public sealed class EfOutboxStore(
         var claimed = await _claimChecks.GetClaimAsync(record.ClaimCheckKey, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
         var bytes = claimed ?? PayloadText.Decode(record.Payload);
 
-        return OutboxEnvelopeSerializer.Rebuild(record.NotificationType, bytes, record.StagedAtUtc, _serializer, record.TenantId);
+        return OutboxEnvelopeSerializer.Rebuild(record.NotificationType, bytes, record.StagedAtUtc, _serializer, record.TenantId, record.TraceContext);
     }
 }

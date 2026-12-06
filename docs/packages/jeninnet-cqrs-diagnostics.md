@@ -94,3 +94,15 @@ transport or connect to a broker.
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Diagnostics/README.md)
 - [API reference](xref:Jeninnet.CQRS)
 - [Release notes](../releases/v1.0.0-preview.2.md)
+
+## Distributed trace context
+
+`AddCqrsDiagnostics()` also registers the transport tracing seam. Producer headers are written by
+the core envelope factory from the current activity, and the receive pipeline starts a
+`Transport.Consume` consumer span with the envelope's remote parent and baggage. The dispatch span
+then becomes its child. Outbox, deferred, dead-letter, and scheduler rows persist the encoded
+context in the EF `TraceContext` column, so a restart or relay pass keeps the original trace.
+
+Without `AddCqrsDiagnostics()`, headers and durable context are still produced but no consumer span
+is started. Malformed or missing W3C headers are tolerated, baggage is capped at 8192 characters,
+and only `Activity.Baggage` is forwarded. Never use baggage for secrets or payload data.

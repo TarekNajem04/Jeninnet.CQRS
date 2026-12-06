@@ -113,6 +113,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
                     new TransportMessageOptions {
                         MessageId = lease.Key,
                         TenantId = tenantId,
+                        TraceContext = (lease.Envelope as ITraceContextCarrier)?.TraceContext,
                     },
                     cancellationToken).ConfigureAwait(false);
                 await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);

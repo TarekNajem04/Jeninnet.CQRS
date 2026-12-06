@@ -12,7 +12,7 @@ namespace Jeninnet.CQRS.DeadLetters;
 /// clear message because only the broker or the original command can be replayed.
 /// </summary>
 /// <param name="envelope">The unreadable transport envelope. Never <see langword="null"/>.</param>
-public sealed class TransportEnvelopeDeadLetter(TransportEnvelope envelope) : IDeferredEnvelope {
+public sealed class TransportEnvelopeDeadLetter(TransportEnvelope envelope) : IDeferredEnvelope, ITraceContextCarrier {
     /// <summary>Gets the unreadable transport envelope.</summary>
     public TransportEnvelope Envelope { get; } = envelope ?? throw new ArgumentNullException(nameof(envelope));
 
@@ -31,10 +31,18 @@ public sealed class TransportEnvelopeDeadLetter(TransportEnvelope envelope) : ID
     /// <summary>Gets the tenant carried by the original transport envelope.</summary>
     public string? TenantId => Envelope.TenantId;
 
+    /// <summary>Gets the trace context carried by the original transport envelope.</summary>
+    public string? TraceContext => Transports.TransportTraceContext.Encode(Envelope.Headers);
+
     /// <summary>Returns this wrapper; the tenant comes from the immutable transport envelope.</summary>
     /// <param name="tenantId">The tenant to stamp (ignored).</param>
     /// <returns>This envelope.</returns>
     public IDeferredEnvelope WithTenant(string? tenantId) => this;
+
+    /// <summary>Returns a copy carrying an explicit persisted trace context.</summary>
+    /// <param name="traceContext">The encoded trace context.</param>
+    /// <returns>A wrapper over the same transport envelope.</returns>
+    public IDeferredEnvelope WithTraceContext(string? traceContext) => this;
 
     /// <summary>
     /// Always fails: a raw transport envelope has no command to dispatch. Replay the broker

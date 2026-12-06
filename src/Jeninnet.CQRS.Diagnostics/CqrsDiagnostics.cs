@@ -19,6 +19,21 @@ public static class CqrsDiagnosticNames {
     /// <summary>Gets the span name started per dispatch.</summary>
     public const string DISPATCH_ACTIVITY = "Dispatch";
 
+    /// <summary>Gets the consumer span name started per delivered transport message.</summary>
+    public const string CONSUME_ACTIVITY = "Transport.Consume";
+
+    /// <summary>Gets the message-type tag key for a consumer span.</summary>
+    public const string MESSAGE_TYPE_TAG = "cqrs.message";
+
+    /// <summary>Gets the OpenTelemetry messaging operation tag key.</summary>
+    public const string MESSAGING_OPERATION_TAG = "messaging.operation";
+
+    /// <summary>Gets the OpenTelemetry message-id tag key.</summary>
+    public const string MESSAGING_MESSAGE_ID_TAG = "messaging.message.id";
+
+    /// <summary>Gets the OpenTelemetry destination tag key.</summary>
+    public const string MESSAGING_DESTINATION_TAG = "messaging.destination.name";
+
     /// <summary>Gets the dispatch-duration histogram name.</summary>
     public const string DISPATCH_DURATION = "dispatch.duration";
 

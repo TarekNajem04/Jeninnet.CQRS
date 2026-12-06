@@ -41,6 +41,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - MediatR and MassTransit migration guide with a compiled migration sample and concept mapping.
 - Migration analyzer diagnostics (`CQRS0010`–`CQRS0013`) with MediatR code fixes.
 - Broad Jeninnet family sample composing Assertions, Validation, Localization, FileQuery, and CQRS.
+- W3C trace-context propagation across transport envelopes, the receive pipeline, outbox relay, deferred delivery, dead letters, recurring dispatch, and the scheduler, with durable `TraceContext` columns and a `Transport.Consume` span.
 
 ### Fixed
 

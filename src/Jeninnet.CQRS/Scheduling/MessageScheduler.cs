@@ -76,6 +76,8 @@ public sealed class MessageScheduler(ISchedulerStore store, IMessageSerializer s
             kind is ScheduledMessageKind.Recurring ? timeZone.Id : null,
             0,
             0,
-            _tenant?.Current);
+            _tenant?.Current) {
+            TraceContext = TransportTraceContext.Capture(),
+        };
     }
 }

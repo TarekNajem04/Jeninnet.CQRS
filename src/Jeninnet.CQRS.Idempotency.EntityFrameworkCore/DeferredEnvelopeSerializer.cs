@@ -28,17 +28,20 @@ internal static class DeferredEnvelopeSerializer {
         MessageUpgradePolicy? upgrades = null,
         RecurringEnvelopeMetadata? recurring = null,
         IDeferredEnvelopeFactory? factory = null,
-        string? tenantId = null) {
+        string? tenantId = null,
+        string? traceContext = null) {
         if(commandTypeName == typeof(TransportEnvelope).AssemblyQualifiedName || commandTypeName == typeof(TransportEnvelope).FullName) {
             return serializer.Deserialize(payload, typeof(TransportEnvelope)) is TransportEnvelope transportEnvelope
-                ? new TransportEnvelopeDeadLetter(transportEnvelope)
+                ? ApplyTrace(new TransportEnvelopeDeadLetter(transportEnvelope), traceContext)
                 : null;
         }
 
         if(factory is not null) {
             try {
                 if(factory.TryCreate(commandTypeName, payload, dueUtc, expiresAtUtc, version, recurring, out var generated)) {
-                    return ApplyUpgrades(generated, upgrades, dueUtc, expiresAtUtc, version, recurring, factory).WithTenant(tenantId);
+                    return ApplyTrace(
+                        ApplyUpgrades(generated, upgrades, dueUtc, expiresAtUtc, version, recurring, factory).WithTenant(tenantId),
+                        traceContext);
                 }
             }
             catch(Exception exception) when(exception is JsonException or ArgumentException or InvalidTimeZoneException or TimeZoneNotFoundException or InvalidOperationException) {
@@ -48,7 +51,17 @@ internal static class DeferredEnvelopeSerializer {
             }
         }
 
-        return RebuildByReflection(commandTypeName, payload, dueUtc, expiresAtUtc, serializer, version, upgrades, recurring)?.WithTenant(tenantId);
+        return ApplyTrace(
+            RebuildByReflection(commandTypeName, payload, dueUtc, expiresAtUtc, serializer, version, upgrades, recurring)?.WithTenant(tenantId),
+            traceContext);
+    }
+
+    private static IDeferredEnvelope? ApplyTrace(IDeferredEnvelope? envelope, string? traceContext) {
+        if(envelope is ITraceContextCarrier carrier && !string.IsNullOrWhiteSpace(traceContext)) {
+            return carrier.WithTraceContext(traceContext);
+        }
+
+        return envelope;
     }
 
     private static IDeferredEnvelope ApplyUpgrades(

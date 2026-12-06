@@ -15,7 +15,7 @@ namespace Jeninnet.CQRS.DeadLetters;
 /// not be silently dropped by the envelope's old time-to-live. Retention of the dead letter
 /// itself is governed by <see cref="DeadLetterOptions.Retention"/>.
 /// </remarks>
-internal sealed class DeadLetterReplayEnvelope(IDeferredEnvelope inner, string deadLetterKey) : IDeferredEnvelope {
+internal sealed class DeadLetterReplayEnvelope(IDeferredEnvelope inner, string deadLetterKey) : IDeferredEnvelope, ITraceContextCarrier {
     internal string DeadLetterKey { get; } = deadLetterKey;
 
     public object Command => inner.Command;
@@ -28,8 +28,13 @@ internal sealed class DeadLetterReplayEnvelope(IDeferredEnvelope inner, string d
 
     public string? TenantId => inner.TenantId;
 
+    public string? TraceContext => (inner as ITraceContextCarrier)?.TraceContext;
+
     public IDeferredEnvelope WithTenant(string? tenantId) =>
         new DeadLetterReplayEnvelope(inner.WithTenant(tenantId), DeadLetterKey);
+
+    public IDeferredEnvelope WithTraceContext(string? traceContext) =>
+        new DeadLetterReplayEnvelope(inner is ITraceContextCarrier carrier ? carrier.WithTraceContext(traceContext) : inner, DeadLetterKey);
 
     public Task DispatchAsync(IServiceProvider services, CancellationToken cancellationToken) =>
         inner.DispatchAsync(services, cancellationToken);

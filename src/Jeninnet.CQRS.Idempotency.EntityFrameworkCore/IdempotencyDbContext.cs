@@ -81,6 +81,7 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.Property(static record => record.Key).HasMaxLength(256);
             entity.Property(static record => record.CommandType).HasMaxLength(1024);
             entity.Property(static record => record.ClaimCheckKey).HasMaxLength(256);
+            entity.Property(static record => record.TraceContext).HasMaxLength(8192);
             entity.Property(static record => record.RecurringKey).HasMaxLength(256);
             entity.Property(static record => record.CronExpression).HasMaxLength(128);
             entity.Property(static record => record.TimeZoneId).HasMaxLength(128);
@@ -95,6 +96,7 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.Property(static record => record.Key).HasMaxLength(256);
             entity.Property(static record => record.CommandType).HasMaxLength(1024);
             entity.Property(static record => record.ClaimCheckKey).HasMaxLength(256);
+            entity.Property(static record => record.TraceContext).HasMaxLength(8192);
             entity.Property(static record => record.LastErrorType).HasMaxLength(1024);
             entity.Property(static record => record.LastErrorMessage).HasMaxLength(2048);
             entity.HasIndex(static record => record.LastFailedAtUtc);
@@ -106,6 +108,7 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.Property(static record => record.Key).HasMaxLength(256);
             entity.Property(static record => record.NotificationType).HasMaxLength(1024);
             entity.Property(static record => record.ClaimCheckKey).HasMaxLength(256);
+            entity.Property(static record => record.TraceContext).HasMaxLength(8192);
             entity.Property(static record => record.LeaseOwner).HasMaxLength(256);
             entity.Property(static record => record.LastErrorType).HasMaxLength(1024);
             entity.Property(static record => record.LastErrorMessage).HasMaxLength(2048);
@@ -163,6 +166,7 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.Property(static record => record.MessageType).HasMaxLength(1024);
             entity.Property(static record => record.ContentType).HasMaxLength(256);
             entity.Property(static record => record.Payload).IsRequired();
+            entity.Property(static record => record.TraceContext).HasMaxLength(8192);
             entity.Property(static record => record.CronExpression).HasMaxLength(128);
             entity.Property(static record => record.TimeZoneId).HasMaxLength(128);
             entity.Property(static record => record.LeaseOwner).HasMaxLength(256);

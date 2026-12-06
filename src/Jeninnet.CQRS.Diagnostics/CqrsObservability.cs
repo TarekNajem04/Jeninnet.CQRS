@@ -47,6 +47,7 @@ public static class CqrsObservability {
         CqrsDiagnosticNames.SAGA_ID_TAG,
         CqrsDiagnosticNames.CORRELATION_ID_TAG,
         CqrsDiagnosticNames.RETRY_COUNT_TAG,
+        CqrsDiagnosticNames.MESSAGING_MESSAGE_ID_TAG,
         "message.id",
         "cqrs.message_id",
     };
@@ -70,5 +71,9 @@ public static class CqrsObservability {
         CqrsDiagnosticNames.SAGA_ID_TAG,
         CqrsDiagnosticNames.CORRELATION_ID_TAG,
         CqrsDiagnosticNames.RETRY_COUNT_TAG,
+        CqrsDiagnosticNames.MESSAGE_TYPE_TAG,
+        CqrsDiagnosticNames.MESSAGING_OPERATION_TAG,
+        CqrsDiagnosticNames.MESSAGING_MESSAGE_ID_TAG,
+        CqrsDiagnosticNames.MESSAGING_DESTINATION_TAG,
     };
 }

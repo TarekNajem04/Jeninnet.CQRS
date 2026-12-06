@@ -33,6 +33,14 @@ public sealed class TransportMessageOptions {
     public IReadOnlyDictionary<string, string>? Headers { get; set; }
 
     /// <summary>
+    /// Gets or sets an encoded W3C trace context produced by
+    /// <see cref="TransportTraceContext.Capture"/>. Relay workers set it from the persisted
+    /// envelope so a retry keeps the original trace instead of adopting the relay's activity.
+    /// When omitted, the current activity is injected into the envelope headers.
+    /// </summary>
+    public string? TraceContext { get; set; }
+
+    /// <summary>
     /// Gets or sets the message schema version carried on the wire. Defaults to 1. The transport
     /// rejects versions below 1 so consumers never see an ambiguous schema.
     /// </summary>
