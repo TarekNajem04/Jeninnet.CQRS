@@ -15,6 +15,7 @@ Pick one transport provider:
 - `Jeninnet.CQRS.Transport.Mqtt`
 - `Jeninnet.CQRS.Transport.Nats`
 - `Jeninnet.CQRS.Transport.Redis`
+- `Jeninnet.CQRS.Transport.GooglePubSub`
 - `Jeninnet.CQRS.Transport.Grpc`
 - `Jeninnet.CQRS.Transport.Http`
 - `Jeninnet.CQRS.Transport.SignalR`
@@ -42,6 +43,8 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - Redis Streams uses one consumer group per handler; failed entries stay pending and are recovered
   with `XAUTOCLAIM` after `ClaimIdleTime`, then dead-lettered to `{stream}.dlq` after the configured
   attempt limit.
+- Google Pub/Sub uses one subscription per handler; failed messages are nacked and forwarded to
+  `{topic}-dlq` by the native dead-letter policy after the configured attempt limit.
 - gRPC server-streaming delivery is at-most-once after a message is written; pair it with the
   outbox/inbox and idempotent handlers when redelivery is required.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
@@ -56,6 +59,7 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - [MQTT](../packages/jeninnet-cqrs-transport-mqtt.md)
 - [NATS JetStream](../packages/jeninnet-cqrs-transport-nats.md)
 - [Redis Streams](../packages/jeninnet-cqrs-transport-redis.md)
+- [Google Pub/Sub](../packages/jeninnet-cqrs-transport-googlepubsub.md)
 - [gRPC](../packages/jeninnet-cqrs-transport-grpc.md)
 - [HTTP](../packages/jeninnet-cqrs-transport-http.md)
 - [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)

@@ -51,6 +51,7 @@ outbox=1 dead=1
 | Message schema generation | ⚠️ Tooling only | reflection-based CLI/build step; no runtime dependency |
 | NATS JetStream transport | ⚠️ Not yet in the smoke | NATS.Client.Core is AOT-friendly; the transport uses no reflection |
 | Redis Streams transport | ⚠️ Not yet in the smoke | StackExchange.Redis is not AOT-certified; the transport itself is reflection-free |
+| Google Pub/Sub transport | ⚠️ Not yet in the smoke | Google.Cloud.PubSub.V1 is not AOT-certified; the transport itself is reflection-free |
 | gRPC transport | ⚠️ Not yet in the smoke | Protobuf contract is source-generated; the gRPC/HTTP/2 stack is not exercised by the smoke |
 | Reflection registration (`AddCqrsByReflection`) | ⚠️ Not certified | reflection and dynamic generic construction |
 | EF Core stores | ⚠️ Provider-dependent | follow EF Core compiled-model guidance; ADR-0004 |

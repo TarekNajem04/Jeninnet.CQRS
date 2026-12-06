@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.2` — 35 packages.
+**Current preview:** `1.0.0-preview.2` — 36 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 
@@ -34,6 +34,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.Testing` | CQRS pipeline testing kit: recording broker and specification-style assertions. | [Docs](packages/jeninnet-cqrs-testing.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Testing) |
 | `Jeninnet.CQRS.Transport.Aws` | SQS/SNS transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-aws.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Aws) |
 | `Jeninnet.CQRS.Transport.AzureServiceBus` | Azure Service Bus transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-azureservicebus.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.AzureServiceBus) |
+| `Jeninnet.CQRS.Transport.GooglePubSub` | Google Cloud Pub/Sub transport for the Jeninnet CQRS pipeline with ordering keys and dead-letter topics. | [Docs](packages/jeninnet-cqrs-transport-googlepubsub.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.GooglePubSub) |
 | `Jeninnet.CQRS.Transport.Grpc` | gRPC transport for the Jeninnet CQRS pipeline with unary send/publish and server-streaming subscriptions. | [Docs](packages/jeninnet-cqrs-transport-grpc.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Grpc) |
 | `Jeninnet.CQRS.Transport.Http` | Outbound HTTP POST transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-http.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Http) |
 | `Jeninnet.CQRS.Transport.Kafka` | Kafka transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-kafka.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Kafka) |
@@ -49,7 +50,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | Reach | Packages | Reason |
 |---|---:|---|
 | `netstandard2.0` | 2 | Analyzer/generator assets loaded by Roslyn hosts. |
-| `netstandard2.0;net10.0;net11.0` | 14 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
+| `netstandard2.0;net10.0;net11.0` | 15 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
 | `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
 | `net10.0` | 1 | Developer CLI tool; not a runtime library. |
 | `net10.0;net11.0` | 10 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, or EF Core package floor per ADR-0004). |
