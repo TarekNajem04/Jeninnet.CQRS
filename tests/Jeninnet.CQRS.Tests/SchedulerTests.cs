@@ -189,6 +189,159 @@ public sealed class SchedulerTests {
         MSTestAssertions.That(() => dueAfter.Should().Be(0));
     }
 
+    [TestMethod]
+    public void LeaderElectionWithoutStore_FailsFast() {
+        // Arrange
+        var services = new ServiceCollection();
+        services.AddSingleton<IMessageTransport>(new RecordingTransport());
+        services.AddSingleton<TimeProvider>(new SchedulerTestClock());
+        services.AddCqrsScheduler(options => options.LeaderElectionEnabled = true);
+        using var provider = services.BuildServiceProvider();
+
+        // Act
+        var thrown = Capture(() => provider.GetRequiredService<SchedulerWorker>());
+
+        // Assert
+        MSTestAssertions.That(() => thrown.Should().BeOfType<InvalidOperationException>());
+    }
+
+    [TestMethod]
+    public async Task LeaderElection_OnlyOneWorkerPollsAndFailsOverAsync() {
+        // Arrange: two workers share one in-memory leadership store.
+        var clock = new SchedulerTestClock();
+        var transport = new RecordingTransport();
+        var services = new ServiceCollection();
+        services.AddSingleton<IMessageTransport>(transport);
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddCqrsScheduler(options => {
+            options.OwnerId = "worker-a";
+            options.BatchSize = 10;
+            options.PollInterval = TimeSpan.FromMilliseconds(10);
+            options.LeaseDuration = TimeSpan.FromSeconds(30);
+            options.InitialRetryDelay = TimeSpan.FromSeconds(1);
+            options.MaxRetryDelay = TimeSpan.FromSeconds(10);
+            options.BackoffMultiplier = 2;
+            options.LeaderElectionEnabled = true;
+            options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+            options.LeaderScope = "leader-test";
+        });
+        services.AddCqrsSchedulerLeaderElection();
+        await using var provider = services.BuildServiceProvider();
+        var scheduler = provider.GetRequiredService<IMessageScheduler>();
+        var store = provider.GetRequiredService<ISchedulerStore>();
+        var leaderStore = provider.GetRequiredService<ISchedulerLeaderStore>();
+        var workerA = provider.GetRequiredService<SchedulerWorker>();
+        using var metricsB = new SchedulerMetrics(store, clock);
+        var workerB = new SchedulerWorker(
+            store,
+            transport,
+            provider.GetRequiredService<IMessageSerializerRegistry>(),
+            Options.Create(new SchedulerOptions {
+                OwnerId = "worker-b",
+                BatchSize = 10,
+                PollInterval = TimeSpan.FromMilliseconds(10),
+                LeaseDuration = TimeSpan.FromSeconds(30),
+                InitialRetryDelay = TimeSpan.FromSeconds(1),
+                MaxRetryDelay = TimeSpan.FromSeconds(10),
+                BackoffMultiplier = 2,
+                LeaderElectionEnabled = true,
+                LeaderLeaseDuration = TimeSpan.FromSeconds(30),
+                LeaderScope = "leader-test",
+            }),
+            clock,
+            metricsB,
+            leaderStore: leaderStore);
+        await scheduler.ScheduleAsync(new ScheduledTestMessage("leader-1"), TimeSpan.Zero, cancellationToken: TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Act: only one worker may poll.
+        var first = await Task.WhenAll(
+            workerA.RunOnceAsync(TestContext!.CancellationToken),
+            workerB.RunOnceAsync(TestContext.CancellationToken)).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => first.Count(static result => result.IsLeader).Should().Be(1));
+        MSTestAssertions.That(() => first.Single(static result => result.IsLeader).Fired.Should().Be(1));
+        MSTestAssertions.That(() => first.Single(static result => !result.IsLeader).Fired.Should().Be(0));
+        MSTestAssertions.That(() => transport.Published.Should().HaveCount(1));
+        var leader = await leaderStore.GetAsync("leader-test", TestContext.CancellationToken).ConfigureAwait(false);
+        MSTestAssertions.That(() => leader.Should().NotBeNull());
+
+        // Act: the old leader stops polling; after the lease expires the other worker takes over.
+        await scheduler.ScheduleAsync(new ScheduledTestMessage("leader-2"), TimeSpan.Zero, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+        clock.Advance(TimeSpan.FromSeconds(31));
+        var takeover = await workerB.RunOnceAsync(TestContext.CancellationToken).ConfigureAwait(false);
+        var afterTakeover = await leaderStore.GetAsync("leader-test", TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => takeover.IsLeader.Should().BeTrue());
+        MSTestAssertions.That(() => takeover.Fired.Should().Be(1));
+        MSTestAssertions.That(() => transport.Published.Should().HaveCount(2));
+        MSTestAssertions.That(() => afterTakeover!.Owner.Should().Be("worker-b"));
+    }
+
+    [TestMethod]
+    public async Task LeaderHealth_ReportsMissingStaleAndExpiredStatesAsync() {
+        // Arrange
+        var clock = new SchedulerTestClock();
+        var transport = new RecordingTransport();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IMessageTransport>(transport);
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddCqrsScheduler(options => {
+            options.OwnerId = "health-worker";
+            options.BatchSize = 10;
+            options.PollInterval = TimeSpan.FromMilliseconds(10);
+            options.LeaseDuration = TimeSpan.FromSeconds(30);
+            options.InitialRetryDelay = TimeSpan.FromSeconds(1);
+            options.MaxRetryDelay = TimeSpan.FromSeconds(10);
+            options.BackoffMultiplier = 2;
+            options.LeaderElectionEnabled = true;
+            options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+            options.LeaderScope = "health";
+        });
+        services.AddCqrsSchedulerLeaderElection();
+        services.AddCqrsSchedulerHealthChecks(options => options.LeaderStaleAfter = TimeSpan.FromSeconds(10));
+        await using var provider = services.BuildServiceProvider();
+        var health = provider.GetRequiredService<HealthCheckService>();
+        var worker = provider.GetRequiredService<SchedulerWorker>();
+
+        // Act: no leader has ever been recorded.
+        var missing = await health.CheckHealthAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+        await worker.RunOnceAsync(TestContext.CancellationToken).ConfigureAwait(false);
+        var healthy = await health.CheckHealthAsync(TestContext.CancellationToken).ConfigureAwait(false);
+        clock.Advance(TimeSpan.FromSeconds(15));
+        var stale = await health.CheckHealthAsync(TestContext.CancellationToken).ConfigureAwait(false);
+        clock.Advance(TimeSpan.FromSeconds(16));
+        var expired = await health.CheckHealthAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => missing.Entries["scheduler-leader"].Status.Should().Be(HealthStatus.Degraded));
+        MSTestAssertions.That(() => healthy.Entries["scheduler-leader"].Status.Should().Be(HealthStatus.Healthy));
+        MSTestAssertions.That(() => stale.Entries["scheduler-leader"].Status.Should().Be(HealthStatus.Degraded));
+        MSTestAssertions.That(() => expired.Entries["scheduler-leader"].Status.Should().Be(HealthStatus.Unhealthy));
+    }
+
+    [TestMethod]
+    public async Task InMemoryLeaderStore_RenewsAndReleasesAsync() {
+        // Arrange
+        var store = new InMemorySchedulerLeaderStore();
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        // Act
+        var first = await store.TryAcquireAsync("scope", "worker-a", now, TimeSpan.FromSeconds(30), TestContext!.CancellationToken).ConfigureAwait(false);
+        var blocked = await store.TryAcquireAsync("scope", "worker-b", now, TimeSpan.FromSeconds(30), TestContext.CancellationToken).ConfigureAwait(false);
+        var renewed = await store.TryAcquireAsync("scope", "worker-a", now.AddSeconds(10), TimeSpan.FromSeconds(30), TestContext.CancellationToken).ConfigureAwait(false);
+        await store.ReleaseAsync("scope", "worker-a", TestContext.CancellationToken).ConfigureAwait(false);
+        var takeover = await store.TryAcquireAsync("scope", "worker-b", now.AddSeconds(11), TimeSpan.FromSeconds(30), TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => first.Should().NotBeNull());
+        MSTestAssertions.That(() => blocked.Should().BeNull());
+        MSTestAssertions.That(() => renewed!.ExpiresAtUtc.Should().Be(now.AddSeconds(40)));
+        MSTestAssertions.That(() => takeover!.Owner.Should().Be("worker-b"));
+    }
+
     private static SchedulerHost BuildHost() {
         var clock = new SchedulerTestClock();
         var transport = new RecordingTransport();
@@ -212,6 +365,17 @@ public sealed class SchedulerTests {
             transport,
             provider.GetRequiredService<ISchedulerStore>(),
             provider.GetRequiredService<SchedulerWorker>());
+    }
+
+    private static Exception? Capture(Action action) {
+        try {
+            action();
+
+            return null;
+        }
+        catch(Exception exception) {
+            return exception;
+        }
     }
 
     private sealed class SchedulerHost(

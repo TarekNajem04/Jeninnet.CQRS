@@ -16,7 +16,13 @@ public static class SchedulerHeaders {
 /// <param name="Leased">Rows leased.</param>
 /// <param name="Fired">Rows published successfully.</param>
 /// <param name="Retried">Rows left pending after a failed publish.</param>
-public readonly record struct SchedulerBatchResult(int Leased, int Fired, int Retried);
+public readonly record struct SchedulerBatchResult(int Leased, int Fired, int Retried) {
+    /// <summary>
+    /// Gets whether this worker held scheduler leadership for the poll. Always true when leader
+    /// election is disabled.
+    /// </summary>
+    public bool IsLeader { get; init; } = true;
+}
 
 /// <summary>
 /// Hosted persistent scheduler worker. It leases due rows, publishes through
@@ -26,6 +32,12 @@ public readonly record struct SchedulerBatchResult(int Leased, int Fired, int Re
 public sealed class SchedulerWorker : BackgroundService {
     private static readonly Action<ILogger, Exception?> _loopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "SchedulerLoopFailed"), "Scheduler poll failed; the next tick retries.");
+    private static readonly Action<ILogger, string, Exception?> _leaderAcquired =
+        LoggerMessage.Define<string>(LogLevel.Information, new EventId(2, "SchedulerLeaderAcquired"), "Scheduler worker '{Owner}' acquired leadership.");
+    private static readonly Action<ILogger, string, Exception?> _leaderLost =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(3, "SchedulerLeaderLost"), "Scheduler worker '{Owner}' lost leadership; another worker owns the lease.");
+    private static readonly Action<ILogger, Exception?> _leaderReleaseFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(4, "SchedulerLeaderReleaseFailed"), "Scheduler leadership release failed; the lease will expire.");
 
     private readonly ISchedulerStore _store;
     private readonly IMessageTransport _transport;
@@ -35,6 +47,8 @@ public sealed class SchedulerWorker : BackgroundService {
     private readonly SchedulerMetrics _metrics;
     private readonly TenantAccessor? _tenant;
     private readonly ILogger<SchedulerWorker>? _logger;
+    private readonly ISchedulerLeaderStore? _leaderStore;
+    private volatile bool _isLeader = true;
 
     /// <summary>Initializes the worker.</summary>
     /// <param name="store">The persistent schedule store.</param>
@@ -45,6 +59,7 @@ public sealed class SchedulerWorker : BackgroundService {
     /// <param name="metrics">The scheduler instruments.</param>
     /// <param name="tenant">The ambient tenant adapter; <see langword="null"/> without tenancy.</param>
     /// <param name="logger">Optional logger for retryable failures.</param>
+    /// <param name="leaderStore">Optional scheduler leadership store; required when leader election is enabled.</param>
     public SchedulerWorker(
         ISchedulerStore store,
         IMessageTransport transport,
@@ -53,7 +68,8 @@ public sealed class SchedulerWorker : BackgroundService {
         TimeProvider clock,
         SchedulerMetrics metrics,
         TenantAccessor? tenant = null,
-        ILogger<SchedulerWorker>? logger = null) {
+        ILogger<SchedulerWorker>? logger = null,
+        ISchedulerLeaderStore? leaderStore = null) {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _serializers = serializers ?? throw new ArgumentNullException(nameof(serializers));
@@ -61,7 +77,15 @@ public sealed class SchedulerWorker : BackgroundService {
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _tenant = tenant;
         _logger = logger;
+        _leaderStore = leaderStore;
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
+
+        if(_options.LeaderElectionEnabled && _leaderStore is null) {
+            throw new InvalidOperationException(
+                "Scheduler leader election is enabled but no ISchedulerLeaderStore is registered. Call AddCqrsSchedulerLeaderElection() for a single host or AddCqrsEfSchedulerLeaderElection() for multiple hosts.");
+        }
+
+        _isLeader = !_options.LeaderElectionEnabled;
         Owner = StringCompat.IsNullOrWhiteSpace(_options.OwnerId)
             ? $"{Environment.MachineName}:{ProcessIdentity.Id}:{Guid.NewGuid():N}"
             : _options.OwnerId;
@@ -70,13 +94,50 @@ public sealed class SchedulerWorker : BackgroundService {
     /// <summary>Gets the lease owner id.</summary>
     public string Owner { get; }
 
+    /// <summary>
+    /// Gets whether this worker currently holds scheduler leadership. Always true when leader
+    /// election is disabled. The store is authoritative; this is the worker's last observed state.
+    /// </summary>
+    public bool IsLeader => _isLeader;
+
     /// <summary>Leases and processes one due batch; exposed for tests and operators.</summary>
     /// <param name="cancellationToken">Stops between rows.</param>
     public async Task<SchedulerBatchResult> RunOnceAsync(CancellationToken cancellationToken = default) {
+        var now = _clock.GetUtcNow();
+
+        if(_options.LeaderElectionEnabled) {
+            var leader = await _leaderStore!.TryAcquireAsync(
+                _options.LeaderScope,
+                Owner,
+                now,
+                _options.LeaderLeaseDuration,
+                cancellationToken).ConfigureAwait(false);
+
+            if(leader is null) {
+                if(_isLeader) {
+                    _isLeader = false;
+                    if(_logger is not null) {
+                        _leaderLost(_logger, Owner, null);
+                    }
+                }
+
+                return new SchedulerBatchResult(0, 0, 0) { IsLeader = false };
+            }
+
+            if(!_isLeader) {
+                _isLeader = true;
+                if(_logger is not null) {
+                    _leaderAcquired(_logger, Owner, null);
+                }
+            }
+        } else {
+            _isLeader = true;
+        }
+
         var leases = await _store.LeaseDueAsync(
             Owner,
             _options.BatchSize,
-            _clock.GetUtcNow(),
+            now,
             _options.LeaseDuration,
             cancellationToken).ConfigureAwait(false);
 
@@ -170,25 +231,39 @@ public sealed class SchedulerWorker : BackgroundService {
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        while(!stoppingToken.IsCancellationRequested) {
-            try {
-                await RunOnceAsync(stoppingToken).ConfigureAwait(false);
-            }
-            catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
-                return;
-            }
-            catch(Exception exception) {
-                // A store or transport outage must not kill the host; the next poll retries.
-                if(_logger is not null) {
-                    _loopFailed(_logger, exception);
+        try {
+            while(!stoppingToken.IsCancellationRequested) {
+                try {
+                    await RunOnceAsync(stoppingToken).ConfigureAwait(false);
+                }
+                catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+                    return;
+                }
+                catch(Exception exception) {
+                    // A store or transport outage must not kill the host; the next poll retries.
+                    if(_logger is not null) {
+                        _loopFailed(_logger, exception);
+                    }
+                }
+
+                try {
+                    await _clock.DelayAsync(_options.PollInterval, stoppingToken).ConfigureAwait(false);
+                }
+                catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+                    return;
                 }
             }
-
-            try {
-                await _clock.DelayAsync(_options.PollInterval, stoppingToken).ConfigureAwait(false);
-            }
-            catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
-                return;
+        }
+        finally {
+            if(_options.LeaderElectionEnabled && _leaderStore is not null) {
+                try {
+                    await _leaderStore.ReleaseAsync(_options.LeaderScope, Owner, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch(Exception exception) {
+                    if(_logger is not null) {
+                        _leaderReleaseFailed(_logger, exception);
+                    }
+                }
             }
         }
     }
@@ -222,6 +297,19 @@ public sealed class SchedulerWorker : BackgroundService {
 
         if(options.BackoffMultiplier < 1) {
             throw new ArgumentOutOfRangeException(nameof(options), options.BackoffMultiplier, "BackoffMultiplier must be at least 1.");
+        }
+
+        if(options.LeaderElectionEnabled) {
+            if(options.LeaderLeaseDuration <= options.PollInterval) {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    options.LeaderLeaseDuration,
+                    "LeaderLeaseDuration must be longer than PollInterval so a live leader renews before another host can take over.");
+            }
+
+            if(StringCompat.IsNullOrWhiteSpace(options.LeaderScope)) {
+                throw new ArgumentOutOfRangeException(nameof(options), options.LeaderScope, "LeaderScope must not be empty when leader election is enabled.");
+            }
         }
 
         return options;

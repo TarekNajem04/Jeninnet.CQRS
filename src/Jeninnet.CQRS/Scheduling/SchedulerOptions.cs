@@ -31,4 +31,22 @@ public sealed class SchedulerOptions {
     /// two instances cannot claim each other's leases.
     /// </summary>
     public string? OwnerId { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the worker must hold leadership before polling. Default is false, so
+    /// the existing single-host and row-lease behavior is unchanged.
+    /// </summary>
+    public bool LeaderElectionEnabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets how long scheduler leadership lasts when it is not renewed. Default is 30
+    /// seconds. It must be longer than <see cref="PollInterval"/> so a live leader renews in time.
+    /// </summary>
+    public TimeSpan LeaderLeaseDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Gets or sets the leadership scope name. Use separate scopes for independent schedulers
+    /// sharing one store. Default is <c>default</c>.
+    /// </summary>
+    public string LeaderScope { get; set; } = "default";
 }

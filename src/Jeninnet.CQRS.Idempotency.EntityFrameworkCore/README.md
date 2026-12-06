@@ -100,6 +100,42 @@ Failures persist `Attempts`, `NextAttemptUtc`, and the last error; at
 order: a leased or backing-off head blocks later rows. Two workers on one
 database cannot own the same row (conditional updates guarded by `Version`).
 
+## Scheduler leadership
+
+`AddCqrsEfSchedulerLeaderElection()` replaces the process-local scheduler leader store with a
+durable `SchedulerLeaders` row so multiple hosts share one leader:
+
+```csharp
+builder.Services.AddCqrsEfScheduler(
+    db => db.UseSqlite("Data Source=idempotency.db"),
+    options => {
+        options.LeaderElectionEnabled = true;
+        options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+        options.LeaderScope = "orders";
+    });
+builder.Services.AddCqrsEfSchedulerLeaderElection();
+```
+
+The scope is the primary key, so independent schedulers can share one database. Acquisition is a
+version-guarded conditional update; the same owner renews, another owner waits for expiry, and
+release deletes only the caller's row. A crashed leader is replaced after
+`LeaderLeaseDuration + PollInterval`. Row leases remain the final guard against double-firing.
+
+```sql
+CREATE TABLE SchedulerLeaders (
+    Scope NVARCHAR(128) NOT NULL PRIMARY KEY,
+    Owner NVARCHAR(256) NOT NULL,
+    RenewedAtUtc DATETIMEOFFSET NOT NULL,
+    ExpiresAtUtc DATETIMEOFFSET NOT NULL,
+    ExpiresAtTicks BIGINT NOT NULL,
+    Version BIGINT NOT NULL,
+    UpdatedAtUtc DATETIMEOFFSET NOT NULL
+);
+CREATE INDEX IX_SchedulerLeaders_ExpiresAtTicks ON SchedulerLeaders (ExpiresAtTicks);
+```
+
+The table is additive; existing databases need the migration or `EnsureCreatedAsync`.
+
 ## Retention and archives
 
 Retention is opt-in and dry-run by default. `AddCqrsEfRetention` registers the inbox,

@@ -13,4 +13,10 @@ public sealed class SchedulerHealthOptions {
 
     /// <summary>Gets or sets the due count at which health becomes unhealthy. Defaults to 1000.</summary>
     public int DueUnhealthy { get; set; } = 1000;
+
+    /// <summary>
+    /// Gets or sets the age at which a scheduler leader that has not renewed is degraded. Defaults
+    /// to 90 seconds. An expired lease is always unhealthy.
+    /// </summary>
+    public TimeSpan LeaderStaleAfter { get; set; } = TimeSpan.FromSeconds(90);
 }

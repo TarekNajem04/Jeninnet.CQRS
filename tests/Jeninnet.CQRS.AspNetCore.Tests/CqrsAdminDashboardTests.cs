@@ -287,7 +287,7 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => sagas.GetArrayLength().Should().Be(1));
         MSTestAssertions.That(() => sagas[0].GetProperty("key").GetString().Should().Be("stuck-1"));
         MSTestAssertions.That(() => stores.Sagas.LastFilter!.Limit.Should().Be(1000));
-        MSTestAssertions.That(() => stores.Sagas.LastFilter.Offset.Should().Be(0));
+        MSTestAssertions.That(() => stores.Sagas.LastFilter!.Offset.Should().Be(0));
     }
 
     [TestMethod]

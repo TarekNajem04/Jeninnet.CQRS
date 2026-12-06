@@ -191,6 +191,31 @@ app.Use(async (http, next) =>
 
 ---
 
+## Scheduling and leader election
+
+`AddCqrsScheduler()` registers delayed, one-shot, and recurring delivery with a persistent store
+and a hosted worker. The default uses an in-memory store; the EF Core package supplies durable
+rows.
+
+For multiple hosts, enable leader election so one worker scans at a time:
+
+```csharp
+builder.Services.AddCqrsScheduler(options => {
+    options.LeaderElectionEnabled = true;
+    options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+    options.LeaderScope = "orders";
+});
+builder.Services.AddCqrsSchedulerLeaderElection();
+```
+
+The core leader store is process-local; use `AddCqrsEfSchedulerLeaderElection()` from
+`Jeninnet.CQRS.Idempotency.EntityFrameworkCore` for hosts sharing a database. Row-level leases
+still prevent two workers from firing the same due row; a crash after the broker accepted a
+message remains at-least-once.
+
+See [deferred and scheduled messages](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/deferred-scheduling.md)
+and the [EF Core durable stores](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/packages/jeninnet-cqrs-idempotency-entityframeworkcore.md).
+
 ## Project Structure & Key Sections
 
 ```

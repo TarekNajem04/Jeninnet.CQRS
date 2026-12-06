@@ -8,8 +8,8 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 
 /// <summary>
 /// The <see cref="DbContext"/> backing the EF idempotency, deferred-delivery, outbox, scheduler,
-/// request-inbox, consumer-inbox, and background-job stores. One database, one migration story for
-/// all of them.
+/// scheduler-leadership, request-inbox, consumer-inbox, and background-job stores. One database,
+/// one migration story for all of them.
 /// Register it with <c>AddDbContextFactory&lt;IdempotencyDbContext&gt;</c> (or let
 /// <c>AddCqrsEfIdempotencyStore</c> / <c>AddCqrsEfDeferredDelivery</c> do it) and create
 /// the schema with <c>EnsureCreatedAsync</c> or the SQL script in the package README.
@@ -34,6 +34,9 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
 
     /// <summary>Gets the persistent scheduler table.</summary>
     public DbSet<ScheduledMessageRecord> ScheduledMessages => Set<ScheduledMessageRecord>();
+
+    /// <summary>Gets the scheduler leadership table.</summary>
+    public DbSet<SchedulerLeaderRecord> SchedulerLeaders => Set<SchedulerLeaderRecord>();
 
     /// <summary>Gets the claim-check payloads referenced by message rows.</summary>
     public DbSet<ClaimCheckRecord> ClaimChecks => Set<ClaimCheckRecord>();
@@ -169,6 +172,14 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.HasIndex(static record => record.NextRunUtc);
             entity.HasIndex(static record => record.NextRunTicks);
             entity.HasIndex(static record => record.LeaseExpiresTicks);
+        });
+
+        modelBuilder.Entity<SchedulerLeaderRecord>(static entity => {
+            entity.HasKey(static record => record.Scope);
+            entity.Property(static record => record.Scope).HasMaxLength(128);
+            entity.Property(static record => record.Owner).HasMaxLength(256);
+            entity.Property(static record => record.Version).IsConcurrencyToken();
+            entity.HasIndex(static record => record.ExpiresAtTicks);
         });
 
         modelBuilder.Entity<InboxArchiveRecord>(static entity => {

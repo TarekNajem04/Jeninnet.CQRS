@@ -45,6 +45,10 @@ app.MapHealthChecks("/healthz");
   `RoutingSlipHealthOptions.StuckAfter` (default 10 minutes); terminal slips are ignored.
 - `scheduler` reports due scheduler backlog, degraded/unhealthy at
   `SchedulerHealthOptions.DueDegraded`/`DueUnhealthy` (defaults 100/1000).
+- `scheduler-leader` reports the scheduler leadership lease when a leader store is registered.
+  Missing leadership is degraded, an unchanged lease older than
+  `SchedulerHealthOptions.LeaderStaleAfter` (default 90 seconds) is degraded, and an expired lease
+  is unhealthy. Data carries the scope, owner, renewal time, expiry, and age.
 - `riders` is `Degraded` before/while riders start or stop, `Unhealthy` when one faulted, and
   `Healthy` when every rider is started; `Data` carries `rider.{name}` for each rider.
 - `retention` is `Degraded` before the first successful sweep, after a store failure, or when the

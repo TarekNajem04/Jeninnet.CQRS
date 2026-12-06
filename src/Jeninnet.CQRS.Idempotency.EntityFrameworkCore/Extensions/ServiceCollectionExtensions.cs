@@ -240,6 +240,40 @@ public static class ServiceCollectionExtensions {
     }
 
     /// <summary>
+    /// Replaces the in-memory scheduler leadership store with <see cref="EfSchedulerLeaderStore"/>
+    /// so multiple hosts share one leader row. Enable leader election with
+    /// <see cref="SchedulerOptions.LeaderElectionEnabled"/>; a crashed leader is replaced after
+    /// <see cref="SchedulerOptions.LeaderLeaseDuration"/>.
+    /// </summary>
+    /// <remarks>
+    /// The row lives in <see cref="IdempotencyDbContext"/> beside the scheduler table; create the
+    /// schema with <c>EnsureCreatedAsync</c> or the SQL script in the package README. Without
+    /// <paramref name="configureDb"/>, register <see cref="IDbContextFactory{IdempotencyDbContext}"/>
+    /// yourself first.
+    /// </remarks>
+    /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
+    /// <param name="configureDb">Registers the <see cref="IdempotencyDbContext"/> factory when given.</param>
+    /// <param name="configure">Optional configuration of <see cref="SchedulerOptions"/>.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
+    public static IServiceCollection AddCqrsEfSchedulerLeaderElection(
+        this IServiceCollection services,
+        Action<DbContextOptionsBuilder>? configureDb = null,
+        Action<SchedulerOptions>? configure = null) {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddCqrsSchedulerLeaderElection(configure);
+
+        if(configureDb is not null) {
+            services.AddDbContextFactory<IdempotencyDbContext>(configureDb);
+        }
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.Replace(ServiceDescriptor.Singleton<ISchedulerLeaderStore, EfSchedulerLeaderStore>());
+
+        return services;
+    }
+
+    /// <summary>
     /// Adds durable consumer-inbox deduplication by replacing the in-memory store with
     /// <see cref="EfInboxStore"/>. Processed message ids survive restarts, so a broker
     /// redelivery after a crash cannot repeat the handler.

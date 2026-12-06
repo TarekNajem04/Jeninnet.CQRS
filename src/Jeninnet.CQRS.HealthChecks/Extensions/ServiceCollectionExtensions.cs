@@ -188,6 +188,11 @@ public static class ServiceCollectionExtensions {
             services.AddHealthChecks().AddCheck<SchedulerBacklogHealthCheck>(name, tags: tags);
         }
 
+        if(services.Any(static descriptor => descriptor.ServiceType == typeof(ISchedulerLeaderStore))) {
+            services.AddOptions<SchedulerOptions>();
+            services.AddHealthChecks().AddCheck<SchedulerLeaderHealthCheck>($"{name}-leader", tags: tags);
+        }
+
         return services;
     }
 

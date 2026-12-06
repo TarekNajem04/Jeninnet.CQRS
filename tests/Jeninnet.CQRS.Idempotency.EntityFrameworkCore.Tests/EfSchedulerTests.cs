@@ -131,7 +131,69 @@ public sealed class EfSchedulerTests {
     private static string NewDbFile() =>
         Path.Combine(Path.GetTempPath(), $"cqrs51-scheduler-{Guid.NewGuid():N}.db");
 
-    private static SchedulerHost BuildHost(string file, ManualClock clock, RecordingTransport transport) {
+    [TestMethod]
+    public async Task TwoStores_OnlyOneLeaderAcquires_AndFailsOverAsync() {
+        // Arrange
+        var file = NewDbFile();
+        var clock = new ManualClock();
+        var transport = new RecordingTransport();
+        await using var first = BuildHost(file, clock, transport);
+        await using var second = BuildHost(file, clock, transport);
+        var now = clock.GetUtcNow();
+
+        // Act
+        var firstLease = await first.Leader.TryAcquireAsync("ef-leader", "worker-a", now, TimeSpan.FromSeconds(30), TestContext!.CancellationToken).ConfigureAwait(false);
+        var secondLease = await second.Leader.TryAcquireAsync("ef-leader", "worker-b", now, TimeSpan.FromSeconds(30), TestContext.CancellationToken).ConfigureAwait(false);
+        clock.Advance(TimeSpan.FromSeconds(31));
+        var takeover = await second.Leader.TryAcquireAsync("ef-leader", "worker-b", clock.GetUtcNow(), TimeSpan.FromSeconds(30), TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => firstLease.Should().NotBeNull());
+        MSTestAssertions.That(() => secondLease.Should().BeNull());
+        MSTestAssertions.That(() => takeover.Should().NotBeNull());
+        MSTestAssertions.That(() => takeover!.Owner.Should().Be("worker-b"));
+    }
+
+    [TestMethod]
+    public async Task LeaderElection_WorkerFailsOverAcrossHostsAsync() {
+        // Arrange
+        var file = NewDbFile();
+        var clock = new ManualClock();
+        var transport = new RecordingTransport();
+        await using var first = BuildHost(file, clock, transport, options => {
+            options.OwnerId = "worker-a";
+            options.LeaderElectionEnabled = true;
+            options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+            options.LeaderScope = "ef-worker-leader";
+        });
+        await using var second = BuildHost(file, clock, transport, options => {
+            options.OwnerId = "worker-b";
+            options.LeaderElectionEnabled = true;
+            options.LeaderLeaseDuration = TimeSpan.FromSeconds(30);
+            options.LeaderScope = "ef-worker-leader";
+        });
+        await first.Scheduler.ScheduleAsync(new ScheduledTestMessage("ef-leader-1"), TimeSpan.Zero, cancellationToken: TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Act: the first worker becomes leader and fires; it then stops polling.
+        var firstResult = await first.Worker.RunOnceAsync(TestContext.CancellationToken).ConfigureAwait(false);
+        await first.Scheduler.ScheduleAsync(new ScheduledTestMessage("ef-leader-2"), TimeSpan.Zero, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+        clock.Advance(TimeSpan.FromSeconds(31));
+        var secondResult = await second.Worker.RunOnceAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => firstResult.IsLeader.Should().BeTrue());
+        MSTestAssertions.That(() => firstResult.Fired.Should().Be(1));
+        MSTestAssertions.That(() => secondResult.IsLeader.Should().BeTrue());
+        MSTestAssertions.That(() => secondResult.Fired.Should().Be(1));
+        MSTestAssertions.That(() => transport.Published.Should().HaveCount(2));
+        MSTestAssertions.That(() => second.Worker.IsLeader.Should().BeTrue());
+    }
+
+    private static SchedulerHost BuildHost(
+        string file,
+        ManualClock clock,
+        RecordingTransport transport,
+        Action<SchedulerOptions>? configureScheduler = null) {
         var services = new ServiceCollection();
         services.AddSingleton<IMessageTransport>(transport);
         services.AddSingleton<TimeProvider>(clock);
@@ -145,7 +207,9 @@ public sealed class EfSchedulerTests {
                 options.InitialRetryDelay = TimeSpan.FromSeconds(1);
                 options.MaxRetryDelay = TimeSpan.FromSeconds(10);
                 options.BackoffMultiplier = 2;
+                configureScheduler?.Invoke(options);
             });
+        services.AddCqrsEfSchedulerLeaderElection();
         var provider = services.BuildServiceProvider();
 
         using(var scope = provider.CreateScope()) {
@@ -157,19 +221,23 @@ public sealed class EfSchedulerTests {
             provider,
             provider.GetRequiredService<IMessageScheduler>(),
             provider.GetRequiredService<ISchedulerStore>(),
-            provider.GetRequiredService<SchedulerWorker>());
+            provider.GetRequiredService<SchedulerWorker>(),
+            provider.GetRequiredService<ISchedulerLeaderStore>());
     }
 
     private sealed class SchedulerHost(
         ServiceProvider provider,
         IMessageScheduler scheduler,
         ISchedulerStore store,
-        SchedulerWorker worker) : IAsyncDisposable {
+        SchedulerWorker worker,
+        ISchedulerLeaderStore leader) : IAsyncDisposable {
         internal IMessageScheduler Scheduler { get; } = scheduler;
 
         internal ISchedulerStore Store { get; } = store;
 
         internal SchedulerWorker Worker { get; } = worker;
+
+        internal ISchedulerLeaderStore Leader { get; } = leader;
 
         public ValueTask DisposeAsync() => provider.DisposeAsync();
     }

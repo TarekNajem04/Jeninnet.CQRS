@@ -46,4 +46,30 @@ public static partial class ServiceCollectionExtensions {
 
         return services;
     }
+
+    /// <summary>
+    /// Adds the process-local scheduler leadership store. Use it with
+    /// <see cref="Scheduling.SchedulerOptions.LeaderElectionEnabled"/> on a single host or in tests;
+    /// multiple hosts must use <c>AddCqrsEfSchedulerLeaderElection()</c> from the EF Core package
+    /// so they share one leader row.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configure">Optional configuration of <see cref="Scheduling.SchedulerOptions"/>.</param>
+    /// <returns>The updated service collection.</returns>
+    public static IServiceCollection AddCqrsSchedulerLeaderElection(
+        this IServiceCollection services,
+        Action<Scheduling.SchedulerOptions>? configure = null) {
+        Guard.NotNull(services);
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<Scheduling.SchedulerOptions>();
+
+        if(configure is not null) {
+            services.Configure(configure);
+        }
+
+        services.TryAddSingleton<Scheduling.ISchedulerLeaderStore, Scheduling.InMemorySchedulerLeaderStore>();
+
+        return services;
+    }
 }
