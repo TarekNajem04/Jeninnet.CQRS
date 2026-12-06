@@ -87,11 +87,15 @@ CREATE TABLE SagaTimeline (
     IsTimeout BIT NOT NULL,
     StepId NVARCHAR(512) NULL,
     ErrorType NVARCHAR(1024) NULL,
-    ErrorMessage NVARCHAR(2048) NULL
+    ErrorMessage NVARCHAR(2048) NULL,
+    CONSTRAINT FK_SagaTimeline_Sagas FOREIGN KEY (StateType, SagaId)
+        REFERENCES Sagas (StateType, SagaId) ON DELETE CASCADE
 );
 CREATE INDEX IX_SagaTimeline_StateType_SagaId
     ON SagaTimeline (StateType, SagaId);
 ```
+
+The foreign key cascades deletes, so removing or archiving a saga removes its timeline rows.
 
 ## Schema
 

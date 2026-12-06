@@ -144,6 +144,7 @@ most the newest 1000 saga rows, then applies the requested page size.
 - The dashboard and timeline JSON use runtime serialization and are not part of the NativeAOT
   certification.
 - Timeline history is bounded in memory (500 entries per saga by default) unless the EF timeline
-  store is registered. The EF store trims the same bound per saga.
+  store is registered. The EF store trims the same bound per saga and cascades timeline rows when
+  a saga is removed or archived.
 - A stuck threshold is a triage hint, not proof of failure; inspect the timeline and the dead
   letters before marking a saga terminal.

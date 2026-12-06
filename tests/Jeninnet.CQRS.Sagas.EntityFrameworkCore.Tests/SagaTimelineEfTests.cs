@@ -49,21 +49,48 @@ public sealed class SagaTimelineEfTests {
         try {
             await using var provider = BuildHost(file, options => options.MaxEntriesPerSaga = 2);
             var store = provider.GetRequiredService<ISagaTimelineStore>();
+            var stateType = typeof(OrderSagaState).AssemblyQualifiedName!;
+            await provider.GetRequiredService<ISagaStore>()
+                .SaveAsync("trim-ef", typeof(OrderSagaState), new OrderSagaState { CurrentState = "Active" }, 0, SagaProgress.Empty, TestContext!.CancellationToken)
+                .ConfigureAwait(false);
 
             for(var index = 0; index < 3; index++) {
                 await store.AppendAsync(new SagaTimelineEntry(
                     "trim-ef",
-                    "trim.type",
+                    stateType,
                     new DateTimeOffset(2026, 12, 5, 10, index, 0, TimeSpan.Zero),
                     SagaTimelineKind.Transition,
-                    ToState: index.ToString()), TestContext!.CancellationToken).ConfigureAwait(false);
+                    ToState: index.ToString()), TestContext.CancellationToken).ConfigureAwait(false);
             }
 
-            var entries = await store.ListAsync("trim.type", "trim-ef", 10, TestContext!.CancellationToken).ConfigureAwait(false);
+            var entries = await store.ListAsync(stateType, "trim-ef", 10, TestContext.CancellationToken).ConfigureAwait(false);
 
             MSTestAssertions.That(() => entries.Should().HaveCount(2));
             MSTestAssertions.That(() => entries[0].ToState.Should().Be("1"));
             MSTestAssertions.That(() => entries[1].ToState.Should().Be("2"));
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    [TestMethod]
+    public async Task TimelineEntries_AreRemovedWithTheSagaAsync() {
+        var file = Path.Combine(Path.GetTempPath(), $"cqrs85-delete-{Guid.NewGuid():N}.db");
+        try {
+            await using var provider = BuildHost(file);
+            var stateType = typeof(OrderSagaState).AssemblyQualifiedName!;
+            await provider.GetRequiredService<ICqrsBroker>()
+                .PublishAsync(new OrderPlaced("timeline-delete"), TestContext!.CancellationToken).ConfigureAwait(false);
+            var store = provider.GetRequiredService<ISagaTimelineStore>();
+            var before = await store.ListAsync(stateType, "timeline-delete", 10, TestContext.CancellationToken).ConfigureAwait(false);
+            MSTestAssertions.That(() => before.Should().HaveCount(1));
+
+            await provider.GetRequiredService<ISagaStore>()
+                .DeleteAsync("timeline-delete", typeof(OrderSagaState), TestContext.CancellationToken).ConfigureAwait(false);
+            var after = await store.ListAsync(stateType, "timeline-delete", 10, TestContext.CancellationToken).ConfigureAwait(false);
+
+            MSTestAssertions.That(() => after.Should().HaveCount(0));
         }
         finally {
             TryDelete(file);

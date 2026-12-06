@@ -78,6 +78,10 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.Property(static record => record.StepId).HasMaxLength(512);
             entity.Property(static record => record.ErrorType).HasMaxLength(1024);
             entity.Property(static record => record.ErrorMessage).HasMaxLength(2048);
+            entity.HasOne<SagaRecordEntity>()
+                .WithMany()
+                .HasForeignKey(static record => new { record.StateType, record.SagaId })
+                .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(static record => new { record.StateType, record.SagaId, record.TimestampUtc });
         });
     }

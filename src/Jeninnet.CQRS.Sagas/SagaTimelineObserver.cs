@@ -26,6 +26,10 @@ public sealed class SagaTimelineObserver(ISagaTimelineStore store, TimeProvider 
     public async Task OnSagaTransitionAsync(SagaObservationContext context, CancellationToken cancellationToken = default) {
         Guard.NotNull(context);
 
+        if(context.PreviousState is null && context.Status is SagaDispatchStatus.Ignored) {
+            return;
+        }
+
         await AppendTransitionAsync(context, cancellationToken).ConfigureAwait(false);
     }
 
@@ -33,6 +37,10 @@ public sealed class SagaTimelineObserver(ISagaTimelineStore store, TimeProvider 
     public async Task OnSagaFaultAsync(SagaObservationContext context, Exception error, CancellationToken cancellationToken = default) {
         Guard.NotNull(context);
         Guard.NotNull(error);
+
+        if(context.Status is null && context.PreviousState is null && context.State is null) {
+            return;
+        }
 
         if(context.Status is not null && context.State is not null) {
             await AppendTransitionAsync(context, cancellationToken).ConfigureAwait(false);
