@@ -45,6 +45,7 @@ outbox=1 dead=1
 | Outbox stage/list/complete | ✅ Certified | in-memory store in the smoke |
 | Dead-letter record/list/remove | ✅ Certified | in-memory store in the smoke |
 | HTTP/JSON error mapping | ✅ Certified | endpoint sample |
+| Source-generated endpoint metadata | ⚠️ Not yet in the smoke | generated mapping is reflection-free; TestServer proof only |
 | Operations dashboard (`MapCqrsAdminDashboard`) | ⚠️ Not certified | runtime JSON serialization of admin read models, including the saga timeline |
 | Saga timeline observer/store | ⚠️ Not yet in the smoke | reflection-free, but not exercised by the AOT sample |
 | Scheduler leader election | ⚠️ Not yet in the smoke | reflection-free; the EF leader row follows the EF Core boundary |

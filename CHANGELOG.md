@@ -37,6 +37,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Distributed scheduler leader election with a `scheduler-leader` health check.
 - AOT/trimming and legacy `netstandard2.0`/`net462` consumer certification.
 - Centralized `GlobalUsings` and a clean analyzer/style inventory with CI info-level format checks.
+- Source-generated endpoint metadata via `CqrsEndpointAttribute` and the endpoint generator.
 
 ### Removed
 

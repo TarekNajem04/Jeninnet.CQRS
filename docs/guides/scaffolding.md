@@ -36,17 +36,32 @@ CreateOrderCommandHandler.cs
 CreateOrderCommandTests.cs
 ```
 
-The endpoint template generates a request record and a mapping extension:
+The endpoint template generates a request record and a source-generated mapping. The
+`Jeninnet.CQRS.Generators` analyzer must be referenced by the project:
 
 ```csharp
-public static RouteHandlerBuilder MapCreateOrder(
-    this IEndpointRouteBuilder endpoints,
-    string pattern = "/api/create-order") =>
-    endpoints.MapCqrsCommand<CreateOrderRequest, string>(pattern, "POST");
+[CqrsEndpoint(
+    typeof(CreateOrderRequest),
+    "POST",
+    "/api/create-order",
+    Name = "CreateOrder",
+    Tag = "Orders")]
+public static partial class CreateOrderEndpoint {
+}
 ```
 
-`MapCqrsCommand` declares the request body, response, and 400/500 problem responses for OpenAPI.
+The generator emits `CreateOrderEndpoint.Map(app)`, which calls `MapCqrsCommand`, declares the
+request body, response, and 400/500 problem responses for OpenAPI, and attaches the operation name,
+summary, tags, authorization, tenant, and idempotency metadata declared on the attribute.
 Validation runs through the CQRS validation behavior; failures become `ProblemDetails`.
+
+### Source-generated metadata
+
+`CqrsEndpointAttribute` accepts `Name`, `Summary`, `Description`, `Tag`,
+`RequireAuthorization`, `AuthorizationPolicy`, `TenantScoped`, `TenantHeader`, `Idempotent`, and
+`IdempotencyHeader`. The generated method attaches `CqrsTenantMetadata` and
+`CqrsIdempotencyMetadata` so application code and tests can inspect them without reflection.
+No runtime endpoint discovery is performed.
 
 ## Manual alternative
 

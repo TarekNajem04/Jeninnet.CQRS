@@ -111,6 +111,37 @@ public class CqrsEndpointTests {
     }
 
     [TestMethod]
+    public async Task GeneratedEndpoint_ExposesMetadataAndOpenApiAsync() {
+        // Arrange
+        await using var app = await StartAppAsync();
+        using var client = app.GetTestClient();
+
+        // Act
+        var body = await client.GetStringAsync("/openapi/v1.json", TestContext!.CancellationToken);
+        using var document = JsonDocument.Parse(body);
+        var operation = document.RootElement
+            .GetProperty("paths")
+            .GetProperty("/generated/widgets")
+            .GetProperty("post");
+        var endpoint = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(static source => source.Endpoints)
+            .Single(candidate => candidate.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "GeneratedCreateWidget");
+
+        // Assert
+        MSTestAssertions.That(() => operation.GetProperty("summary").GetString().Should().Be("Creates a generated widget."));
+        MSTestAssertions.That(() => operation.GetProperty("tags")[0].GetString().Should().Be("Widgets"));
+        MSTestAssertions.That(() => operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _).Should().BeTrue());
+        MSTestAssertions.That(() => operation.GetProperty("responses").TryGetProperty("200", out _).Should().BeTrue());
+        MSTestAssertions.That(() => operation.GetProperty("responses").TryGetProperty("400", out _).Should().BeTrue());
+        MSTestAssertions.That(() => operation.GetProperty("responses").TryGetProperty("500", out _).Should().BeTrue());
+        MSTestAssertions.That(() => body.Should().Contain(nameof(GeneratedWidgetCommand)));
+        MSTestAssertions.That(() => body.Should().Contain(nameof(GeneratedWidgetResult)));
+        MSTestAssertions.That(() => endpoint.Metadata.GetMetadata<IAuthorizeData>()?.Policy.Should().Be("widgets:write"));
+        MSTestAssertions.That(() => endpoint.Metadata.GetMetadata<CqrsTenantMetadata>()?.HeaderName.Should().Be("X-Tenant-Id"));
+        MSTestAssertions.That(() => endpoint.Metadata.GetMetadata<CqrsIdempotencyMetadata>()?.HeaderName.Should().Be("Idempotency-Key"));
+    }
+
+    [TestMethod]
     public async Task CustomExceptionHandler_IsHonoredAsync() {
         // Arrange
         await using var app = await StartAppAsync(options => options.ExceptionHandler = static (_, _) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "mapped"));
@@ -133,13 +164,17 @@ public class CqrsEndpointTests {
         builder.Services.AddTransient<ICommandHandler<CreateWidget, Widget>, CreateWidgetHandler>();
         builder.Services.AddTransient<ICommandHandler<DeleteWidget>, DeleteWidgetHandler>();
         builder.Services.AddTransient<ICommandHandler<ExplodeCommand>, ExplodeCommandHandler>();
+        builder.Services.AddTransient<ICommandHandler<GeneratedWidgetCommand, GeneratedWidgetResult>, GeneratedWidgetHandler>();
         builder.Services.AddTransient<IQueryHandler<GetWidget, Widget>, GetWidgetHandler>();
         builder.Services.AddTransient<IStreamQueryHandler<StreamWidgets, int>, StreamWidgetsHandler>();
         builder.Services.AddTransient<ISyncValidator<CreateWidget>, CreateWidgetValidator>();
         builder.Services.AddCqrsValidationBehavior();
         builder.Services.AddCqrsEndpoints(configure);
+        builder.Services.AddOpenApi();
 
         var app = builder.Build();
+        app.MapOpenApi();
+        GeneratedWidgetEndpoint.Map(app);
         app.MapCqrsCommand<CreateWidget, Widget>("/widgets", HttpMethods.Post);
         app.MapCqrsCommand<DeleteWidget>("/widgets/{Name}", HttpMethods.Delete);
         app.MapCqrsQuery<GetWidget, Widget>("/widgets");
@@ -151,24 +186,24 @@ public class CqrsEndpointTests {
         return app;
     }
 
-    private sealed record Widget(string Name, int Quantity);
+    internal sealed record Widget(string Name, int Quantity);
 
-    private sealed record CreateWidget(string Name, int Quantity) : ICommand<Widget>;
+    internal sealed record CreateWidget(string Name, int Quantity) : ICommand<Widget>;
 
-    private sealed record DeleteWidget(string Name) : ICommand;
+    internal sealed record DeleteWidget(string Name) : ICommand;
 
-    private sealed record GetWidget(string Name) : IQuery<Widget>;
+    internal sealed record GetWidget(string Name) : IQuery<Widget>;
 
-    private sealed record StreamWidgets(int Count) : IStreamQuery<int>;
+    internal sealed record StreamWidgets(int Count) : IStreamQuery<int>;
 
-    private sealed record ExplodeCommand : ICommand;
+    internal sealed record ExplodeCommand : ICommand;
 
-    private sealed class CreateWidgetHandler : ICommandHandler<CreateWidget, Widget> {
+    internal sealed class CreateWidgetHandler : ICommandHandler<CreateWidget, Widget> {
         public Task<Widget> HandleAsync(CreateWidget command, CancellationToken cancellationToken) =>
             Task.FromResult(new Widget(command.Name, command.Quantity));
     }
 
-    private sealed class DeleteWidgetHandler(List<string> calls) : ICommandHandler<DeleteWidget> {
+    internal sealed class DeleteWidgetHandler(List<string> calls) : ICommandHandler<DeleteWidget> {
         public Task<Unit> HandleAsync(DeleteWidget command, CancellationToken cancellationToken) {
             calls.Add(command.Name);
 
@@ -176,17 +211,17 @@ public class CqrsEndpointTests {
         }
     }
 
-    private sealed class ExplodeCommandHandler : ICommandHandler<ExplodeCommand> {
+    internal sealed class ExplodeCommandHandler : ICommandHandler<ExplodeCommand> {
         public Task<Unit> HandleAsync(ExplodeCommand command, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("boom");
     }
 
-    private sealed class GetWidgetHandler : IQueryHandler<GetWidget, Widget> {
+    internal sealed class GetWidgetHandler : IQueryHandler<GetWidget, Widget> {
         public Task<Widget> HandleAsync(GetWidget query, CancellationToken cancellationToken) =>
             Task.FromResult(new Widget(query.Name, 0));
     }
 
-    private sealed class StreamWidgetsHandler : IStreamQueryHandler<StreamWidgets, int> {
+    internal sealed class StreamWidgetsHandler : IStreamQueryHandler<StreamWidgets, int> {
         public async IAsyncEnumerable<int> HandleAsync(StreamWidgets query, [EnumeratorCancellation] CancellationToken cancellationToken) {
             for(var index = 0; index < query.Count; index++) {
                 yield return index;
@@ -195,7 +230,7 @@ public class CqrsEndpointTests {
         }
     }
 
-    private sealed class CreateWidgetValidator : ISyncValidator<CreateWidget> {
+    internal sealed class CreateWidgetValidator : ISyncValidator<CreateWidget> {
         public ValidationResult Validate(CreateWidget instance) =>
             string.IsNullOrWhiteSpace(instance.Name)
                 ? ValidationResult.FromErrors([new ValidationError("Name", "Name is required.", "NAME_REQUIRED")])

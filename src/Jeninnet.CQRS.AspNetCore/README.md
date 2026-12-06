@@ -24,6 +24,33 @@ from route/query only. Every helper returns `RouteHandlerBuilder`, so
 - Streaming writes a JSON array incrementally; failures after the response starts propagate to
   the server.
 
+## Source-generated endpoint metadata
+
+Decorate an empty `public static partial` endpoint class with `CqrsEndpointAttribute`. The
+`Jeninnet.CQRS.Generators` analyzer emits the `Map` extension method at compile time; no runtime
+endpoint discovery or reflection is used.
+
+```csharp
+[CqrsEndpoint(
+    typeof(PlaceOrder),
+    "POST",
+    "/orders",
+    Name = "PlaceOrder",
+    Summary = "Places an order.",
+    Tag = "Orders",
+    AuthorizationPolicy = "orders:write",
+    TenantScoped = true,
+    Idempotent = true)]
+public static partial class PlaceOrderEndpoint {
+}
+
+app.PlaceOrderEndpoint.Map(app);
+```
+
+`MapCqrsCommand`/`MapCqrsQuery`/`MapCqrsStream` still provide binding, dispatch, validation, and
+ProblemDetails. The generated method adds `WithName`, OpenAPI summary/description/tags,
+`RequireAuthorization`, `CqrsTenantMetadata`, and `CqrsIdempotencyMetadata`.
+
 ## OpenAPI metadata
 
 `MapCqrsCommand` declares the request body (`Accepts<TCommand>`), response (`Produces<TResult>`), and

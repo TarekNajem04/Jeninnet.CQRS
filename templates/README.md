@@ -16,4 +16,7 @@ dotnet new cqrs-saga -n OrderSaga --namespace MyApp.Features
 dotnet new cqrs-transport-test -n RabbitMq --namespace MyApp.TransportTests
 ```
 
-The endpoint template uses `MapCqrsCommand`, so validation runs through the CQRS pipeline and failures are mapped to ProblemDetails by the endpoint helpers.
+The endpoint template uses `CqrsEndpointAttribute` and the source generator. The project must
+reference `Jeninnet.CQRS.Generators` as an analyzer; the generated `Map` method calls
+`MapCqrsCommand`, so validation runs through the CQRS pipeline and failures are mapped to
+ProblemDetails by the endpoint helpers.

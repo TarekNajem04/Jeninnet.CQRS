@@ -5,14 +5,16 @@
 
 using Jeninnet.CQRS.AspNetCore;
 using Jeninnet.CQRS.Interfaces;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Routing;
 
 namespace Company.Namespace;
 
 public sealed record FeatureNameRequest(string Value) : ICommand<string>;
 
-public static class FeatureNameEndpoint {
-    public static RouteHandlerBuilder MapFeatureName(this IEndpointRouteBuilder endpoints, string pattern = "/api/feature-name") =>
-        endpoints.MapCqrsCommand<FeatureNameRequest, string>(pattern, "POST");
+[CqrsEndpoint(
+    typeof(FeatureNameRequest),
+    "POST",
+    "/api/feature-name",
+    Name = "FeatureName",
+    Tag = "FeatureName")]
+public static partial class FeatureNameEndpoint {
 }

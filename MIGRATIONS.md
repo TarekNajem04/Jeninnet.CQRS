@@ -32,6 +32,7 @@ one compatibility-only removal:
 - Added the read-only operations dashboard/API, saga timeline and stuck-saga triage, deterministic
   schema registry, and distributed scheduler leadership.
 - Certificated AOT/trimming and legacy `netstandard2.0`/`net462` consumers.
+- Added source-generated endpoint metadata (`CqrsEndpointAttribute` + generator).
 - Removed the unused `EfDeferredStoreOptions` compatibility surface.
 
 ## Migration log
@@ -42,6 +43,7 @@ one compatibility-only removal:
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.Nats`. | Add the new package when NATS JetStream is required; no change to existing transports. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.Redis`. | Add the new package when Redis Streams is required; no change to existing transports. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.GooglePubSub`. | Add the new package when Google Cloud Pub/Sub is required; no change to existing transports. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added `CqrsEndpointAttribute` and the source-generated endpoint mapper. | Add the attribute to an empty `static partial` endpoint class and reference `Jeninnet.CQRS.Generators` as an analyzer. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Removed `EfDeferredStoreOptions` and the unused `configureStore` parameter from `AddCqrsEfDeferredDelivery`. The option's `MaxAttempts` value was never read. | Remove the second delegate and the `EfDeferredStoreOptions` configuration. If constructing `EfDeferredStore` directly, remove the `IOptions<EfDeferredStoreOptions>` argument. |
 
 ### `EfDeferredStoreOptions` removal
