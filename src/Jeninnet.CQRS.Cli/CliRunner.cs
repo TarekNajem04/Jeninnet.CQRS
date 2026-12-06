@@ -596,7 +596,7 @@ public static class CliRunner {
           codegen preview <handler|endpoint>  Preview registration or endpoint code.
           check-env                      Check runtime, working directory, and CQRS environment variable names.
           upgrade-check                  Report known message versions and missing upcaster links.
-          schema export|check            Export a schema manifest/JSON Schema/OpenAPI or check a baseline.
+          schema export|check            Export a schema manifest/JSON Schema/OpenAPI/AsyncAPI or check a baseline.
           new command|query|endpoint|saga|transport-test  Scaffold a feature.
           dev --project <path>            Start the loopback dev host and print the inspector URL.
           outbox list|show|replay|purge   Operate the durable outbox.
@@ -625,8 +625,11 @@ public static class CliRunner {
           --name <name>                  Scaffold name.
           --namespace <namespace>        Scaffold namespace.
           --output <path>                Scaffold output directory.
-          --baseline <path>              Committed schema manifest for schema check.
-          --format <name>                schema export format: manifest, json-schema, or openapi.
+          --baseline <path>              Committed schema manifest or AsyncAPI document for schema check.
+          --format <name>                schema format: manifest, json-schema, openapi, or asyncapi.
+          --title <text>                 AsyncAPI info title.
+          --api-version <version>        AsyncAPI info version.
+          --prefix <text>                AsyncAPI transport naming prefix (default cqrs).
           --force                        Allow overwriting scaffold files.
           --project <path>               Dev host project.
           --url <url>                    Dev host URL (loopback by default).

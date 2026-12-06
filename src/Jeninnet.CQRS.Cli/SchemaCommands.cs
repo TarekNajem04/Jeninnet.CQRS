@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Transports;
+
 namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Schema manifest export and compatibility commands.</summary>
@@ -28,7 +30,7 @@ public static class SchemaCommands {
         }
 
         var inspection = AssemblyInspector.Inspect(options.AssemblyPath);
-        var types = SelectTypes(inspection, options);
+        var types = SelectTypes(inspection, options).ToArray();
         var manifest = MessageSchemaGenerator.Generate(inspection.Assembly, types);
 
         if(manifest.Messages.Count == 0) {
@@ -41,13 +43,13 @@ public static class SchemaCommands {
             : "export";
 
         return operation switch {
-            "export" => Export(options, manifest, output),
-            "check" or "diff" => Check(options, manifest, output),
+            "export" => Export(options, manifest, types, output),
+            "check" or "diff" => Check(options, manifest, types, output),
             _ => throw new CliUsageException("schema supports export, check, or diff."),
         };
     }
 
-    private static int Export(CliOptions options, MessageSchemaManifest manifest, TextWriter output) {
+    private static int Export(CliOptions options, MessageSchemaManifest manifest, IEnumerable<Type> types, TextWriter output) {
         var format = options.Values.TryGetValue("format", out var configuredFormat)
             ? configuredFormat.ToLowerInvariant()
             : "manifest";
@@ -56,7 +58,8 @@ public static class SchemaCommands {
             "manifest" => MessageSchemaJson.Write(manifest),
             "json-schema" or "jsonschema" => MessageSchemaJsonSchema.Write(manifest),
             "openapi" => MessageSchemaOpenApi.Write(manifest),
-            _ => throw new CliUsageException("--format must be manifest, json-schema, or openapi."),
+            "asyncapi" or "async-api" => WriteAsyncApi(options, manifest, types),
+            _ => throw new CliUsageException("--format must be manifest, json-schema, openapi, or asyncapi."),
         };
 
         if(!options.Values.TryGetValue("output", out var outputPath) || string.IsNullOrWhiteSpace(outputPath)) {
@@ -74,14 +77,27 @@ public static class SchemaCommands {
         File.WriteAllText(fullPath, text);
 
         if(options.Json) {
-            WriteJson(output, new {
-                command = "schema",
-                operation = "export",
-                schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
-                format,
-                messages = manifest.Messages.Count,
-                output = fullPath,
-            });
+            if(format is "asyncapi" or "async-api") {
+                WriteJson(output, new {
+                    command = "schema",
+                    operation = "export",
+                    schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
+                    format = "asyncapi",
+                    messages = manifest.Messages.Count,
+                    channels = manifest.Messages.Count,
+                    operations = manifest.Messages.Count,
+                    output = fullPath,
+                });
+            } else {
+                WriteJson(output, new {
+                    command = "schema",
+                    operation = "export",
+                    schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
+                    format,
+                    messages = manifest.Messages.Count,
+                    output = fullPath,
+                });
+            }
         } else {
             output.WriteLine($"schema: wrote {manifest.Messages.Count} message(s) to {fullPath}");
         }
@@ -89,9 +105,15 @@ public static class SchemaCommands {
         return 0;
     }
 
-    private static int Check(CliOptions options, MessageSchemaManifest manifest, TextWriter output) {
+    private static int Check(CliOptions options, MessageSchemaManifest manifest, IEnumerable<Type> types, TextWriter output) {
         if(!options.Values.TryGetValue("baseline", out var baselinePath) || string.IsNullOrWhiteSpace(baselinePath)) {
-            throw new CliUsageException("schema check requires --baseline <manifest.json>.");
+            throw new CliUsageException("schema check requires --baseline <manifest-or-asyncapi.json>.");
+        }
+
+        if(options.Values.TryGetValue("format", out var configuredFormat) &&
+           (string.Equals(configuredFormat, "asyncapi", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(configuredFormat, "async-api", StringComparison.OrdinalIgnoreCase))) {
+            return CheckAsyncApi(options, manifest, types, baselinePath, output);
         }
 
         var baseline = MessageSchemaJson.Read(File.ReadAllText(baselinePath));
@@ -113,6 +135,64 @@ public static class SchemaCommands {
 
         return report.IsCompatible ? 0 : 1;
     }
+
+    private static string WriteAsyncApi(CliOptions options, MessageSchemaManifest manifest, IEnumerable<Type> types) {
+        var convention = new TransportNamingConvention(Value(options, "prefix") ?? "cqrs");
+        var routes = new Dictionary<string, AsyncApiMessageRoute>(StringComparer.Ordinal);
+
+        foreach(var type in types) {
+            var fullName = type.FullName;
+
+            if(fullName is null) {
+                continue;
+            }
+
+            var topology = convention.Describe(type);
+            var role = typeof(IEvent).IsAssignableFrom(type)
+                ? AsyncApiMessageRole.Send
+                : AsyncApiMessageRole.Receive;
+
+            routes[fullName] = new AsyncApiMessageRoute(
+                role is AsyncApiMessageRole.Send ? topology.Topic : topology.Queue,
+                role);
+        }
+
+        return MessageSchemaAsyncApi.Write(manifest, new AsyncApiExportOptions {
+            Title = Value(options, "title") ?? "Jeninnet CQRS application",
+            Version = Value(options, "api-version") ?? "1.0.0",
+            Routes = routes,
+        });
+    }
+
+    private static int CheckAsyncApi(
+        CliOptions options,
+        MessageSchemaManifest manifest,
+        IEnumerable<Type> types,
+        string baselinePath,
+        TextWriter output) {
+        var current = WriteAsyncApi(options, manifest, types);
+        var baseline = File.ReadAllText(baselinePath).Replace("\r\n", "\n").TrimEnd() + "\n";
+        var compatible = string.Equals(current, baseline, StringComparison.Ordinal);
+
+        if(options.Json) {
+            WriteJson(output, new {
+                command = "schema",
+                operation = "check",
+                schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
+                format = "asyncapi",
+                compatible,
+            });
+        } else {
+            output.WriteLine(compatible ? "asyncapi-check: compatible" : "asyncapi-check: incompatible");
+        }
+
+        return compatible ? 0 : 1;
+    }
+
+    private static string? Value(CliOptions options, string name) =>
+        options.Values.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value)
+            ? value
+            : null;
 
     private static IEnumerable<Type> SelectTypes(AssemblyInspection inspection, CliOptions options) {
         if(!options.Values.TryGetValue("type", out var typeName) || string.IsNullOrWhiteSpace(typeName)) {

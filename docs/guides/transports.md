@@ -48,6 +48,8 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - gRPC server-streaming delivery is at-most-once after a message is written; pair it with the
   outbox/inbox and idempotent handlers when redelivery is required.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
+- Export the message/topology contract with `jeninnet-cqrs schema export --format asyncapi`; see the
+  [schema registry](schema-registry.md) for the deterministic drift gate.
 
 ## Links
 

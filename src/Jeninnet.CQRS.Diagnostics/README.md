@@ -29,6 +29,7 @@ var manifest = MessageSchemaGenerator.Generate(typeof(OrderPlaced).Assembly);
 var json = MessageSchemaJson.Write(manifest);
 var jsonSchema = MessageSchemaJsonSchema.Write(manifest);
 var openApi = MessageSchemaOpenApi.Write(manifest);
+var asyncApi = MessageSchemaAsyncApi.Write(manifest);
 var report = MessageSchemaCompatibility.Check(baseline, manifest);
 ```
 
@@ -66,3 +67,22 @@ context in the EF `TraceContext` column, so a restart or relay pass keeps the or
 Without `AddCqrsDiagnostics()`, headers and durable context are still produced but no consumer span
 is started. Malformed or missing W3C headers are tolerated, baggage is capped at 8192 characters,
 and only `Activity.Baggage` is forwarded. Never use baggage for secrets or payload data.
+
+## AsyncAPI export
+
+```csharp
+var asyncApi = MessageSchemaAsyncApi.Write(manifest, new AsyncApiExportOptions {
+    Title = "Orders",
+    Version = "2.0.0",
+    Routes = new Dictionary<string, AsyncApiMessageRoute> {
+        [typeof(OrderPlaced).FullName!] = new("orders.order-placed", AsyncApiMessageRole.Send),
+    },
+});
+```
+
+`MessageSchemaAsyncApi` emits an AsyncAPI 3.1 document from the same manifest definitions used by
+JSON Schema and OpenAPI. Commands/queries are `receive` operations on queue addresses; events are
+`send` operations on topic addresses. The CLI supplies routes from `TransportNamingConvention`, and
+callers can override any message with `AsyncApiExportOptions.Routes`. The writer is deterministic,
+does not emit servers or credentials, and includes a shared `CqrsTransportHeaders` schema with
+correlation, tenant, and W3C trace headers.

@@ -19,3 +19,4 @@ global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Schema;
 global using Jeninnet.CQRS.Versioning;
 global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using static Jeninnet.Assertions.FluentActions;

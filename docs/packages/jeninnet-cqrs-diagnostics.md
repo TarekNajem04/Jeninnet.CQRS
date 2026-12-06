@@ -57,6 +57,7 @@ var manifest = MessageSchemaGenerator.Generate(typeof(OrderPlaced).Assembly);
 var json = MessageSchemaJson.Write(manifest);
 var jsonSchema = MessageSchemaJsonSchema.Write(manifest);
 var openApi = MessageSchemaOpenApi.Write(manifest);
+var asyncApi = MessageSchemaAsyncApi.Write(manifest);
 var report = MessageSchemaCompatibility.Check(baseline, manifest);
 ```
 
@@ -82,6 +83,25 @@ Resolve `ICqrsRegistrationDiagnostics` to list handlers and explain a candidate 
 Results are stable DTOs with `ToText()` and JSON serialization; they never include payloads or
 connection strings. The diagnostics read the service-collection snapshot and do not start a
 transport or connect to a broker.
+
+## AsyncAPI export
+
+```csharp
+var asyncApi = MessageSchemaAsyncApi.Write(manifest, new AsyncApiExportOptions {
+    Title = "Orders",
+    Version = "2.0.0",
+    Routes = new Dictionary<string, AsyncApiMessageRoute> {
+        [typeof(OrderPlaced).FullName!] = new("orders.order-placed", AsyncApiMessageRole.Send),
+    },
+});
+```
+
+`MessageSchemaAsyncApi` emits an AsyncAPI 3.1 document from the same manifest definitions used by
+JSON Schema and OpenAPI. Commands/queries are `receive` operations on queue addresses; events are
+`send` operations on topic addresses. The CLI supplies routes from `TransportNamingConvention`, and
+callers can override any message with `AsyncApiExportOptions.Routes`. The writer is deterministic,
+does not emit servers or credentials, and includes a shared `CqrsTransportHeaders` schema with
+correlation, tenant, and W3C trace headers.
 
 ## Related packages
 

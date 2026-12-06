@@ -16,6 +16,16 @@ public sealed record SchemaOrderPlaced(
     IReadOnlyList<string> Tags,
     SchemaPriority Priority);
 
+/// <summary>A command used by the AsyncAPI export tests.</summary>
+[MessageVersion(1)]
+[MessageSchemaOwner("orders-team")]
+public sealed record SchemaCreateOrder(Guid OrderId, decimal Amount) : ICommand;
+
+/// <summary>An event used by the AsyncAPI export tests.</summary>
+[MessageVersion(1)]
+[MessageSchemaOwner("orders-team")]
+public sealed record SchemaOrderCreated(Guid OrderId, decimal Amount) : IEvent;
+
 /// <summary>An enum used by the schema test message.</summary>
 public enum SchemaPriority {
     /// <summary>Standard delivery.</summary>

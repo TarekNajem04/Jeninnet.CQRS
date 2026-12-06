@@ -1,0 +1,101 @@
+{
+  "asyncapi": "3.1.0",
+  "info": {
+    "title": "Orders",
+    "version": "2.0.0",
+    "x-cqrs-manifest-version": 1
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "SchemaOrderCreatedChannel": {
+      "address": "orders.Jeninnet.CQRS.Cli.Tests.SchemaOrderCreated",
+      "title": "SchemaOrderCreated",
+      "description": "Transport channel for Jeninnet.CQRS.Cli.Tests.SchemaOrderCreated v1.",
+      "messages": {
+        "SchemaOrderCreated": {
+          "$ref": "#/components/messages/SchemaOrderCreated"
+        }
+      }
+    }
+  },
+  "operations": {
+    "sendSchemaOrderCreated": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/SchemaOrderCreatedChannel"
+      },
+      "summary": "Send SchemaOrderCreated v1",
+      "messages": [
+        {
+          "$ref": "#/channels/SchemaOrderCreatedChannel/messages/SchemaOrderCreated"
+        }
+      ]
+    }
+  },
+  "components": {
+    "schemas": {
+      "CqrsTransportHeaders": {
+        "type": "object",
+        "description": "Application headers carried with a Jeninnet message, including correlation and W3C trace context.",
+        "properties": {
+          "x-message-id": {
+            "type": "string"
+          },
+          "x-correlation-id": {
+            "type": "string"
+          },
+          "x-causation-id": {
+            "type": "string"
+          },
+          "x-tenant-id": {
+            "type": "string"
+          },
+          "traceparent": {
+            "type": "string"
+          },
+          "tracestate": {
+            "type": "string"
+          },
+          "baggage": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "SchemaOrderCreated": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "format": "decimal"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "amount",
+          "orderId"
+        ]
+      }
+    },
+    "messages": {
+      "SchemaOrderCreated": {
+        "name": "SchemaOrderCreated",
+        "title": "SchemaOrderCreated",
+        "contentType": "application/json",
+        "headers": {
+          "$ref": "#/components/schemas/CqrsTransportHeaders"
+        },
+        "payload": {
+          "$ref": "#/components/schemas/SchemaOrderCreated"
+        },
+        "x-cqrs-message-type": "Jeninnet.CQRS.Cli.Tests.SchemaOrderCreated",
+        "x-cqrs-message-version": 1,
+        "x-cqrs-owner": "orders-team"
+      }
+    }
+  }
+}

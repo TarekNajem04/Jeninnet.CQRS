@@ -89,6 +89,9 @@ public static class CommandLine {
                 case "--url":
                 case "--baseline":
                 case "--format":
+                case "--title":
+                case "--api-version":
+                case "--prefix":
                     if(index + 1 >= args.Count) {
                         throw new CliUsageException($"{arg} requires a value.");
                     }

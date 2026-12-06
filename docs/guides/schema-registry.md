@@ -37,11 +37,13 @@ changes and appears in the manifest.
 jeninnet-cqrs schema export --assembly path/to/App.dll --output contracts/schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format json-schema --output contracts/messages.schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format openapi --output contracts/openapi.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format asyncapi --title "Orders" --api-version 2.0.0 --prefix orders --output contracts/asyncapi.json
 ```
 
 - `manifest` is the committed baseline used by the checker.
 - `json-schema` is one JSON Schema 2020-12 document with a definition per message.
 - `openapi` is an OpenAPI 3.1 document with the same definitions under `components.schemas`.
+- `asyncapi` is an AsyncAPI 3.1 document with channels, operations, headers, and the same payload definitions.
 
 The manifest is deterministic: messages are ordered by full type name, properties by JSON name,
 null values are omitted, and line endings are `LF`. It contains no timestamps, machine paths, or
@@ -88,6 +90,45 @@ bump and baseline update.
 A version bump is the explicit review point for a breaking change. The checker does not silently
 accept a change at the same version; it also does not hide a change behind a bump.
 
+## Export AsyncAPI
+
+```bash
+jeninnet-cqrs schema export --assembly path/to/App.dll --format asyncapi \
+  --title "Orders" --api-version 2.0.0 --prefix orders \
+  --output contracts/asyncapi.json
+```
+
+The AsyncAPI writer reuses the manifest payloads and the naming convention already used by the
+transports:
+
+- Commands and queries become `receive` operations on the queue address.
+- Events become `send` operations on the topic address.
+- `--prefix` controls the `TransportNamingConvention` prefix; the default is `cqrs`.
+- The component messages carry `x-cqrs-message-type`, `x-cqrs-message-version`, and
+  `x-cqrs-owner`.
+- The shared `CqrsTransportHeaders` schema documents correlation, tenant, and W3C trace headers.
+- The document is deterministic and contains no servers, endpoints, credentials, timestamps, or
+  machine paths. Add a deployment-specific server overlay outside this generated file.
+
+Use the exact drift gate in CI:
+
+```bash
+jeninnet-cqrs schema export --assembly path/to/App.dll --format asyncapi \
+  --title "Orders" --api-version 2.0.0 --prefix orders \
+  --output artifacts/asyncapi.json
+jeninnet-cqrs schema check --assembly path/to/App.dll --format asyncapi \
+  --title "Orders" --api-version 2.0.0 --prefix orders \
+  --baseline contracts/asyncapi.json --json
+```
+
+`check` exits `0` when the generated document is byte-identical after line-ending normalization and
+`1` when a schema or topology change altered it. Commit the baseline under `contracts/` and update
+it in the same pull request as the contract change.
+
+Library callers can use `MessageSchemaAsyncApi.Write(manifest, options)` with
+`AsyncApiExportOptions.Routes` to supply explicit queue/topic names. Messages without a route get
+the deterministic `cqrs.{full-name}` receive address.
+
 ## Ownership and review policy
 
 1. Every message has an owner declared with `[MessageSchemaOwner]`.
@@ -113,6 +154,7 @@ accept a change at the same version; it also does not hide a change behind a bum
 ## Links
 
 - [Message upcasting](message-upcasting.md)
+- [Transports](transports.md)
 - [CLI](../packages/jeninnet-cqrs-cli.md)
 - [Contracts](../packages/jeninnet-cqrs-contracts.md)
 - [Diagnostics](../packages/jeninnet-cqrs-diagnostics.md)

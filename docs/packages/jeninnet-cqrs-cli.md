@@ -23,6 +23,7 @@ dotnet tool install --global Jeninnet.CQRS.Cli
 Project references:
 
 - `Jeninnet.CQRS`
+- `Jeninnet.CQRS.Diagnostics`
 
 ## Package guide
 
@@ -41,7 +42,9 @@ jeninnet-cqrs upgrade-check --assembly path/to/App.dll --json
 jeninnet-cqrs schema export --assembly path/to/App.dll --output contracts/schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format json-schema --output contracts/messages.schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format openapi --output contracts/openapi.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format asyncapi --title "Orders" --api-version 2.0.0 --prefix orders --output contracts/asyncapi.json
 jeninnet-cqrs schema check --assembly path/to/App.dll --baseline contracts/schema.json --json
+jeninnet-cqrs schema check --assembly path/to/App.dll --format asyncapi --title "Orders" --api-version 2.0.0 --prefix orders --baseline contracts/asyncapi.json --json
 jeninnet-cqrs new command --name CreateOrder --namespace MyApp.Features --dry-run
 jeninnet-cqrs new endpoint --name CreateOrder --namespace MyApp.Features
 jeninnet-cqrs dev --project samples/Jeninnet.CQRS.Sample.DevHost/Jeninnet.CQRS.Sample.DevHost.csproj
@@ -99,18 +102,24 @@ baseline:
 jeninnet-cqrs schema export --assembly path/to/App.dll --output contracts/schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format json-schema --output contracts/messages.schema.json
 jeninnet-cqrs schema export --assembly path/to/App.dll --format openapi --output contracts/openapi.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format asyncapi --title "Orders" --api-version 2.0.0 --prefix orders --output contracts/asyncapi.json
 jeninnet-cqrs schema check --assembly path/to/App.dll --baseline contracts/schema.json --json
+jeninnet-cqrs schema check --assembly path/to/App.dll --format asyncapi --title "Orders" --api-version 2.0.0 --prefix orders --baseline contracts/asyncapi.json --json
 ```
 
-- `export` defaults to the manifest format; `--format` accepts `manifest`, `json-schema`, or
-  `openapi`.
-- `check` exits `0` for a compatible manifest and `1` for a breaking change.
+- `export` defaults to the manifest format; `--format` accepts `manifest`, `json-schema`,
+  `openapi`, or `asyncapi`.
+- AsyncAPI uses commands/queries as `receive` operations on queue addresses and events as `send`
+  operations on topic addresses. `--title`, `--api-version`, and `--prefix` control the document
+  metadata and transport naming convention.
+- `check` exits `0` for a compatible manifest or an unchanged AsyncAPI document and `1` for a
+  breaking/drifted change.
 - `--type OrderPlaced` narrows the export or check to one message.
 - The report includes `compatible`, `breaking`, `compatibleChanges`, and `warnings`.
 - The manifest has no timestamps, paths, or payloads and is byte-identical across runs.
 
-See the [message schema registry](../guides/schema-registry.md) for the compatibility rules and
-the ownership/review policy.
+See the [message schema registry](../guides/schema-registry.md) for the compatibility rules, AsyncAPI
+export, and the ownership/review policy.
 
 ## JSON output
 

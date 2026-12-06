@@ -35,8 +35,11 @@ public static class MessageSchemaJsonSchema {
         return MessageSchemaJson.Normalize(root.ToJsonString(_options));
     }
 
-    internal static IReadOnlyList<(string Name, JsonObject Schema)> BuildDefinitions(MessageSchemaManifest manifest) {
-        var definitions = new List<(string Name, JsonObject Schema)>();
+    internal static IReadOnlyList<(string Name, JsonObject Schema)> BuildDefinitions(MessageSchemaManifest manifest) =>
+        [.. BuildDefinitionEntries(manifest).Select(static entry => (entry.Name, entry.Schema))];
+
+    internal static IReadOnlyList<MessageSchemaDefinition> BuildDefinitionEntries(MessageSchemaManifest manifest) {
+        var definitions = new List<MessageSchemaDefinition>();
         var used = new HashSet<string>(StringComparer.Ordinal);
 
         foreach(var message in manifest.Messages.OrderBy(static item => item.FullName, StringComparer.Ordinal)) {
@@ -51,7 +54,7 @@ public static class MessageSchemaJsonSchema {
                 }
             }
 
-            definitions.Add((name, BuildSchema(message)));
+            definitions.Add(new MessageSchemaDefinition(message, name, BuildSchema(message)));
         }
 
         definitions.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
@@ -128,6 +131,8 @@ public static class MessageSchemaJsonSchema {
 
         return schema;
     }
+
+    internal sealed record MessageSchemaDefinition(MessageSchema Message, string Name, JsonObject Schema);
 
     private static string Sanitize(string value) {
         var builder = new StringBuilder(value.Length);

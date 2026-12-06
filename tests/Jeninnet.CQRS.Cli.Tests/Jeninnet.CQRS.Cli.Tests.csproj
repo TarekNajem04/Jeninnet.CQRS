@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\Jeninnet.CQRS.Diagnostics\Jeninnet.CQRS.Diagnostics.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Snapshots\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
