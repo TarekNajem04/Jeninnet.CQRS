@@ -7,14 +7,14 @@
 namespace Jeninnet.CQRS.Outbox;
 
 /// <summary>
-/// Retries pending outbox notifications through the <see cref="IMessageRelay"/> seam: every
-/// scope-recovered entry is published at least once, and a failure leaves it pending for the
+/// Retries pending outbox messages through the <see cref="IMessageRelay"/> seam: every
+/// scope-recovered entry is delivered at least once, and a failure leaves it pending for the
 /// next pass. When <c>AddCqrsOutboxRelay&lt;TTransport&gt;()</c> enables the transport relay,
-/// this in-process dispatcher stands down so the relay is the only publisher.
+/// this in-process dispatcher stands down so the relay is the only transport publisher.
 /// </summary>
 /// <param name="store">The outbox store. Never <see langword="null"/>.</param>
-/// <param name="scopes">Used to open one scope per notification. Never <see langword="null"/>.</param>
-/// <param name="relay">Executes each notification envelope. Never <see langword="null"/>.</param>
+/// <param name="scopes">Used to open one scope per message. Never <see langword="null"/>.</param>
+/// <param name="relay">Executes each message envelope. Never <see langword="null"/>.</param>
 /// <param name="options">The polling options. Never <see langword="null"/>.</param>
 /// <param name="clock">The clock used for the retry interval. Never <see langword="null"/>.</param>
 /// <param name="relayOptions">The transport-relay ownership flag. Never <see langword="null"/>.</param>
@@ -31,7 +31,7 @@ public sealed class OutboxDispatcher(
     ILogger<OutboxDispatcher>? logger = null) : BackgroundService {
     private static readonly TimeSpan _defaultInterval = TimeSpan.FromSeconds(5);
     private static readonly Action<ILogger, string, Exception?> _entryFailed =
-        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "OutboxEntryFailed"), "Outbox notification {Notification} failed; it remains pending for retry.");
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "OutboxEntryFailed"), "Outbox message {Message} failed; it remains pending for retry.");
     private static readonly Action<ILogger, Exception?> _loopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(2, "OutboxLoopFailed"), "Outbox dispatch loop failed; the next tick retries.");
 
@@ -47,9 +47,9 @@ public sealed class OutboxDispatcher(
         : _defaultInterval;
 
     /// <summary>
-    /// Publishes every pending notification once. Entries that fail stay pending. Returns the
-    /// number delivered. When the transport relay owns the outbox this is a no-op, so the
-    /// in-process dispatcher and the relay never publish the same row.
+    /// Delivers every pending message once. Entries that fail stay pending. Returns the number
+    /// delivered. When the transport relay owns the outbox this is a no-op, so the in-process
+    /// dispatcher and the relay never deliver the same row.
     /// </summary>
     /// <param name="cancellationToken">Stops the pass between entries.</param>
     public async Task<int> DispatchPendingAsync(CancellationToken cancellationToken = default) {
@@ -60,13 +60,13 @@ public sealed class OutboxDispatcher(
         var pending = await _store.ListAsync(cancellationToken).ConfigureAwait(false);
         var delivered = 0;
 
-        foreach(var (key, notification) in pending) {
+        foreach(var (key, envelope) in pending) {
             cancellationToken.ThrowIfCancellationRequested();
 
             try {
-                using var tenantScope = _tenant?.EnterScope(notification.TenantId);
+                using var tenantScope = _tenant?.EnterScope(envelope.TenantId);
                 using var scope = _scopes.CreateScope();
-                await _relay.RelayAsync(notification, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+                await _relay.RelayAsync(envelope, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
                 await _store.CompleteAsync(key, cancellationToken).ConfigureAwait(false);
                 delivered++;
             }
@@ -76,7 +76,7 @@ public sealed class OutboxDispatcher(
             catch(Exception exception) {
                 // At-least-once: the entry stays pending and the next pass retries it.
                 if(_logger is not null) {
-                    _entryFailed(_logger, notification.GetType().FullName ?? notification.GetType().Name, exception);
+                    _entryFailed(_logger, envelope.Command.GetType().FullName ?? envelope.Command.GetType().Name, exception);
                 }
             }
         }

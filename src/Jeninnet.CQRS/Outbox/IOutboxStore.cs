@@ -7,23 +7,23 @@
 namespace Jeninnet.CQRS.Outbox;
 
 /// <summary>
-/// Durable staging for notifications published inside a transaction. The base contract is
+/// Durable staging for messages published or sent inside a transaction. The base contract is
 /// stage → list pending → complete; the lease methods add the relay semantics used by
 /// <see cref="OutboxRelayWorker{TTransport}"/>: one owner per row, persisted attempts, and
 /// exponential backoff after a failed publish.
 /// </summary>
 public interface IOutboxStore {
     /// <summary>
-    /// Stages a notification durably and returns the assigned key.
+    /// Stages a message durably and returns the assigned key.
     /// </summary>
-    /// <param name="notification">The notification envelope.</param>
+    /// <param name="notification">The message envelope.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     Task<string> StageAsync(IDeferredEnvelope notification, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists every notification that has not completed yet.</summary>
+    /// <summary>Lists every message that has not completed yet.</summary>
     Task<IReadOnlyList<(string Key, IDeferredEnvelope Notification)>> ListAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Removes a delivered notification.</summary>
+    /// <summary>Removes a delivered message.</summary>
     Task CompleteAsync(string key, CancellationToken cancellationToken = default);
 
     /// <summary>

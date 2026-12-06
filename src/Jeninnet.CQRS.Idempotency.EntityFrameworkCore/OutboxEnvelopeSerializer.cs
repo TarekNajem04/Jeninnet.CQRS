@@ -7,33 +7,55 @@
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 
 /// <summary>
-/// Rebuilds notification envelopes for the EF Core outbox. Runtime type resolution lives in
-/// this package (outside the NativeAOT story); rows whose notification type no longer resolves
+/// Rebuilds notification and command envelopes for the EF Core outbox. Runtime type resolution
+/// lives in this package (outside the NativeAOT story); rows whose message type no longer resolves
 /// are dropped because they can never be delivered.
 /// </summary>
 internal static class OutboxEnvelopeSerializer {
-    /// <summary>Rebuilds a closed notification envelope, or returns <see langword="null"/> for ghosts.</summary>
-    internal static IDeferredEnvelope? Rebuild(string notificationTypeName, ReadOnlySpan<byte> payload, DateTimeOffset stagedAtUtc, IMessageSerializer serializer, string? tenantId = null, string? traceContext = null) {
-        var notificationType = Type.GetType(notificationTypeName, throwOnError: false);
+    /// <summary>
+    /// Rebuilds a closed outbox envelope, or returns <see langword="null"/> for ghosts.
+    /// </summary>
+    internal static IDeferredEnvelope? Rebuild(
+        string messageTypeName,
+        ReadOnlySpan<byte> payload,
+        DateTimeOffset stagedAtUtc,
+        IMessageSerializer serializer,
+        string? tenantId = null,
+        string? traceContext = null,
+        int? deliveryMode = null,
+        int version = 1) {
+        var messageType = Type.GetType(messageTypeName, throwOnError: false);
 
-        if(notificationType is null || !typeof(INotification).IsAssignableFrom(notificationType)) {
+        if(messageType is null ||
+           (!typeof(INotification).IsAssignableFrom(messageType) &&
+            !typeof(ICommand).IsAssignableFrom(messageType))) {
             return null;
         }
 
-        object? notification;
+        object? message;
         try {
-            notification = serializer.Deserialize(payload, notificationType);
+            message = serializer.Deserialize(payload, messageType);
         }
         catch(JsonException) {
             return null;
         }
 
-        if(notification is null) {
+        if(message is null) {
             return null;
         }
 
-        var envelopeType = typeof(OutboxNotification<>).MakeGenericType(notificationType);
-        var envelope = (IDeferredEnvelope)Activator.CreateInstance(envelopeType, notification, stagedAtUtc, tenantId)!;
+        IDeferredEnvelope envelope;
+
+        if(typeof(INotification).IsAssignableFrom(messageType)) {
+            var envelopeType = typeof(OutboxNotification<>).MakeGenericType(messageType);
+            envelope = (IDeferredEnvelope)Activator.CreateInstance(envelopeType, message, stagedAtUtc, tenantId)!;
+        } else {
+            var mode = deliveryMode == (int)TransportDeliveryMode.Publish
+                ? TransportDeliveryMode.Publish
+                : TransportDeliveryMode.Send;
+            var envelopeType = typeof(OutboxCommand<>).MakeGenericType(messageType);
+            envelope = (IDeferredEnvelope)Activator.CreateInstance(envelopeType, message, stagedAtUtc, mode, version, tenantId)!;
+        }
 
         return string.IsNullOrWhiteSpace(traceContext)
             ? envelope

@@ -99,15 +99,34 @@ through `IAdminAuditSink` even when the operation fails. See the operations
 runbook in the documentation for the safe procedure and idempotency
 expectation.
 
-Notifications can be staged in a durable outbox instead of published inside a
-transaction. Register it with `AddCqrsEfNotificationOutbox` when you also use
-`AddCqrsTransactionBehavior`; a rollback discards the queued notification and
-a commit stages then publishes it. Delivery is at-least-once:
+Notifications and void commands can be staged in a durable outbox instead of
+being published or sent inside a business transaction. Register it with
+`AddCqrsEfNotificationOutbox` when you also use `AddCqrsTransactionBehavior`;
+a rollback discards the queued messages and a commit stages then delivers them.
+Delivery is at-least-once:
 
 ```csharp
 builder.Services.AddCqrsEfNotificationOutbox(
     db => db.UseSqlite("Data Source=idempotency.db"));
+
+public sealed class PlaceOrderHandler(ICommandOutbox outbox) : ICommandHandler<PlaceOrder> {
+    public async Task<Unit> HandleAsync(PlaceOrder command, CancellationToken cancellationToken) {
+        // business writes happen in the surrounding transaction
+        await outbox.StageAsync(
+            new ReserveStock(command.OrderId),
+            new OutboxCommandOptions {
+                DeliveryMode = TransportDeliveryMode.Send,
+                MessageVersion = 2,
+            },
+            cancellationToken);
+        return Unit.Value;
+    }
+}
 ```
+
+Commands are sent or published through the registered `IMessageTransport`; result
+commands are intentionally unsupported because a durable send cannot return a
+response. The public guarantee remains at-least-once, not exactly-once.
 
 To deliver the outbox through a broker instead of the in-process relay, register
 the transport first and add the leased relay worker:
@@ -120,8 +139,8 @@ builder.Services.AddCqrsOutboxRelay<RabbitMqTransport>(options => {
 });
 ```
 
-The worker leases rows with `LeaseOwner`/`LeaseExpiresAtUtc`, publishes through
-`IMessageTransport`, and completes only after the broker accepts the message.
+The worker leases rows with `LeaseOwner`/`LeaseExpiresAtUtc`, sends or publishes
+through `IMessageTransport`, and completes only after the broker accepts the message.
 Failures persist `Attempts`, `NextAttemptUtc`, and the last error; at
 `MaxAttempts` the row moves to `IDeadLetterStore`. Rows are delivered in staged
 order: a leased or backing-off head blocks later rows. Two workers on one
@@ -384,6 +403,8 @@ CREATE TABLE OutboxNotifications (
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
     TraceContext NVARCHAR(8192) NULL,
+    DeliveryMode INT NULL,
+    MessageVersion INT NULL,
     StagedAtUtc DATETIMEOFFSET NOT NULL,
     LeaseOwner NVARCHAR(256) NULL,
     LeaseExpiresAtUtc DATETIMEOFFSET NULL,
@@ -520,6 +541,9 @@ ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(8192) NULL;
 ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(8192) NULL;
 ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(8192) NULL;
 ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(8192) NULL;
+-- Command outbox: null DeliveryMode means publish; 0=send, 1=publish.
+ALTER TABLE OutboxNotifications ADD DeliveryMode INT NULL;
+ALTER TABLE OutboxNotifications ADD MessageVersion INT NULL;
 -- plus CREATE TABLE ClaimChecks above
 -- plus CREATE TABLE RequestInbox above when request/response is enabled
 -- plus CREATE TABLE ScheduledMessages above when the scheduler is enabled

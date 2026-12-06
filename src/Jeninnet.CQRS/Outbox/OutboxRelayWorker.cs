@@ -7,13 +7,14 @@
 namespace Jeninnet.CQRS.Outbox;
 
 /// <summary>
-/// Hosted transport relay: leases a batch of outbox rows, publishes them through
+/// Hosted transport relay: leases a batch of outbox rows, sends or publishes them through
 /// <typeparamref name="TTransport"/>, and completes each row only after the broker accepts it.
 /// </summary>
 /// <remarks>
-/// Delivery is at-least-once. A publish failure increments the row's attempt count and schedules
-/// an exponential backoff; at <see cref="OutboxRelayOptions.MaxAttempts"/> the row moves to
-/// <see cref="IDeadLetterStore"/> with its last error. Rows are processed in staged order; with
+/// Delivery is at-least-once. A send or publish failure increments the row's attempt count and
+/// schedules an exponential backoff; at <see cref="OutboxRelayOptions.MaxAttempts"/> the row moves
+/// to <see cref="IDeadLetterStore"/> with its last error. Notification rows keep publish
+/// semantics; command rows honor <see cref="IOutboxDelivery.DeliveryMode"/>. Rows are processed in staged order; with
 /// <see cref="OutboxRelayOptions.StopOnFailure"/> the batch stops at the first failure so later
 /// rows cannot overtake it. Leases are persisted, so two workers on one store cannot both own the
 /// same row.
@@ -74,7 +75,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     public string TransportName => typeof(TTransport).Name;
 
     /// <summary>
-    /// Leases and publishes one batch. Exposed separately so tests and operators can drive a poll
+    /// Leases and delivers one batch. Exposed separately so tests and operators can drive a poll
     /// with a fake clock without starting the hosted loop.
     /// </summary>
     /// <param name="cancellationToken">Stops the batch between rows.</param>
@@ -107,15 +108,7 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
             var tenantId = _tenant?.Resolve(lease.Envelope.TenantId);
 
             try {
-                await _transport.PublishAsync(
-                    command,
-                    messageType,
-                    new TransportMessageOptions {
-                        MessageId = lease.Key,
-                        TenantId = tenantId,
-                        TraceContext = (lease.Envelope as ITraceContextCarrier)?.TraceContext,
-                    },
-                    cancellationToken).ConfigureAwait(false);
+                await DeliverAsync(lease, command, messageType, tenantId, cancellationToken).ConfigureAwait(false);
                 await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
                 _metrics.RecordPublished(TransportName, messageType);
                 published++;
@@ -185,6 +178,24 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
                 return;
             }
         }
+    }
+
+    private Task DeliverAsync(
+        OutboxLease lease,
+        object command,
+        Type messageType,
+        string? tenantId,
+        CancellationToken cancellationToken) {
+        var options = new TransportMessageOptions {
+            MessageId = lease.Key,
+            TenantId = tenantId,
+            MessageVersion = lease.Envelope.Version,
+            TraceContext = (lease.Envelope as ITraceContextCarrier)?.TraceContext,
+        };
+
+        return lease.Envelope is IOutboxDelivery { DeliveryMode: TransportDeliveryMode.Send }
+            ? _transport.SendAsync(command, messageType, options, cancellationToken)
+            : _transport.PublishAsync(command, messageType, options, cancellationToken);
     }
 
     private async Task FailAsync(OutboxLease lease, int attempts, Exception exception, CancellationToken cancellationToken) {

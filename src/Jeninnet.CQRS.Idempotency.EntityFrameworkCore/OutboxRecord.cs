@@ -7,8 +7,8 @@
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 
 /// <summary>
-/// A staged notification: JSON payload plus the assembly-qualified notification type needed to
-/// rebuild the envelope for delivery after a restart.
+/// A staged outbox message: JSON payload plus the assembly-qualified message type needed to
+/// rebuild the notification or command envelope for delivery after a restart.
 /// </summary>
 public sealed class OutboxRecord : ITenantOwned {
     /// <summary>Gets or sets the tenant id.</summary>
@@ -17,11 +17,26 @@ public sealed class OutboxRecord : ITenantOwned {
     /// <summary>Gets or sets the store key. Primary key.</summary>
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the assembly-qualified notification type name.</summary>
+    /// <summary>
+    /// Gets or sets the assembly-qualified message type name. The historical property name is kept
+    /// for schema compatibility; it now covers notifications and commands.
+    /// </summary>
     public string NotificationType { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the JSON payload of the notification.</summary>
+    /// <summary>Gets or sets the JSON payload of the staged message.</summary>
     public string Payload { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the command delivery mode: 0 for send, 1 for publish.
+    /// <see langword="null"/> for notification rows and legacy rows, which keep publish semantics.
+    /// </summary>
+    public int? DeliveryMode { get; set; }
+
+    /// <summary>
+    /// Gets or sets the message schema version. <see langword="null"/> for legacy rows, which
+    /// read as version 1.
+    /// </summary>
+    public int? MessageVersion { get; set; }
 
     /// <summary>
     /// Gets or sets the encoded W3C trace context captured when the row was staged.

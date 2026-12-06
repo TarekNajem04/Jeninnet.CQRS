@@ -2,32 +2,120 @@
 
 ## Problem
 
-Publishing messages inside a business transaction can lose messages or publish messages that should have been rolled back. Consuming messages can also deliver duplicates.
+Publishing or sending messages inside a business transaction can lose messages or emit messages
+that should have been rolled back. Consuming messages can also deliver duplicates. The outbox
+moves outgoing work past the transaction boundary; the inbox/idempotency stores make duplicate
+delivery harmless.
 
 ## Packages
 
-- `Jeninnet.CQRS` (outbox/inbox abstractions and runtime pieces)
-- `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` (durable EF Core stores)
+- `Jeninnet.CQRS` — outbox/inbox abstractions, command staging, and the relay runtime.
+- `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` — durable EF Core stores.
 
 ## Pattern
 
-- **Outbox**: write outgoing notifications/messages to durable storage in the same unit of work as business state, then relay them.
-- **Inbox**: record processed message IDs so duplicate deliveries do not execute the handler again.
+- **Outbox**: stage outgoing notifications and void commands durably, then deliver them
+  at-least-once.
+- **Inbox**: record processed message ids so duplicate deliveries do not execute the handler again.
+
+## Notification outbox
+
+`AddCqrsNotificationOutbox()` registers the in-memory store, the transaction participant, the
+notification publisher decorator, and the retry dispatcher. Replace the store with
+`AddCqrsEfNotificationOutbox(...)` for restart safety.
+
+```csharp
+builder.Services.AddCqrsTransactionBehavior();
+builder.Services.AddCqrsEfNotificationOutbox(
+    db => db.UseSqlite("Data Source=idempotency.db"));
+```
+
+Inside a command wrapped by the transaction behavior, `INotificationPublisher` queues
+notifications. A rollback discards them; a commit stages them. Outside a transaction, the
+notification is staged and delivered immediately.
+
+## Transactional command outbox
+
+The same registration exposes `ICommandOutbox`. Stage a void command next to the business writes:
+
+```csharp
+public sealed class PlaceOrderHandler(ICommandOutbox outbox) : ICommandHandler<PlaceOrder> {
+    public async Task<Unit> HandleAsync(PlaceOrder command, CancellationToken cancellationToken) {
+        // business writes happen in the surrounding transaction
+        await outbox.StageAsync(
+            new ReserveStock(command.OrderId),
+            new OutboxCommandOptions {
+                DeliveryMode = TransportDeliveryMode.Send,
+                MessageVersion = 2,
+            },
+            cancellationToken);
+
+        return Unit.Value;
+    }
+}
+```
+
+- `TransportDeliveryMode.Send` uses the transport's point-to-point path; `Publish` fans out.
+- `MessageVersion` is written to the transport envelope. Set it to the command's declared
+  `[MessageVersion]`; the default is 1.
+- Only void `ICommand` commands are supported. A durable send cannot return a response, so result
+  commands stay on the normal dispatcher path.
+- Commands are delivered through the registered `IMessageTransport`. Register an in-memory
+  transport for local development or a broker transport for production.
+
+To hand delivery to the broker relay instead of the in-process dispatcher:
+
+```csharp
+builder.Services.AddCqrsRabbitMq(...);
+builder.Services.AddCqrsOutboxRelay<RabbitMqTransport>(options => {
+    options.BatchSize = 32;
+    options.MaxAttempts = 10;
+});
+```
+
+The relay leases rows, honors send/publish, sets the store key as the transport message id, and
+completes a row only after the broker accepts it. A lease expiry can redeliver the same row, so
+consumers must be idempotent. A poison row moves to `IDeadLetterStore` with its last error.
+
+## Guarantees and limits
+
+- **At-least-once, not exactly-once.** The row is staged by the transaction participant after the
+  business transaction commits. A crash between the business commit and the durable stage can lose
+  that message; once staged, a restart or lease expiry can deliver it again. The exactly-once
+  boundary decision is tracked as `CQRS-118`; this feature does not implement a broker transaction
+  protocol.
+- **Duplicates are expected.** Use the inbox, idempotency behavior, or an idempotent handler.
+  The store key is the relay message id and the stable idempotency key.
+- **Ordering is store order, not a broker guarantee.** `StopOnFailure` prevents later rows from
+  overtaking a failing head; claiming a leased head can still pause the batch. Per-transport
+  ordering rules apply after delivery.
+- **Results are unsupported.** Stage a command or publish an event; do not expect a synchronous
+  response from the outbox.
+- **No credentials in the document/store.** The outbox persists only the message envelope, tenant,
+  trace context, delivery mode, and schema version.
+
+## Durable schema
+
+The EF Core outbox stores commands and notifications in `OutboxNotifications`:
+
+- `DeliveryMode` is `NULL` for notifications (publish) and `0`/`1` for commands.
+- `MessageVersion` is the schema version written to the transport envelope.
+- `TraceContext`, `ClaimCheckKey`, lease, attempt, and last-error columns are shared.
+
+Existing databases need the `DeliveryMode`, `MessageVersion`, and `TraceContext` columns; see the
+[EF Core package guide](../packages/jeninnet-cqrs-idempotency-entityframeworkcore.md).
 
 ## Verification
 
-- Force a failure after business commit and confirm the outbox relay publishes later.
-- Force a duplicate delivery and confirm inbox/idempotency suppresses duplicate handling.
-- Confirm dead-letter behavior for messages that exceed retry limits.
-
-## Limits and notes
-
-- Outbox delivery is at-least-once unless the whole chain is exactly-once by design.
-- Schema/migrations must match package expectations.
-- Multi-tenant deployments must scope keys and queries by tenant.
+- Force a failure after business commit and confirm the relay delivers later.
+- Force a duplicate delivery and confirm the inbox/idempotency store suppresses duplicate work.
+- Confirm a poison command reaches the dead-letter store with its error.
+- Confirm a restart recovers staged commands and preserves the delivery mode and message version.
 
 ## Links
 
 - [Core package](../packages/jeninnet-cqrs.md)
 - [EF Core durable stores](../packages/jeninnet-cqrs-idempotency-entityframeworkcore.md)
+- [Idempotency](idempotency.md)
+- [Dead letters](dead-letters.md)
 - [Troubleshooting](troubleshooting.md)

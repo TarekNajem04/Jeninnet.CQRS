@@ -7,16 +7,16 @@
 namespace Jeninnet.CQRS.Outbox;
 
 /// <summary>
-/// Per-scope outbox transaction participant: queues notifications while a transaction is in
-/// flight, discards them on rollback, and on commit stages each one durably then publishes it.
-/// With the transport relay enabled it stages only; <see cref="OutboxRelayWorker{TTransport}"/>
-/// publishes through the broker.
+/// Per-scope outbox transaction participant: queues notifications and command sends while a
+/// transaction is in flight, discards them on rollback, and on commit stages each one durably then
+/// delivers it. With the transport relay enabled it stages only;
+/// <see cref="OutboxRelayWorker{TTransport}"/> delivers through the broker.
 /// </summary>
 /// <remarks>
 /// Publishing after commit is deliberate: writing the outbox row first would make a
-/// rolled-back notification restart-replayable. The durability window therefore begins at
-/// commit; a crash between commit and the durable stage loses that notification. Once staged,
-/// delivery is at-least-once (handlers must be idempotent).
+/// rolled-back message restart-replayable. The durability window therefore begins at commit; a
+/// crash between commit and the durable stage loses that message. Once staged, delivery is
+/// at-least-once (consumers must be idempotent). This is not exactly-once messaging.
 /// </remarks>
 /// <param name="store">The outbox store. Never <see langword="null"/>.</param>
 /// <param name="provider">The scoped provider used to execute envelopes. Never <see langword="null"/>.</param>
@@ -30,22 +30,22 @@ public sealed class OutboxSession(IOutboxStore store, IServiceProvider provider,
     private bool _active;
 
     /// <summary>
-    /// Queues <paramref name="notification"/> when a transaction is active, otherwise stages and
-    /// publishes it immediately.
+    /// Queues <paramref name="envelope"/> when a transaction is active, otherwise stages and
+    /// delivers it immediately.
     /// </summary>
-    /// <param name="notification">The notification envelope.</param>
-    /// <param name="cancellationToken">Cancels the write and publish.</param>
-    public Task StageAsync(IDeferredEnvelope notification, CancellationToken cancellationToken) {
-        Guard.NotNull(notification);
+    /// <param name="envelope">The notification or command envelope.</param>
+    /// <param name="cancellationToken">Cancels the write and delivery.</param>
+    public Task StageAsync(IDeferredEnvelope envelope, CancellationToken cancellationToken) {
+        Guard.NotNull(envelope);
 
         lock(_sync) {
             if(_active) {
-                _pending.Add(notification);
+                _pending.Add(envelope);
                 return Task.CompletedTask;
             }
         }
 
-        return StoreAndPublishAsync(notification, cancellationToken);
+        return StoreAndDeliverAsync(envelope, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -67,8 +67,8 @@ public sealed class OutboxSession(IOutboxStore store, IServiceProvider provider,
             _active = false;
         }
 
-        foreach(var notification in pending) {
-            await StoreAndPublishAsync(notification, cancellationToken).ConfigureAwait(false);
+        foreach(var envelope in pending) {
+            await StoreAndDeliverAsync(envelope, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -82,19 +82,19 @@ public sealed class OutboxSession(IOutboxStore store, IServiceProvider provider,
         return Task.CompletedTask;
     }
 
-    // Stage first, then publish: a crash after staging is restart-replayable. A publish failure
+    // Stage first, then deliver: a crash after staging is restart-replayable. A delivery failure
     // leaves the entry pending for the dispatcher; the caller is not failed because the
     // transaction itself committed. With the transport relay enabled, staging is the whole job:
-    // the worker polls and publishes through the broker.
-    private async Task StoreAndPublishAsync(IDeferredEnvelope notification, CancellationToken cancellationToken) {
-        var key = await _store.StageAsync(notification, cancellationToken).ConfigureAwait(false);
+    // the worker polls and sends or publishes through the broker.
+    private async Task StoreAndDeliverAsync(IDeferredEnvelope envelope, CancellationToken cancellationToken) {
+        var key = await _store.StageAsync(envelope, cancellationToken).ConfigureAwait(false);
 
         if(_transportRelay) {
             return;
         }
 
         try {
-            await notification.DispatchAsync(_provider, cancellationToken).ConfigureAwait(false);
+            await envelope.DispatchAsync(_provider, cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;

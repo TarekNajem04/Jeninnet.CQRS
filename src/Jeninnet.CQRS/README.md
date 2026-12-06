@@ -375,6 +375,32 @@ blocked by their dependencies (see the
 - Combine with **Domain Events** to update read models asynchronously.  
 - Add **unit and integration tests** for each handler and behavior to ensure end-to-end correctness.
 
+## Transactional command outbox
+
+The shared notification outbox also exposes `ICommandOutbox` for void commands. Register
+`AddCqrsNotificationOutbox()` (or `AddCqrsOutboxRelay<TTransport>()`) with
+`AddCqrsTransactionBehavior()`, then stage a command next to the business writes:
+
+```csharp
+public sealed class PlaceOrderHandler(ICommandOutbox outbox) : ICommandHandler<PlaceOrder> {
+    public async Task<Unit> HandleAsync(PlaceOrder command, CancellationToken cancellationToken) {
+        await outbox.StageAsync(
+            new ReserveStock(command.OrderId),
+            new OutboxCommandOptions {
+                DeliveryMode = TransportDeliveryMode.Send,
+                MessageVersion = 2,
+            },
+            cancellationToken);
+        return Unit.Value;
+    }
+}
+```
+
+Commands are sent or published through the registered `IMessageTransport` after commit, with the
+same lease, retry, dead-letter, and restart behavior as notifications. Delivery is at-least-once;
+consumers must be idempotent. Result commands are unsupported because a durable send cannot return
+a response. See the outbox guide for the durability window and ordering limits.
+
 ## Distributed trace context
 
 `TransportHeaders` defines the W3C `traceparent`, `tracestate`, and `baggage` names.

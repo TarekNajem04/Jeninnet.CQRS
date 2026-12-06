@@ -7,13 +7,13 @@
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 
 /// <summary>
-/// Durable <see cref="IOutboxStore"/> on Entity Framework Core: one row per staged notification,
+/// Durable <see cref="IOutboxStore"/> on Entity Framework Core: one row per staged outbox message,
 /// delivered by <see cref="OutboxDispatcher"/> or leased by <see cref="OutboxRelayWorker{TTransport}"/>.
 /// Singleton-safe: every operation opens a short-lived context from the factory.
 /// </summary>
 /// <remarks>
-/// Notifications are rebuilt with runtime type resolution, which is why this package is outside
-/// the NativeAOT story. Rows whose notification type no longer resolves are removed on listing:
+/// Messages are rebuilt with runtime type resolution, which is why this package is outside
+/// the NativeAOT story. Rows whose message type no longer resolves are removed on listing:
 /// they can never be delivered. Payloads above the claim-check threshold live in the
 /// claim-check table; inline rows written before claim-check stay readable. Relay leases use
 /// conditional <c>UPDATE</c> statements, so two workers on one database cannot both own a row.
@@ -50,6 +50,8 @@ public sealed class EfOutboxStore(
             NotificationType = message.GetType().AssemblyQualifiedName ?? message.GetType().FullName ?? message.GetType().Name,
             Payload = claimCheckKey is null ? PayloadText.Encode(bytes) : string.Empty,
             TraceContext = (notification as ITraceContextCarrier)?.TraceContext,
+            DeliveryMode = notification is IOutboxDelivery delivery ? (int)delivery.DeliveryMode : null,
+            MessageVersion = notification.Version,
             ClaimCheckKey = claimCheckKey,
             StagedAtUtc = notification.DueUtc,
         });
@@ -344,6 +346,14 @@ public sealed class EfOutboxStore(
         var claimed = await _claimChecks.GetClaimAsync(record.ClaimCheckKey, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
         var bytes = claimed ?? PayloadText.Decode(record.Payload);
 
-        return OutboxEnvelopeSerializer.Rebuild(record.NotificationType, bytes, record.StagedAtUtc, _serializer, record.TenantId, record.TraceContext);
+        return OutboxEnvelopeSerializer.Rebuild(
+            record.NotificationType,
+            bytes,
+            record.StagedAtUtc,
+            _serializer,
+            record.TenantId,
+            record.TraceContext,
+            record.DeliveryMode,
+            record.MessageVersion ?? 1);
     }
 }

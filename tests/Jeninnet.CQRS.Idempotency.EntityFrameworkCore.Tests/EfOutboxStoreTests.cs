@@ -164,6 +164,49 @@ public class EfOutboxStoreTests {
     }
 
     [TestMethod]
+    public async Task Command_RebuildsAcrossRestart_WithDeliveryModeAndVersionAsync() {
+        // Arrange: a command row with a non-default delivery mode and schema version.
+        var file = NewDbFile();
+        var now = DateTimeOffset.UtcNow;
+        const string traceContext = "traceparent=00-11111111111111111111111111111111-2222222222222222-01";
+
+        await using(var first = BuildHost(file, [])) {
+            await first.GetRequiredService<IOutboxStore>().StageAsync(
+                new OutboxCommand<OutboxTemplateCommand>(
+                    new OutboxTemplateCommand("command"),
+                    now,
+                    TransportDeliveryMode.Publish,
+                    3) {
+                    TraceContext = traceContext,
+                },
+                TestContext!.CancellationToken).ConfigureAwait(false);
+        }
+
+        // Act: a fresh store rebuilds the command from the persisted type and payload.
+        await using var second = BuildHost(file, []);
+        var store = second.GetRequiredService<IOutboxStore>();
+        var pending = await store.ListAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+        var leases = await store.LeaseAsync(
+            "worker",
+            10,
+            TimeSpan.FromSeconds(30),
+            now,
+            TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => pending.Should().HaveCount(1));
+        var commandEnvelope = pending[0].Notification as OutboxCommand<OutboxTemplateCommand>;
+        MSTestAssertions.That(() => commandEnvelope.Should().NotBeNull());
+        var envelope = commandEnvelope!;
+        MSTestAssertions.That(() => envelope.Command.Name.Should().Be("command"));
+        MSTestAssertions.That(() => envelope.DeliveryMode.Should().Be(TransportDeliveryMode.Publish));
+        MSTestAssertions.That(() => envelope.Version.Should().Be(3));
+        MSTestAssertions.That(() => envelope.TraceContext.Should().Be(traceContext));
+        MSTestAssertions.That(() => leases.Should().HaveCount(1));
+        MSTestAssertions.That(() => ((OutboxCommand<OutboxTemplateCommand>)leases[0].Envelope).DeliveryMode.Should().Be(TransportDeliveryMode.Publish));
+    }
+
+    [TestMethod]
     public async Task Dispatcher_SecondPass_FindsNothingAsync() {
         // Arrange
         await using var provider = BuildHost(NewDbFile(), []);
@@ -183,6 +226,8 @@ public class EfOutboxStoreTests {
     }
 
     private sealed record OutboxTemplate(string Name) : INotification;
+
+    private sealed record OutboxTemplateCommand(string Name) : ICommand;
 
     private sealed class RecordingNotificationHandler(List<string> calls) : INotificationHandler<OutboxTemplate> {
         public Task HandleAsync(OutboxTemplate notification, CancellationToken cancellationToken) {

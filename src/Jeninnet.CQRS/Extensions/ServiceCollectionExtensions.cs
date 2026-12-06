@@ -361,16 +361,18 @@ public static partial class ServiceCollectionExtensions {
     }
 
     /// <summary>
-    /// Adds durable notification staging: an <see cref="IOutboxStore"/> (in-memory by default),
-    /// an <see cref="OutboxNotificationPublisher"/> decorator, and the retry dispatcher.
+    /// Adds durable outbox staging: an <see cref="IOutboxStore"/> (in-memory by default), an
+    /// <see cref="ICommandOutbox"/> for command sends, an <see cref="OutboxNotificationPublisher"/>
+    /// decorator, and the retry dispatcher.
     /// </summary>
     /// <remarks>
-    /// Inside a command wrapped by <see cref="AddCqrsTransactionBehavior"/> the decorator queues
-    /// notifications; the transaction behavior's participant hook stages and publishes them only
-    /// after commit, and a rollback discards them. Outside a transaction the notification is
-    /// staged and published immediately. Delivery is at-least-once: a publish failure or a crash
-    /// after staging leaves the entry for <see cref="OutboxDispatcher"/>, so notification handlers
-    /// must be idempotent. Replace the store with the EF Core implementation for restart safety.
+    /// Inside a command wrapped by <see cref="AddCqrsTransactionBehavior"/> the scoped session
+    /// queues notifications and command sends; the participant hook stages and delivers them only
+    /// after commit, and a rollback discards them. Outside a transaction they are staged and
+    /// delivered immediately. Delivery is at-least-once: a failure or a crash after staging leaves
+    /// the entry for <see cref="OutboxDispatcher"/>, so consumers must be idempotent. Replace the
+    /// store with the EF Core implementation for restart safety. Command rows honor
+    /// <see cref="IOutboxDelivery.DeliveryMode"/>; notifications keep publish semantics.
     /// </remarks>
     /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
     /// <param name="configure">Optional configuration of <see cref="NotificationOutboxOptions"/>.</param>
@@ -393,6 +395,7 @@ public static partial class ServiceCollectionExtensions {
         // single resolution, while IEnumerable<INotificationPublisher> still sees both.
         services.AddScoped<OutboxSession>();
         services.AddScoped<ITransactionParticipant>(static provider => provider.GetRequiredService<OutboxSession>());
+        services.TryAddScoped<ICommandOutbox, CommandOutbox>();
         services.AddScoped<INotificationPublisher, OutboxNotificationPublisher>();
         services.AddHostedService<OutboxDispatcher>();
 
@@ -400,8 +403,8 @@ public static partial class ServiceCollectionExtensions {
     }
 
     /// <summary>
-    /// Adds a hosted transport relay for the notification outbox. Staged notifications are
-    /// published through the registered <see cref="IMessageTransport"/> with a persisted lease,
+    /// Adds a hosted transport relay for the outbox. Staged notifications and commands are sent
+    /// or published through the registered <see cref="IMessageTransport"/> with a persisted lease,
     /// exponential backoff, and a poison threshold that moves rows to
     /// <see cref="IDeadLetterStore"/>.
     /// </summary>
@@ -411,7 +414,7 @@ public static partial class ServiceCollectionExtensions {
     /// in-process <see cref="OutboxDispatcher"/> stands down, and one hosted
     /// <see cref="OutboxRelayWorker{TTransport}"/> owns the leased batch. Register durability
     /// health checks separately with <c>AddCqrsDurabilityHealthChecks()</c>.
-    /// Delivery is at-least-once; notification handlers must be idempotent.
+    /// Delivery is at-least-once; notification handlers and command consumers must be idempotent.
     /// </remarks>
     /// <typeparam name="TTransport">The transport implementation to resolve and relay through.</typeparam>
     /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>

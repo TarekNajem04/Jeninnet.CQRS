@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Outbox;
 /// lease is reclaimable by another worker, which is what makes relay delivery at-least-once.
 /// </summary>
 /// <param name="Key">The store-assigned row key.</param>
-/// <param name="Envelope">The rebuilt notification envelope.</param>
+/// <param name="Envelope">The rebuilt message envelope (notification or command).</param>
 /// <param name="Attempts">How many delivery attempts have failed so far.</param>
 /// <param name="LeaseExpiresAtUtc">When the current owner's lease expires.</param>
 public sealed record OutboxLease(
