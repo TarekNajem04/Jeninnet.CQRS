@@ -48,6 +48,7 @@ outbox=1 dead=1
 | Operations dashboard (`MapCqrsAdminDashboard`) | ⚠️ Not certified | runtime JSON serialization of admin read models, including the saga timeline |
 | Saga timeline observer/store | ⚠️ Not yet in the smoke | reflection-free, but not exercised by the AOT sample |
 | Scheduler leader election | ⚠️ Not yet in the smoke | reflection-free; the EF leader row follows the EF Core boundary |
+| Message schema generation | ⚠️ Tooling only | reflection-based CLI/build step; no runtime dependency |
 | Reflection registration (`AddCqrsByReflection`) | ⚠️ Not certified | reflection and dynamic generic construction |
 | EF Core stores | ⚠️ Provider-dependent | follow EF Core compiled-model guidance; ADR-0004 |
 | `Jeninnet.Validation.AspNetCore` | ⚠️ Reflection-dependent | documented by the package; no AOT claim |
@@ -59,6 +60,8 @@ outbox=1 dead=1
   used.
 - Newtonsoft.Json and MessagePack are not automatically trim-safe; use their AOT guidance.
 - The AOT smoke proves the generated dispatch and JSON durability paths, not every transport.
+- Message schema generation is a reflection-based build-time tool and is not part of the AOT
+  runtime path.
 - A new reflection-based path must add an ADR or be annotated with a written justification.
 
 ## Links

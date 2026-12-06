@@ -45,6 +45,15 @@ The package contains `ICommand`, `ICommand<T>`, `IQuery<T>`, `IStreamQuery<T>`, 
 interfaces stay in `Jeninnet.CQRS`; they are behavioral contracts that need DI and are covered by
 `ADR-0009`.
 
+## Schema metadata
+
+`[MessageSchemaOwner("orders-team")]` records the team that reviews changes to a message. The
+`Jeninnet.CQRS.Schema` namespace contains the deterministic `MessageSchemaManifest`,
+`MessageSchema`, and `MessageSchemaProperty` models emitted by the schema CLI.
+
+See the [message schema registry](../guides/schema-registry.md)
+for the manifest, compatibility rules, JSON Schema/OpenAPI export, and CI gate.
+
 ## Migration
 
 `Jeninnet.CQRS` references this package and forwards the moved types, so existing source and

@@ -34,6 +34,8 @@
       href: guides/serialization.md
     - name: Message upcasting
       href: guides/message-upcasting.md
+    - name: Message schema registry
+      href: guides/schema-registry.md
     - name: Testing
       href: guides/testing.md
     - name: AOT and trimming

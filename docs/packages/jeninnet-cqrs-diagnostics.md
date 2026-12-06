@@ -48,6 +48,23 @@ and produces, per dispatch:
 Wire any OpenTelemetry SDK exporter (OTLP, console, Prometheus) to consume them.
 With both options disabled the behavior is a single-await pass-through.
 
+## Schema catalogue
+
+The `Jeninnet.CQRS.Diagnostics.Schema` namespace provides build-time tooling over message types:
+
+```csharp
+var manifest = MessageSchemaGenerator.Generate(typeof(OrderPlaced).Assembly);
+var json = MessageSchemaJson.Write(manifest);
+var jsonSchema = MessageSchemaJsonSchema.Write(manifest);
+var openApi = MessageSchemaOpenApi.Write(manifest);
+var report = MessageSchemaCompatibility.Check(baseline, manifest);
+```
+
+`MessageSchemaGenerator` is reflection-based and intended for the CLI/build pipeline, not the
+runtime dispatch path. The manifest is deterministic; `MessageSchemaCompatibility` enforces the
+same-version rules. The [schema registry guide](../guides/schema-registry.md)
+documents the ownership and review policy.
+
 ## Observability recipes
 
 `CqrsObservability` lists the documented metrics, span tags, and the metric-label allow-list. The

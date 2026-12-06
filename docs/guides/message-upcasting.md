@@ -54,6 +54,10 @@ jeninnet-cqrs upgrade-check --assembly path/to/App.dll --json
 The report lists the current version, every step, missing links, duplicate upcasters, and
 non-increasing steps. `--json` includes `schemaVersion: 1`.
 
+The [message schema registry](schema-registry.md) complements this with a committed baseline and a
+`schema check` gate, so a wire-shape change is caught before deployment rather than after an
+upcaster starts failing.
+
 ## Serializer support
 
 The JSON upcaster adapter uses `System.Text.Json` web defaults. Newtonsoft.Json and MessagePack

@@ -38,6 +38,10 @@ jeninnet-cqrs codegen preview handler --assembly path/to/App.dll
 jeninnet-cqrs codegen preview endpoint --assembly path/to/App.dll
 jeninnet-cqrs check-env --json
 jeninnet-cqrs upgrade-check --assembly path/to/App.dll --json
+jeninnet-cqrs schema export --assembly path/to/App.dll --output contracts/schema.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format json-schema --output contracts/messages.schema.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format openapi --output contracts/openapi.json
+jeninnet-cqrs schema check --assembly path/to/App.dll --baseline contracts/schema.json --json
 jeninnet-cqrs new command --name CreateOrder --namespace MyApp.Features --dry-run
 jeninnet-cqrs new endpoint --name CreateOrder --namespace MyApp.Features
 jeninnet-cqrs dev --project samples/Jeninnet.CQRS.Sample.DevHost/Jeninnet.CQRS.Sample.DevHost.csproj
@@ -85,6 +89,28 @@ public sealed class AppAdminStores : ICqrsAdminStoreProvider {
 
 The provider must be public, concrete, and have a public parameterless constructor. Purge defaults to a
 dry run and requires `--confirm` before deleting. Replay follows the store's idempotency contract.
+
+## Schema governance
+
+The `schema` commands generate a deterministic manifest and gate changes against a committed
+baseline:
+
+```bash
+jeninnet-cqrs schema export --assembly path/to/App.dll --output contracts/schema.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format json-schema --output contracts/messages.schema.json
+jeninnet-cqrs schema export --assembly path/to/App.dll --format openapi --output contracts/openapi.json
+jeninnet-cqrs schema check --assembly path/to/App.dll --baseline contracts/schema.json --json
+```
+
+- `export` defaults to the manifest format; `--format` accepts `manifest`, `json-schema`, or
+  `openapi`.
+- `check` exits `0` for a compatible manifest and `1` for a breaking change.
+- `--type OrderPlaced` narrows the export or check to one message.
+- The report includes `compatible`, `breaking`, `compatibleChanges`, and `warnings`.
+- The manifest has no timestamps, paths, or payloads and is byte-identical across runs.
+
+See the [message schema registry](../guides/schema-registry.md) for the compatibility rules and
+the ownership/review policy.
 
 ## JSON output
 

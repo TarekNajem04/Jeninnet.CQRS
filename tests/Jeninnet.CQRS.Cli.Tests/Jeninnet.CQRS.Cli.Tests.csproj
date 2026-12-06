@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Jeninnet.CQRS.Cli\Jeninnet.CQRS.Cli.csproj" />
     <ProjectReference Include="..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+    <ProjectReference Include="..\..\src\Jeninnet.CQRS.Diagnostics\Jeninnet.CQRS.Diagnostics.csproj" />
   </ItemGroup>
 
 </Project>

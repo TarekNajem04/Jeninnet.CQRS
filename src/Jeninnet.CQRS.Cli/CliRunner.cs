@@ -50,6 +50,7 @@ public static class CliRunner {
             "codegen" => CodegenPreview(options, output),
             "check-env" => CheckEnv(options, output),
             "upgrade-check" => UpgradeCheck(options, output),
+            "schema" => SchemaCommands.Run(options, output, error),
             "new" or "scaffold" => ScaffoldingCommands.Run(options, output, error),
             "dev" => DevCommands.Run(options, output, error),
             "outbox" or "dead-letter" or "deadletter" or "deferred" or "saga" => AdminCommands.Run(options, output, error),
@@ -601,6 +602,7 @@ public static class CliRunner {
           codegen preview <handler|endpoint>  Preview registration or endpoint code.
           check-env                      Check runtime, working directory, and CQRS environment variable names.
           upgrade-check                  Report known message versions and missing upcaster links.
+          schema export|check            Export a schema manifest/JSON Schema/OpenAPI or check a baseline.
           new command|query|endpoint|saga|transport-test  Scaffold a feature.
           dev --project <path>            Start the loopback dev host and print the inspector URL.
           outbox list|show|replay|purge   Operate the durable outbox.
@@ -629,6 +631,8 @@ public static class CliRunner {
           --name <name>                  Scaffold name.
           --namespace <namespace>        Scaffold namespace.
           --output <path>                Scaffold output directory.
+          --baseline <path>              Committed schema manifest for schema check.
+          --format <name>                schema export format: manifest, json-schema, or openapi.
           --force                        Allow overwriting scaffold files.
           --project <path>               Dev host project.
           --url <url>                    Dev host URL (loopback by default).

@@ -27,6 +27,26 @@ public sealed class MessageVersionAttribute : Attribute {
 }
 
 /// <summary>
+/// Declares the team or owner responsible for reviewing changes to a message schema. The schema
+/// manifest records the value so reviewers can route a breaking change to the right owner.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, AllowMultiple = false, Inherited = false)]
+public sealed class MessageSchemaOwnerAttribute : Attribute {
+    /// <summary>Initializes the attribute with an owner name.</summary>
+    /// <param name="owner">The team, person, or channel responsible for the contract.</param>
+    public MessageSchemaOwnerAttribute(string owner) {
+        if(string.IsNullOrWhiteSpace(owner)) {
+            throw new ArgumentException("Schema owner must not be empty.", nameof(owner));
+        }
+
+        Owner = owner.Trim();
+    }
+
+    /// <summary>Gets the owner name.</summary>
+    public string Owner { get; }
+}
+
+/// <summary>
 /// Transport-neutral header names shared by producers and consumers. The core transport package
 /// keeps its historical <c>TransportHeaders</c> type as an alias of these values.
 /// </summary>
