@@ -22,12 +22,14 @@
     <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
     <PackageVersion Include="NATS.Client.JetStream" Version="3.4.1" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.4.20" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Kafka" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.LocalStack" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Mosquitto" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Nats" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
     <PackageVersion Include="Jeninnet.Assertions" Version="1.2.0" />
     <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.2.0" />

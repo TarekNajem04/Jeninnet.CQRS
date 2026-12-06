@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.2` — 34 packages.
+**Current preview:** `1.0.0-preview.2` — 35 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 
@@ -40,6 +40,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.Transport.Mqtt` | MQTT transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-mqtt.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Mqtt) |
 | `Jeninnet.CQRS.Transport.Nats` | NATS JetStream transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-nats.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Nats) |
 | `Jeninnet.CQRS.Transport.RabbitMq` | RabbitMQ transport for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-transport-rabbitmq.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.RabbitMq) |
+| `Jeninnet.CQRS.Transport.Redis` | Redis Streams transport for the Jeninnet CQRS pipeline with consumer groups and pending-entry recovery. | [Docs](packages/jeninnet-cqrs-transport-redis.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Redis) |
 | `Jeninnet.CQRS.Transport.SignalR` | SignalR transport for the Jeninnet CQRS pipeline with automatic reconnection. | [Docs](packages/jeninnet-cqrs-transport-signalr.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.SignalR) |
 | `Jeninnet.CQRS.Validation` | CQRS pipeline integration for the Jeninnet validation engine. | [Docs](packages/jeninnet-cqrs-validation.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Validation) |
 
@@ -48,7 +49,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | Reach | Packages | Reason |
 |---|---:|---|
 | `netstandard2.0` | 2 | Analyzer/generator assets loaded by Roslyn hosts. |
-| `netstandard2.0;net10.0;net11.0` | 13 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
+| `netstandard2.0;net10.0;net11.0` | 14 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
 | `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
 | `net10.0` | 1 | Developer CLI tool; not a runtime library. |
 | `net10.0;net11.0` | 10 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, or EF Core package floor per ADR-0004). |

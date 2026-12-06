@@ -62,6 +62,8 @@
   href: jeninnet-cqrs-transport-nats.md
 - name: Jeninnet.CQRS.Transport.RabbitMq
   href: jeninnet-cqrs-transport-rabbitmq.md
+- name: Jeninnet.CQRS.Transport.Redis
+  href: jeninnet-cqrs-transport-redis.md
 - name: Jeninnet.CQRS.Transport.SignalR
   href: jeninnet-cqrs-transport-signalr.md
 - name: Jeninnet.CQRS.Validation

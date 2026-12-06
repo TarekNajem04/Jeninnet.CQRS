@@ -129,6 +129,7 @@
     <Project Path="src/Jeninnet.CQRS.Transport.Nats/Jeninnet.CQRS.Transport.Nats.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.Mqtt/Jeninnet.CQRS.Transport.Mqtt.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.RabbitMq/Jeninnet.CQRS.Transport.RabbitMq.csproj" />
+    <Project Path="src/Jeninnet.CQRS.Transport.Redis/Jeninnet.CQRS.Transport.Redis.csproj" />
     <Project Path="src/Jeninnet.CQRS.Transport.SignalR/Jeninnet.CQRS.Transport.SignalR.csproj" />
     <Project Path="src/Jeninnet.CQRS.Validation/Jeninnet.CQRS.Validation.csproj" />
   </Folder>
@@ -181,6 +182,7 @@
     <Project Path="tests/Jeninnet.CQRS.Transport.Nats.Tests/Jeninnet.CQRS.Transport.Nats.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.Mqtt.Tests/Jeninnet.CQRS.Transport.Mqtt.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.RabbitMq.Tests/Jeninnet.CQRS.Transport.RabbitMq.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Transport.Redis.Tests/Jeninnet.CQRS.Transport.Redis.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transport.SignalR.Tests/Jeninnet.CQRS.Transport.SignalR.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Transports.Tests/Jeninnet.CQRS.Transports.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Validation.Tests/Jeninnet.CQRS.Validation.Tests.csproj" />

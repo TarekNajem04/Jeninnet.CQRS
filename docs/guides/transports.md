@@ -14,6 +14,7 @@ Pick one transport provider:
 - `Jeninnet.CQRS.Transport.Aws`
 - `Jeninnet.CQRS.Transport.Mqtt`
 - `Jeninnet.CQRS.Transport.Nats`
+- `Jeninnet.CQRS.Transport.Redis`
 - `Jeninnet.CQRS.Transport.Grpc`
 - `Jeninnet.CQRS.Transport.Http`
 - `Jeninnet.CQRS.Transport.SignalR`
@@ -38,6 +39,9 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - Broker-specific topology, ordering, and auth are documented on the provider package page.
 - NATS JetStream uses durable streams and consumers; a handler failure is naked and eventually
   dead-lettered to `{subject}.dlq`.
+- Redis Streams uses one consumer group per handler; failed entries stay pending and are recovered
+  with `XAUTOCLAIM` after `ClaimIdleTime`, then dead-lettered to `{stream}.dlq` after the configured
+  attempt limit.
 - gRPC server-streaming delivery is at-most-once after a message is written; pair it with the
   outbox/inbox and idempotent handlers when redelivery is required.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
@@ -51,6 +55,7 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - [AWS](../packages/jeninnet-cqrs-transport-aws.md)
 - [MQTT](../packages/jeninnet-cqrs-transport-mqtt.md)
 - [NATS JetStream](../packages/jeninnet-cqrs-transport-nats.md)
+- [Redis Streams](../packages/jeninnet-cqrs-transport-redis.md)
 - [gRPC](../packages/jeninnet-cqrs-transport-grpc.md)
 - [HTTP](../packages/jeninnet-cqrs-transport-http.md)
 - [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)

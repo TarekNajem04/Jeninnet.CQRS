@@ -29,6 +29,7 @@
             "Jeninnet.CQRS.Transport.Kafka/Jeninnet.CQRS.Transport.Kafka.csproj",
             "Jeninnet.CQRS.Transport.Mqtt/Jeninnet.CQRS.Transport.Mqtt.csproj",
             "Jeninnet.CQRS.Transport.RabbitMq/Jeninnet.CQRS.Transport.RabbitMq.csproj",
+            "Jeninnet.CQRS.Transport.Redis/Jeninnet.CQRS.Transport.Redis.csproj",
             "Jeninnet.CQRS.Transport.SignalR/Jeninnet.CQRS.Transport.SignalR.csproj",
             "Jeninnet.CQRS.Validation/Jeninnet.CQRS.Validation.csproj"
           ]
