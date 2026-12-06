@@ -10,6 +10,7 @@ This page summarizes the visible changes for users upgrading from 1.0.0-preview.
 et10.0;net11.0 with framework-specific EF Core versions.
 - Documentation expanded into a package-by-package book structure (this docs site).
 - Added a MediatR and MassTransit migration guide with a compiled sample and analyzer suggestions.
+- Added the Jeninnet family sample for Assertions, Validation, Localization, FileQuery, and CQRS.
 
 ## Upgrade notes
 
@@ -20,6 +21,7 @@ et10.0;net11.0 with framework-specific EF Core versions.
 ## Details
 
 - [Migration guide](migration-mediatr-masstransit.md)
+- [Jeninnet family sample](family-sample.md)
 - [Release notes](../releases/v1.0.0-preview.2.md)
 - [Changelog](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md)
 - [Package index](../packages.md)

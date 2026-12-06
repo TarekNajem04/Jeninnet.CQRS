@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Description>Jeninnet family sample: CQRS, Validation, Localization, FileQuery, and Assertions.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Jeninnet.CQRS" VersionOverride="1.0.0-preview.1" />
+        <PackageReference Include="Jeninnet.Validation" VersionOverride="1.0.0-preview.4" />
+        <PackageReference Include="Jeninnet.Localization.Core" VersionOverride="1.0.0" />
+        <PackageReference Include="Jeninnet.Localization.Providers.Json" VersionOverride="1.0.0" />
+        <PackageReference Include="Jeninnet.FileQuery" VersionOverride="2.0.0" />
+        <PackageReference Include="Jeninnet.Assertions" VersionOverride="1.2.0" />
+        <PackageReference Include="Microsoft.Extensions.Hosting" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="content\**\*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

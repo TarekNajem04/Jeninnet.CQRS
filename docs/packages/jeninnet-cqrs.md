@@ -389,6 +389,8 @@ blocked by their dependencies (see the
 
 ## Further Reading
 
+- Explore the [Jeninnet family sample](../guides/family-sample.md) for Assertions, Validation,
+  Localization, FileQuery, and CQRS together.
 - Explore **pipeline behaviors**: chain custom decorators for logging, caching, throttling.  
 - Extend **pre- and post-processors** for auditing or notifications.  
 - Combine with **Domain Events** to update read models asynchronously.  
