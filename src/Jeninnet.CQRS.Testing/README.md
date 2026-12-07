@@ -55,6 +55,33 @@ using var saga = host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSa
 
 A runnable sample lives at `samples/Jeninnet.CQRS.Sample.TestHarness`.
 
+## Fault injection
+
+`FaultInjectingTransport` applies a deterministic sequence of drops, duplicates, delays, reorders,
+and simulated acknowledgement failures to an inner transport. It is a test seam; production
+registration never adds it.
+
+```csharp
+var transport = new FaultInjectingTransport(
+    innerTransport,
+    new FaultInjectionPlan(
+        FaultInjectionAction.FailAck,
+        FaultInjectionAction.Pass));
+
+await transport.SendAsync(new PlaceOrder("O-1"), typeof(PlaceOrder));
+```
+
+- `Drop` accepts the call without delivering it.
+- `Duplicate` delivers twice; pair it with an inbox/idempotency store.
+- `Delay` uses the plan's `Delay` and an injectable delay hook.
+- `Reorder` buffers a window and releases it in reverse; call `FlushAsync` for a partial window.
+- `FailAck` delivers once, then throws `TransportFaultException`; an outbox relay retries and
+  dead-letters at its poison threshold.
+- `Delivered`, `Dropped`, `Duplicated`, and `FailedAcks` expose counters for assertions.
+
+The plan is consumed across send and publish calls; after it is exhausted, delivery passes through.
+This is not a broker contract test: keep Docker-backed transport suites for real broker semantics.
+
 ## Saga test harness
 
 `SagaTestHarness<TState, TEvent>` builds the real dispatcher around an in-memory store, records
