@@ -72,6 +72,14 @@ through `IAdminAuditSink` even when the operation fails. See the operations
 runbook in the documentation for the safe procedure and idempotency
 expectation.
 
+The same registration also adds the read-only `IInboxAdminStore`,
+`ISchedulerAdminStore`, and `IJobAdminStore` projections over the existing
+`Inbox`, `ScheduledMessages`, and `Jobs` tables. They list and inspect rows for
+the operations dashboard without adding retry, cancel, reschedule, or other
+write actions. `AddCqrsEfInbox`, `AddCqrsEfScheduler`, and `AddCqrsEfJobs`
+replace the in-memory admin projections as well, so the dashboard follows the
+active durable store.
+
 Notifications and void commands can be staged in a durable outbox instead of
 being published or sent inside a business transaction. Register it with
 `AddCqrsEfNotificationOutbox` when you also use `AddCqrsTransactionBehavior`;

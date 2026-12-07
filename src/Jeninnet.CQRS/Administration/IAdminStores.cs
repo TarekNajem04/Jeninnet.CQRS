@@ -63,3 +63,41 @@ public interface ISagaAdminStore {
     /// <summary>Marks one saga terminal without deleting its row.</summary>
     Task<AdminOperationResult> MarkTerminalAsync(string actor, string stateType, string sagaId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Read-only operations for consumer-inbox rows. The inbox has no mutation surface here: replay
+/// and retention are owned by the broker or the pruning service.
+/// </summary>
+public interface IInboxAdminStore {
+    /// <summary>Lists inbox rows matching the filter.</summary>
+    Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets one inbox row; the inbox has no payload to expose.</summary>
+    /// <param name="messageId">The broker-assigned message id.</param>
+    /// <param name="tenantId">The tenant partition, or <see langword="null"/> for the ambient/global partition.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<AdminMessageDetails?> GetAsync(string messageId, string? tenantId = null, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Read-only operations for scheduler rows.</summary>
+public interface ISchedulerAdminStore {
+    /// <summary>Lists schedules matching the filter.</summary>
+    Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets one schedule with its serialized payload.</summary>
+    /// <param name="key">The stable schedule key.</param>
+    /// <param name="tenantId">The tenant partition, or <see langword="null"/> for the ambient/global partition.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<AdminMessageDetails?> GetAsync(string key, string? tenantId = null, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Read-only operations for background-job rows.</summary>
+public interface IJobAdminStore {
+    /// <summary>Lists jobs matching the filter.</summary>
+    Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets one job with its serialized payload.</summary>
+    /// <param name="jobId">The job id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<AdminMessageDetails?> GetAsync(string jobId, CancellationToken cancellationToken = default);
+}

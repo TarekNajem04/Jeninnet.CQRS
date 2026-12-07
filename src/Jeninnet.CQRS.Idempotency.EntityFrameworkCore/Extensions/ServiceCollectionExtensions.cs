@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
+
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Extensions;
 
 /// <summary>
@@ -227,6 +229,7 @@ public static class ServiceCollectionExtensions {
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ISchedulerStore, EfSchedulerStore>();
+        services.Replace(ServiceDescriptor.Singleton<ISchedulerAdminStore, EfSchedulerAdminStore>());
 
         return services;
     }
@@ -300,6 +303,7 @@ public static class ServiceCollectionExtensions {
         }
 
         services.AddSingleton<IInboxStore, EfInboxStore>();
+        services.Replace(ServiceDescriptor.Singleton<IInboxAdminStore, EfInboxAdminStore>());
 
         return services;
     }
@@ -333,6 +337,7 @@ public static class ServiceCollectionExtensions {
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IJobStore, EfJobStore>();
+        services.Replace(ServiceDescriptor.Singleton<IJobAdminStore, EfJobAdminStore>());
 
         return services;
     }

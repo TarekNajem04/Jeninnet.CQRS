@@ -27,6 +27,9 @@ public static class AdminServiceCollectionExtensions {
         services.TryAddSingleton<IOutboxAdminStore, EfOutboxAdminStore>();
         services.TryAddSingleton<IDeadLetterAdminStore, EfDeadLetterAdminStore>();
         services.TryAddSingleton<IDeferredAdminStore, EfDeferredAdminStore>();
+        services.Replace(ServiceDescriptor.Singleton<IInboxAdminStore, EfInboxAdminStore>());
+        services.Replace(ServiceDescriptor.Singleton<ISchedulerAdminStore, EfSchedulerAdminStore>());
+        services.Replace(ServiceDescriptor.Singleton<IJobAdminStore, EfJobAdminStore>());
 
         return services;
     }

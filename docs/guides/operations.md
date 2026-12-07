@@ -8,11 +8,12 @@ incident pressure. Destructive operations must be dry-run first and must leave a
 ## Packages
 
 - `Jeninnet.CQRS` — admin contracts (`IOutboxAdminStore`, `IDeadLetterAdminStore`,
-  `IDeferredAdminStore`, `ISagaAdminStore`).
+  `IDeferredAdminStore`, `IInboxAdminStore`, `ISchedulerAdminStore`, `IJobAdminStore`,
+  `ISagaAdminStore`).
 - `Jeninnet.CQRS.AspNetCore` — read-only operations dashboard, saga timeline, and JSON API.
 - `Jeninnet.CQRS.Sagas` — saga timeline observer and in-memory store.
 - `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` — EF Core admin stores for outbox, dead letters,
-  and deferred messages.
+  deferred messages, inbox rows, schedules, and jobs.
 - `Jeninnet.CQRS.Sagas.EntityFrameworkCore` — EF Core saga admin and timeline stores.
 
 ## Register
@@ -117,14 +118,26 @@ authorizes callers.
 `AddAntiforgery()` and send the request token. Bearer-token APIs do not need CSRF protection. The
 default remains off for loopback development.
 
-Open `/_cqrs/admin` for the HTML page. It lists the outbox, dead letters, deferred messages, and
-sagas, and polls the JSON API every five seconds. The page has no external assets and sets a
-restrictive content security policy.
+Open `/_cqrs/admin` for the HTML page. It lists the outbox, dead letters, deferred messages,
+inbox rows, schedules, jobs, and sagas, and polls the JSON API every five seconds. A store-status
+table reports which admin stores are registered and how many filtered rows each returned. The
+page has no external assets and sets a restrictive content security policy.
 
 Filters map to the admin contract: `tenant`, `type`, `status`, `correlation`, `newer-than`,
 `older-than`, `limit`, and `offset`. Add `stuck=true` to the snapshot to keep only active sagas
 older than `SagaStuckAfter` (ten minutes by default). Malformed dates and numbers return 400; the
 limit is clamped to `MaxLimit`.
+
+Per-store mapping:
+
+- **Inbox** — `tenant` and `status` (`processed`/`pending`) apply; the inbox has no message type,
+  correlation id, or payload, so those filters and detail payloads stay empty.
+- **Scheduler** — `tenant`, `type`, `status` (`leased`/`due`/`scheduled`), and the date range
+  (`next run`) apply.
+- **Jobs** — `tenant`, `type`, `status` (`queued`/`running`/`succeeded`/`failed`/`canceled`), and
+  the date range (`last updated`) apply.
+- **Outbox, dead letters, deferred, sagas** — the existing filters and status semantics are
+  unchanged.
 
 Safety defaults:
 
@@ -136,7 +149,10 @@ Safety defaults:
   `includePayload=true` to inspect one; sensitive headers stay redacted as `***`.
 - Dead-letter replay is disabled. Set `EnableDeadLetterReplay` only after confirming the handler
   is idempotent; replay remains at-least-once.
-- Unregistered stores list as empty; their detail endpoints return 501.
+- Unregistered stores list as empty, the snapshot's `stores` table reports `registered: false`,
+  and their detail endpoints return 501. Missing stores never fail the snapshot.
+- The new inbox, scheduler, and jobs views are read-only. Retry, cancel, reschedule, and
+  mark-terminal actions are owned by CQRS-132 and the CLI; they are not exposed by this dashboard.
 - Purge, cancel, reschedule, and mark-terminal are not exposed over HTTP. Use the CLI for those
   confirmed operations.
 
@@ -170,6 +186,17 @@ most the newest 1000 saga rows, then applies the requested page size.
 - The dashboard does not ship an identity provider. It composes with ASP.NET Core authorization
   through `AuthorizationPolicy`/`RequiredRoles` or an explicit `RequireAuthorization` convention.
 - The dashboard is not a replacement for Grafana, OpenTelemetry, or a production alerting system.
+- The store-status table is a filtered backlog summary, not a readiness signal. Use
+  `Jeninnet.CQRS.HealthChecks` (outbox, dead-letter, scheduler, saga, and job backlog checks) and the
+  [runbook](runbooks.md) for alerting.
+- Scheduler admin reads use the indexed `NextRunTicks` column; inbox and job date filters are
+  applied in memory after the tenant/type/status candidates load, matching the existing EF admin
+  store behavior on SQLite.
+- In-memory inbox, scheduler, and jobs stores implement the read-only admin contracts by default;
+  the EF admin stores replace them when `AddCqrsEfAdministration()` or the individual EF
+  registrations are used.
+- If you replace an in-memory store with a custom implementation, register the matching
+  `I*AdminStore` projection as well; the EF registration helpers do this automatically.
 - The dashboard and timeline JSON use runtime serialization and are not part of the NativeAOT
   certification.
 - Timeline history is bounded in memory (500 entries per saga by default) unless the EF timeline

@@ -21,7 +21,7 @@ public class CqrsAdminDashboardTests {
     public TestContext? TestContext { get; set; }
 
     [TestMethod]
-    public async Task Snapshot_ListsAllFourStores_AndPassesFiltersAsync() {
+    public async Task Snapshot_ListsAllStores_AndPassesFiltersAsync() {
         // Arrange
         await using var app = await StartAppAsync();
         using var client = app.GetTestClient();
@@ -40,7 +40,12 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => root.GetProperty("outbox").GetArrayLength().Should().Be(1));
         MSTestAssertions.That(() => root.GetProperty("deadLetters").GetArrayLength().Should().Be(1));
         MSTestAssertions.That(() => root.GetProperty("deferred").GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => root.GetProperty("inbox").GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => root.GetProperty("scheduler").GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => root.GetProperty("jobs").GetArrayLength().Should().Be(1));
         MSTestAssertions.That(() => root.GetProperty("sagas").GetArrayLength().Should().Be(1));
+        MSTestAssertions.That(() => root.GetProperty("stores").GetArrayLength().Should().Be(7));
+        MSTestAssertions.That(() => root.GetProperty("stores").EnumerateArray().All(store => store.GetProperty("registered").GetBoolean()).Should().BeTrue());
 
         var filters = root.GetProperty("filters");
         MSTestAssertions.That(() => filters.GetProperty("tenantId").GetString().Should().Be("acme"));
@@ -61,6 +66,9 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => filter.Offset.Should().Be(5));
         MSTestAssertions.That(() => stores.DeadLetters.LastFilter.Should().NotBeNull());
         MSTestAssertions.That(() => stores.Deferred.LastFilter.Should().NotBeNull());
+        MSTestAssertions.That(() => stores.Inbox.LastFilter.Should().NotBeNull());
+        MSTestAssertions.That(() => stores.Scheduler.LastFilter.Should().NotBeNull());
+        MSTestAssertions.That(() => stores.Jobs.LastFilter.Should().NotBeNull());
         MSTestAssertions.That(() => stores.Sagas.LastFilter.Should().NotBeNull());
     }
 
@@ -134,6 +142,31 @@ public class CqrsAdminDashboardTests {
         // Assert
         MSTestAssertions.That(() => (hiddenDocument.RootElement.GetProperty("payload").ValueKind == JsonValueKind.Null).Should().BeTrue());
         MSTestAssertions.That(() => shownDocument.RootElement.GetProperty("payload").GetString().Should().Be("{\"orderId\":1}"));
+    }
+
+    [TestMethod]
+    public async Task Detail_NewStores_ReturnSummariesAndGatePayloadsAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(configure: options => options.AllowPayloadInspection = true);
+        using var client = app.GetTestClient();
+
+        // Act
+        var inbox = await client.GetAsync("/_cqrs/admin/api/inbox/inbox-1?tenant=acme", TestContext!.CancellationToken);
+        var scheduler = await client.GetAsync("/_cqrs/admin/api/scheduler/sched-1?tenant=acme&includePayload=true", TestContext.CancellationToken);
+        var jobs = await client.GetAsync("/_cqrs/admin/api/jobs/job-1?includePayload=true", TestContext.CancellationToken);
+        var inboxBody = await inbox.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        var schedulerBody = await scheduler.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        var jobsBody = await jobs.Content.ReadAsStringAsync(TestContext.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => inbox.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => scheduler.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => jobs.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => inboxBody.Should().Contain("\"store\":\"inbox\""));
+        MSTestAssertions.That(() => schedulerBody.Should().Contain("\"store\":\"scheduler\""));
+        MSTestAssertions.That(() => jobsBody.Should().Contain("\"store\":\"jobs\""));
+        MSTestAssertions.That(() => schedulerBody.Should().Contain("scheduled payload"));
+        MSTestAssertions.That(() => jobsBody.Should().Contain("job payload"));
     }
 
     [TestMethod]
@@ -337,6 +370,10 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => trailingSlash.StatusCode.Should().Be(HttpStatusCode.OK));
         MSTestAssertions.That(() => response.Content.Headers.ContentType?.MediaType.Should().Be("text/html"));
         MSTestAssertions.That(() => body.Should().Contain("Jeninnet CQRS Admin"));
+        MSTestAssertions.That(() => body.Should().Contain("Store status"));
+        MSTestAssertions.That(() => body.Should().Contain("Inbox"));
+        MSTestAssertions.That(() => body.Should().Contain("Scheduler"));
+        MSTestAssertions.That(() => body.Should().Contain("Jobs"));
         MSTestAssertions.That(() => body.Should().Contain("Dead letters"));
         MSTestAssertions.That(() => body.Should().Contain("Stuck only"));
         MSTestAssertions.That(() => body.Should().Contain("Timeline"));
@@ -435,6 +472,9 @@ public class CqrsAdminDashboardTests {
         var snapshot = await client.GetAsync("/_cqrs/admin/api/snapshot", TestContext!.CancellationToken);
         var detail = await client.GetAsync("/_cqrs/admin/api/outbox/outbox-1", TestContext!.CancellationToken);
         var timeline = await client.GetAsync("/_cqrs/admin/api/sagas/timeline/ReserveStock/saga-1", TestContext!.CancellationToken);
+        var inboxDetail = await client.GetAsync("/_cqrs/admin/api/inbox/inbox-1", TestContext.CancellationToken);
+        var schedulerDetail = await client.GetAsync("/_cqrs/admin/api/scheduler/sched-1", TestContext.CancellationToken);
+        var jobsDetail = await client.GetAsync("/_cqrs/admin/api/jobs/job-1", TestContext.CancellationToken);
         var body = await snapshot.Content.ReadAsStringAsync(TestContext.CancellationToken);
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -444,9 +484,16 @@ public class CqrsAdminDashboardTests {
         MSTestAssertions.That(() => root.GetProperty("outbox").GetArrayLength().Should().Be(0));
         MSTestAssertions.That(() => root.GetProperty("deadLetters").GetArrayLength().Should().Be(0));
         MSTestAssertions.That(() => root.GetProperty("deferred").GetArrayLength().Should().Be(0));
+        MSTestAssertions.That(() => root.GetProperty("inbox").GetArrayLength().Should().Be(0));
+        MSTestAssertions.That(() => root.GetProperty("scheduler").GetArrayLength().Should().Be(0));
+        MSTestAssertions.That(() => root.GetProperty("jobs").GetArrayLength().Should().Be(0));
         MSTestAssertions.That(() => root.GetProperty("sagas").GetArrayLength().Should().Be(0));
+        MSTestAssertions.That(() => root.GetProperty("stores").EnumerateArray().All(store => !store.GetProperty("registered").GetBoolean()).Should().BeTrue());
         MSTestAssertions.That(() => detail.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
         MSTestAssertions.That(() => timeline.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
+        MSTestAssertions.That(() => inboxDetail.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
+        MSTestAssertions.That(() => schedulerDetail.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
+        MSTestAssertions.That(() => jobsDetail.StatusCode.Should().Be(HttpStatusCode.NotImplemented));
     }
 
     private static async Task<WebApplication> StartAppAsync(
@@ -464,6 +511,9 @@ public class CqrsAdminDashboardTests {
             builder.Services.AddSingleton<IOutboxAdminStore>(stores.Outbox);
             builder.Services.AddSingleton<IDeadLetterAdminStore>(stores.DeadLetters);
             builder.Services.AddSingleton<IDeferredAdminStore>(stores.Deferred);
+            builder.Services.AddSingleton<IInboxAdminStore>(stores.Inbox);
+            builder.Services.AddSingleton<ISchedulerAdminStore>(stores.Scheduler);
+            builder.Services.AddSingleton<IJobAdminStore>(stores.Jobs);
             builder.Services.AddSingleton<ISagaAdminStore>(stores.Sagas);
             builder.Services.AddSingleton<ISagaAdminCatalog>(stores.Catalog);
             builder.Services.AddSingleton<ISagaTimelineStore>(stores.Timeline);
@@ -526,6 +576,12 @@ public class CqrsAdminDashboardTests {
         public FakeDeadLetters DeadLetters { get; } = new();
 
         public FakeDeferred Deferred { get; } = new();
+
+        public FakeInbox Inbox { get; } = new();
+
+        public FakeScheduler Scheduler { get; } = new();
+
+        public FakeJobs Jobs { get; } = new();
 
         public FakeSagas Sagas { get; } = new();
 
@@ -596,6 +652,50 @@ public class CqrsAdminDashboardTests {
 
         public Task<AdminOperationResult> RescheduleAsync(string actor, string key, DateTimeOffset dueUtc, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AdminOperationResult(key, true));
+    }
+
+    private sealed class FakeInbox : IInboxAdminStore {
+        public AdminMessageFilter? LastFilter { get; private set; }
+
+        public string? LastTenant { get; private set; }
+
+        public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+            LastFilter = filter;
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>([Row("inbox-1", "inbox", "processed")]);
+        }
+
+        public Task<AdminMessageDetails?> GetAsync(string messageId, string? tenantId = null, CancellationToken cancellationToken = default) {
+            LastTenant = tenantId;
+            return Task.FromResult<AdminMessageDetails?>(new AdminMessageDetails(Row(messageId, "inbox", "processed"), null));
+        }
+    }
+
+    private sealed class FakeScheduler : ISchedulerAdminStore {
+        public AdminMessageFilter? LastFilter { get; private set; }
+
+        public string? LastTenant { get; private set; }
+
+        public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+            LastFilter = filter;
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>([Row("sched-1", "scheduler", "scheduled")]);
+        }
+
+        public Task<AdminMessageDetails?> GetAsync(string key, string? tenantId = null, CancellationToken cancellationToken = default) {
+            LastTenant = tenantId;
+            return Task.FromResult<AdminMessageDetails?>(new AdminMessageDetails(Row(key, "scheduler", "scheduled"), "scheduled payload"));
+        }
+    }
+
+    private sealed class FakeJobs : IJobAdminStore {
+        public AdminMessageFilter? LastFilter { get; private set; }
+
+        public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+            LastFilter = filter;
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>([Row("job-1", "jobs", "queued")]);
+        }
+
+        public Task<AdminMessageDetails?> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<AdminMessageDetails?>(new AdminMessageDetails(Row(jobId, "jobs", "queued"), "job payload"));
     }
 
     private sealed class FakeSagas : ISagaAdminStore {

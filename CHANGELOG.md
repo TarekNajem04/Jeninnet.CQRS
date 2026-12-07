@@ -51,6 +51,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Optional AES-GCM payload encryption and key rotation (`Jeninnet.CQRS.Encryption`) with a serializer wrapper, static key ring, tamper/unknown-key failures, and claim-check/outbox coverage.
 - Deterministic transport fault injection (`FaultInjectingTransport`, `FaultInjectionPlan`) with drop, duplicate, delay, reorder, and fail-ack actions plus inbox/outbox recipes.
 - Opt-in batch consumers (`IMessageBatchTransportHandler`, `BatchReceiveOptions`, `TransportBatchResult`) with bounded in-memory and Kafka delivery, per-message outcomes, and shared contract tests.
+- Operations dashboard completeness: read-only inbox, scheduler, and jobs admin stores/views, store-status reporting, and EF projections over the existing durable tables.
 
 ### Fixed
 

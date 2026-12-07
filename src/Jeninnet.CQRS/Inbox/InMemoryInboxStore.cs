@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Inbox;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace Jeninnet.CQRS.Inbox;
 /// EF Core store is the restart-safe replacement.
 /// </summary>
 /// <param name="clock">The clock used for pending-row expiry; defaults to <see cref="TimeProvider.System"/>.</param>
-public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore {
+public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore, IInboxAdminStore {
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Lock _sync = new();
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -107,6 +109,35 @@ public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+        Guard.NotNull(filter);
+
+        lock(_sync) {
+            var rows = _entries.Values
+                .Where(entry => MatchesAdminFilter(entry, filter))
+                .OrderByDescending(static entry => entry.ProcessedAtUtc ?? entry.ReceivedAtUtc)
+                .Skip(Math.Max(filter.Offset, 0))
+                .Take(Math.Min(Math.Max(filter.Limit, 1), 1000))
+                .Select(static entry => ToAdminSummary(entry))
+                .ToList();
+
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>(rows);
+        }
+    }
+
+    /// <inheritdoc />
+    Task<AdminMessageDetails?> IInboxAdminStore.GetAsync(string messageId, string? tenantId, CancellationToken cancellationToken) {
+        Guard.NotNullOrWhiteSpace(messageId);
+
+        lock(_sync) {
+            return Task.FromResult(
+                _entries.TryGetValue(Key(messageId, tenantId), out var entry)
+                    ? new AdminMessageDetails(ToAdminSummary(entry), null)
+                    : null);
+        }
+    }
+
+    /// <inheritdoc />
     public Task<int> PruneAsync(
         DateTimeOffset processedBeforeUtc,
         DateTimeOffset pendingBeforeUtc,
@@ -130,6 +161,41 @@ public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore
 
     private static string Key(string messageId, string? tenantId) =>
         $"{tenantId ?? string.Empty}:{messageId}";
+
+    private static bool MatchesAdminFilter(Entry entry, AdminMessageFilter filter) {
+        if(!string.IsNullOrWhiteSpace(filter.TenantId) &&
+           !string.Equals(entry.TenantId, filter.TenantId, StringComparison.Ordinal)) {
+            return false;
+        }
+
+        if(filter.NewerThanUtc is { } newer && entry.ReceivedAtUtc < newer) {
+            return false;
+        }
+
+        if(filter.OlderThanUtc is { } older && entry.ReceivedAtUtc > older) {
+            return false;
+        }
+
+        var status = filter.Status;
+        if(string.IsNullOrWhiteSpace(status)) {
+            return true;
+        }
+
+        var expected = status!;
+
+        return entry.ProcessedAtUtc is not null
+            ? expected.Equals("processed", StringComparison.OrdinalIgnoreCase)
+            : expected.Equals("pending", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static AdminMessageSummary ToAdminSummary(Entry entry) =>
+        new(
+            entry.MessageId,
+            "inbox",
+            "inbound",
+            string.IsNullOrEmpty(entry.TenantId) ? null : entry.TenantId,
+            entry.ProcessedAtUtc is not null ? "processed" : "pending",
+            entry.ProcessedAtUtc ?? entry.ReceivedAtUtc);
 
     private sealed class Entry {
         internal string MessageId { get; init; } = string.Empty;

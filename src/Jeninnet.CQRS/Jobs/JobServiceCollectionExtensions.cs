@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Jobs;
 
 /// <summary>Registration for the job queue, worker, handlers, metrics, and retention pruner.</summary>
@@ -32,6 +34,7 @@ public static class JobServiceCollectionExtensions {
 
         services.TryAddSingleton<InMemoryJobStore>();
         services.TryAddSingleton<IJobStore>(static provider => provider.GetRequiredService<InMemoryJobStore>());
+        services.TryAddSingleton<IJobAdminStore>(static provider => provider.GetRequiredService<InMemoryJobStore>());
         services.TryAddSingleton<JobHandlerRegistry>();
         services.TryAddSingleton<JobMetrics>();
         services.TryAddSingleton<IJobQueue, JobQueue>();

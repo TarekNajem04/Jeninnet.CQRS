@@ -189,6 +189,131 @@ public class AdminStoreTests {
     }
 
     [TestMethod]
+    public async Task Inbox_Admin_ListsStatusesAndReadsOneRowAsync() {
+        var file = NewDbFile();
+        try {
+            await using var provider = await BuildHostAsync(file).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            var cancellationToken = TestContext!.CancellationToken;
+            var store = provider.GetRequiredService<IInboxStore>();
+
+            await store.TryBeginAsync(new InboxMessage("inbox-1", now, null, "acme"), cancellationToken).ConfigureAwait(false);
+            await store.CompleteAsync("inbox-1", "acme", "hash-1", now, cancellationToken).ConfigureAwait(false);
+            await store.TryBeginAsync(new InboxMessage("inbox-2", now, null, "acme"), cancellationToken).ConfigureAwait(false);
+
+            var admin = provider.GetRequiredService<IInboxAdminStore>();
+            var processed = await admin.ListAsync(
+                new AdminMessageFilter { TenantId = "acme", Status = "processed", Limit = 10 },
+                cancellationToken).ConfigureAwait(false);
+            var pending = await admin.ListAsync(
+                new AdminMessageFilter { TenantId = "acme", Status = "pending", Limit = 10 },
+                cancellationToken).ConfigureAwait(false);
+            var details = await admin.GetAsync("inbox-1", "acme", cancellationToken).ConfigureAwait(false);
+
+            MSTestAssertions.That(() => processed.Should().HaveCount(1));
+            MSTestAssertions.That(() => processed[0].Key.Should().Be("inbox-1"));
+            MSTestAssertions.That(() => processed[0].Store.Should().Be("inbox"));
+            MSTestAssertions.That(() => processed[0].Status.Should().Be("processed"));
+            MSTestAssertions.That(() => pending.Should().HaveCount(1));
+            MSTestAssertions.That(() => pending[0].Key.Should().Be("inbox-2"));
+            MSTestAssertions.That(() => details.Should().NotBeNull());
+            MSTestAssertions.That(() => details!.Payload.Should().BeNull());
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    [TestMethod]
+    public async Task Scheduler_Admin_ListsAndReadsOneScheduleAsync() {
+        var file = NewDbFile();
+        try {
+            await using var provider = await BuildHostAsync(file).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            var cancellationToken = TestContext!.CancellationToken;
+            var store = provider.GetRequiredService<ISchedulerStore>();
+            var message = new ScheduledMessage(
+                "sched-1",
+                typeof(AdminPing).AssemblyQualifiedName ?? nameof(AdminPing),
+                "application/json",
+                Encoding.UTF8.GetBytes("{\"value\":\"scheduled payload\"}"),
+                ScheduledMessageKind.OneShot,
+                now.AddHours(1),
+                now,
+                CronExpression: null,
+                TimeZoneId: null,
+                Attempts: 0,
+                Version: 0,
+                TenantId: "acme");
+            var added = await store.TryAddAsync(message, cancellationToken).ConfigureAwait(false);
+            MSTestAssertions.That(() => added.Should().BeTrue());
+
+            var admin = provider.GetRequiredService<ISchedulerAdminStore>();
+            var listed = await admin.ListAsync(
+                new AdminMessageFilter {
+                    TenantId = "acme",
+                    MessageType = "AdminPing",
+                    Status = "scheduled",
+                    Limit = 10,
+                },
+                cancellationToken).ConfigureAwait(false);
+            var details = await admin.GetAsync("sched-1", "acme", cancellationToken).ConfigureAwait(false);
+
+            MSTestAssertions.That(() => listed.Should().HaveCount(1));
+            MSTestAssertions.That(() => listed[0].Store.Should().Be("scheduler"));
+            MSTestAssertions.That(() => listed[0].Status.Should().Be("scheduled"));
+            MSTestAssertions.That(() => listed[0].MessageType.Should().Contain(nameof(AdminPing)));
+            MSTestAssertions.That(() => details.Should().NotBeNull());
+            MSTestAssertions.That(() => details!.Payload.Should().Contain("scheduled payload"));
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    [TestMethod]
+    public async Task Jobs_Admin_ListsAndReadsOneJobAsync() {
+        var file = NewDbFile();
+        try {
+            await using var provider = await BuildHostAsync(file).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            var cancellationToken = TestContext!.CancellationToken;
+            var store = provider.GetRequiredService<IJobStore>();
+            var created = await store.CreateAsync(new JobRecord {
+                JobId = "job-1",
+                JobType = typeof(AdminPing).AssemblyQualifiedName ?? nameof(AdminPing),
+                Payload = Encoding.UTF8.GetBytes("{\"value\":\"job payload\"}"),
+                TenantId = "acme",
+                Status = JobStatus.Queued,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                NextAttemptUtc = now,
+                MaxAttempts = 3,
+            }, cancellationToken).ConfigureAwait(false);
+
+            var admin = provider.GetRequiredService<IJobAdminStore>();
+            var listed = await admin.ListAsync(
+                new AdminMessageFilter {
+                    TenantId = "acme",
+                    MessageType = "AdminPing",
+                    Status = "queued",
+                    Limit = 10,
+                },
+                cancellationToken).ConfigureAwait(false);
+            var details = await admin.GetAsync(created.JobId, cancellationToken).ConfigureAwait(false);
+
+            MSTestAssertions.That(() => listed.Should().HaveCount(1));
+            MSTestAssertions.That(() => listed[0].Store.Should().Be("jobs"));
+            MSTestAssertions.That(() => listed[0].Status.Should().Be("queued"));
+            MSTestAssertions.That(() => details.Should().NotBeNull());
+            MSTestAssertions.That(() => details!.Payload.Should().Contain("job payload"));
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    [TestMethod]
     public async Task Encrypted_Outbox_RoundTrips_PayloadAsync() {
         var file = NewDbFile();
         try {
@@ -234,6 +359,9 @@ public class AdminStoreTests {
         services.AddTransient<ICommandHandler<AdminPing>, AdminPingHandler>();
         services.AddCqrsEfNotificationOutbox(builder => builder.UseSqlite($"Data Source={file}"));
         services.AddCqrsEfDeferredDelivery(builder => builder.UseSqlite($"Data Source={file}"));
+        services.AddCqrsEfInbox();
+        services.AddCqrsEfScheduler();
+        services.AddCqrsEfJobs();
         services.AddCqrsEfAdministration();
 
         if(keys is not null) {

@@ -5,6 +5,8 @@
 // Licensed under the MIT License.
 //
 
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Extensions;
 
 /// <summary>
@@ -42,6 +44,7 @@ public static partial class ServiceCollectionExtensions {
         services.TryAddSingleton<InboxMetrics>();
         services.TryAddSingleton<InMemoryInboxStore>();
         services.TryAddSingleton<IInboxStore>(static provider => provider.GetRequiredService<InMemoryInboxStore>());
+        services.TryAddSingleton<IInboxAdminStore>(static provider => provider.GetRequiredService<InMemoryInboxStore>());
         services.AddReceiveMiddleware<InboxReceiveMiddleware>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, InboxPruningService>());
 

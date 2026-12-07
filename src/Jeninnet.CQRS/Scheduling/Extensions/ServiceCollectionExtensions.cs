@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Extensions;
 
 /// <summary>Registration for the persistent message scheduler.</summary>
@@ -33,7 +35,9 @@ public static partial class ServiceCollectionExtensions {
             services.Configure(configure);
         }
 
-        services.TryAddSingleton<Scheduling.ISchedulerStore, Scheduling.InMemorySchedulerStore>();
+        services.TryAddSingleton<Scheduling.InMemorySchedulerStore>();
+        services.TryAddSingleton<Scheduling.ISchedulerStore>(static provider => provider.GetRequiredService<Scheduling.InMemorySchedulerStore>());
+        services.TryAddSingleton<ISchedulerAdminStore>(static provider => provider.GetRequiredService<Scheduling.InMemorySchedulerStore>());
         services.TryAddSingleton<Scheduling.IMessageScheduler, Scheduling.MessageScheduler>();
         services.TryAddSingleton<Scheduling.SchedulerMetrics>();
         services.TryAddSingleton<Scheduling.SchedulerWorker>();

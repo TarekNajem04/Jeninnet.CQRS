@@ -107,25 +107,40 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
             var cancellationToken = context.RequestAborted;
 
             var outbox = services.GetService<IOutboxAdminStore>();
-            IReadOnlyList<CqrsAdminSummary> outboxRows = outbox is null
-                ? []
+            var outboxRows = outbox is null
+                ? new List<CqrsAdminSummary>()
                 : (await outbox.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
 
             var deadLetters = services.GetService<IDeadLetterAdminStore>();
-            IReadOnlyList<CqrsAdminSummary> deadLetterRows = deadLetters is null
-                ? []
+            var deadLetterRows = deadLetters is null
+                ? new List<CqrsAdminSummary>()
                 : (await deadLetters.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
 
             var deferred = services.GetService<IDeferredAdminStore>();
-            IReadOnlyList<CqrsAdminSummary> deferredRows = deferred is null
-                ? []
+            var deferredRows = deferred is null
+                ? new List<CqrsAdminSummary>()
                 : (await deferred.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+
+            var inbox = services.GetService<IInboxAdminStore>();
+            var inboxRows = inbox is null
+                ? new List<CqrsAdminSummary>()
+                : (await inbox.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+
+            var scheduler = services.GetService<ISchedulerAdminStore>();
+            var schedulerRows = scheduler is null
+                ? new List<CqrsAdminSummary>()
+                : (await scheduler.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+
+            var jobs = services.GetService<IJobAdminStore>();
+            var jobRows = jobs is null
+                ? new List<CqrsAdminSummary>()
+                : (await jobs.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
 
             var stuckOnly = IsTrue(context.Request.Query["stuck"]);
             var sagaFilter = stuckOnly ? filter with { Limit = 1000, Offset = 0 } : filter;
             var sagas = services.GetService<ISagaAdminStore>();
-            IReadOnlyList<CqrsAdminSummary> sagaRows = sagas is null
-                ? []
+            var sagaRows = sagas is null
+                ? new List<CqrsAdminSummary>()
                 : (await sagas.ListAsync(sagaFilter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
 
             if(stuckOnly) {
@@ -141,7 +156,19 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 outboxRows,
                 deadLetterRows,
                 deferredRows,
+                inboxRows,
+                schedulerRows,
+                jobRows,
                 sagaRows,
+                [
+                    new CqrsAdminStoreStatus("outbox", outbox is not null, outboxRows.Count),
+                    new CqrsAdminStoreStatus("dead-letter", deadLetters is not null, deadLetterRows.Count),
+                    new CqrsAdminStoreStatus("deferred", deferred is not null, deferredRows.Count),
+                    new CqrsAdminStoreStatus("inbox", inbox is not null, inboxRows.Count),
+                    new CqrsAdminStoreStatus("scheduler", scheduler is not null, schedulerRows.Count),
+                    new CqrsAdminStoreStatus("jobs", jobs is not null, jobRows.Count),
+                    new CqrsAdminStoreStatus("saga", sagas is not null, sagaRows.Count),
+                ],
                 new CqrsAdminFilterView(
                     filter.TenantId,
                     filter.MessageType,
@@ -184,6 +211,42 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
             }
 
             var details = await store.GetAsync(key, context.RequestAborted).ConfigureAwait(false);
+            return details is null
+                ? Results.NotFound()
+                : Results.Json(Project(details, includePayload, options));
+        });
+
+        group.MapGet("/api/inbox/{**id}", async (HttpContext context, string id, string? tenant = null, bool includePayload = false) => {
+            var store = context.RequestServices.GetService<IInboxAdminStore>();
+            if(store is null) {
+                return StoreNotRegistered("inbox");
+            }
+
+            var details = await store.GetAsync(id, tenant, context.RequestAborted).ConfigureAwait(false);
+            return details is null
+                ? Results.NotFound()
+                : Results.Json(Project(details, includePayload, options));
+        });
+
+        group.MapGet("/api/scheduler/{**key}", async (HttpContext context, string key, string? tenant = null, bool includePayload = false) => {
+            var store = context.RequestServices.GetService<ISchedulerAdminStore>();
+            if(store is null) {
+                return StoreNotRegistered("scheduler");
+            }
+
+            var details = await store.GetAsync(key, tenant, context.RequestAborted).ConfigureAwait(false);
+            return details is null
+                ? Results.NotFound()
+                : Results.Json(Project(details, includePayload, options));
+        });
+
+        group.MapGet("/api/jobs/{**id}", async (HttpContext context, string id, bool includePayload = false) => {
+            var store = context.RequestServices.GetService<IJobAdminStore>();
+            if(store is null) {
+                return StoreNotRegistered("jobs");
+            }
+
+            var details = await store.GetAsync(id, context.RequestAborted).ConfigureAwait(false);
             return details is null
                 ? Results.NotFound()
                 : Results.Json(Project(details, includePayload, options));
@@ -504,8 +567,17 @@ internal sealed record CqrsAdminSnapshot(
     IReadOnlyList<CqrsAdminSummary> Outbox,
     IReadOnlyList<CqrsAdminSummary> DeadLetters,
     IReadOnlyList<CqrsAdminSummary> Deferred,
+    IReadOnlyList<CqrsAdminSummary> Inbox,
+    IReadOnlyList<CqrsAdminSummary> Scheduler,
+    IReadOnlyList<CqrsAdminSummary> Jobs,
     IReadOnlyList<CqrsAdminSummary> Sagas,
+    IReadOnlyList<CqrsAdminStoreStatus> Stores,
     CqrsAdminFilterView Filters);
+
+internal sealed record CqrsAdminStoreStatus(
+    string Store,
+    bool Registered,
+    int Rows);
 
 internal sealed record CqrsAdminFilterView(
     string? TenantId,
@@ -601,9 +673,13 @@ internal static class CqrsAdminPage {
             <input id="stuck" type="checkbox" /><label for="stuck">Stuck only</label>
             <button onclick="refresh()">Refresh</button>
           </div>
+          <section><h2>Store status</h2><table><thead><tr><th>Store</th><th>Registered</th><th>Rows (filtered)</th></tr></thead><tbody id="stores"></tbody></table></section>
           <section><h2>Outbox</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Timestamp</th></tr></thead><tbody id="outbox"></tbody></table></section>
           <section><h2>Dead letters</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Attempts</th><th>Error</th></tr></thead><tbody id="deadLetters"></tbody></table></section>
           <section><h2>Deferred</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th></tr></thead><tbody id="deferred"></tbody></table></section>
+          <section><h2>Inbox</h2><table><thead><tr><th>Key</th><th>Status</th><th>Tenant</th><th>Timestamp</th></tr></thead><tbody id="inbox"></tbody></table></section>
+          <section><h2>Scheduler</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Next run</th></tr></thead><tbody id="scheduler"></tbody></table></section>
+          <section><h2>Jobs</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Error</th></tr></thead><tbody id="jobs"></tbody></table></section>
           <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th><th>Timeline</th></tr></thead><tbody id="sagas"></tbody></table></section>
           <section id="timelinePanel" hidden>
             <h2>Timeline: <span id="timelineTitle"></span> <button type="button" onclick="document.getElementById('timelinePanel').hidden = true">Close</button></h2>
@@ -692,9 +768,13 @@ internal static class CqrsAdminPage {
               const response = await fetch(base() + 'api/snapshot?' + params.toString());
               if (!response.ok) return;
               const data = await response.json();
+              fill('stores', data.stores, x => [x.store, x.registered ? 'registered' : 'not registered', x.rows]);
               fill('outbox', data.outbox, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.timestampUtc]);
               fill('deadLetters', data.deadLetters, x => [x.key, x.messageType, x.status, x.attempts, x.errorMessage]);
               fill('deferred', data.deferred, x => [x.key, x.messageType, x.status, x.tenantId, x.timestampUtc]);
+              fill('inbox', data.inbox, x => [x.key, x.status, x.tenantId, x.timestampUtc]);
+              fill('scheduler', data.scheduler, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.timestampUtc]);
+              fill('jobs', data.jobs, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.errorMessage]);
               document.getElementById('sagas').innerHTML = data.sagas.map(sagaRow).join('');
             }
             function base() {
@@ -703,6 +783,13 @@ internal static class CqrsAdminPage {
             refresh();
             setInterval(refresh, 5000);
           </script>
+          <p class="muted">
+            Guides:
+            <a href="https://tareknajem04.github.io/Jeninnet.CQRS/guides/operations.html">operations</a> ·
+            <a href="https://tareknajem04.github.io/Jeninnet.CQRS/guides/outbox-inbox.html">outbox and inbox</a> ·
+            <a href="https://tareknajem04.github.io/Jeninnet.CQRS/guides/deferred-scheduling.html">scheduler</a> ·
+            <a href="https://tareknajem04.github.io/Jeninnet.CQRS/guides/runbooks.html">runbooks</a>
+          </p>
         </body>
         </html>
         """;

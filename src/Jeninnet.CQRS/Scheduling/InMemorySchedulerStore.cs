@@ -4,11 +4,13 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Scheduling;
 
 /// <summary>In-memory scheduler store. Rows live only as long as the process; use the EF store for restart safety.</summary>
 /// <param name="tenant">The ambient tenant; scopes caller-supplied schedule keys per tenant.</param>
-public sealed class InMemorySchedulerStore(ITenantContext? tenant = null) : ISchedulerStore {
+public sealed class InMemorySchedulerStore(ITenantContext? tenant = null) : ISchedulerStore, ISchedulerAdminStore {
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly ITenantContext? _tenant = tenant;
@@ -151,6 +153,45 @@ public sealed class InMemorySchedulerStore(ITenantContext? tenant = null) : ISch
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+        Guard.NotNull(filter);
+        var now = DateTimeOffset.UtcNow;
+        var tenantId = string.IsNullOrWhiteSpace(filter.TenantId) ? _tenant?.Current : filter.TenantId;
+
+        lock(_sync) {
+            var rows = _entries.Values
+                .Where(entry => MatchesAdminFilter(entry, filter, tenantId, now))
+                .OrderBy(static entry => entry.Message.NextRunUtc)
+                .ThenBy(static entry => entry.Message.Key, StringComparer.Ordinal)
+                .Skip(Math.Max(filter.Offset, 0))
+                .Take(Math.Min(Math.Max(filter.Limit, 1), 1000))
+                .Select(entry => ToAdminSummary(entry.Message, entry.LeaseOwner, entry.LeaseExpiresAtUtc, now))
+                .ToList();
+
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>(rows);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<AdminMessageDetails?> GetAsync(string key, string? tenantId = null, CancellationToken cancellationToken = default) {
+        Guard.NotNullOrWhiteSpace(key);
+        var now = DateTimeOffset.UtcNow;
+        var resolvedTenant = string.IsNullOrWhiteSpace(tenantId) ? _tenant?.Current : tenantId;
+
+        lock(_sync) {
+            var entry = _entries.Values.FirstOrDefault(candidate =>
+                string.Equals(candidate.Message.Key, key, StringComparison.Ordinal) &&
+                (string.IsNullOrEmpty(resolvedTenant) || string.Equals(candidate.Message.TenantId, resolvedTenant, StringComparison.Ordinal)));
+
+            return Task.FromResult(entry is null
+                ? null
+                : new AdminMessageDetails(
+                    ToAdminSummary(entry.Message, entry.LeaseOwner, entry.LeaseExpiresAtUtc, now),
+                    Encoding.UTF8.GetString(entry.Message.Payload)));
+        }
+    }
+
+    /// <inheritdoc />
     public Task<long> CountDueAsync(DateTimeOffset now, CancellationToken cancellationToken = default) {
         lock(_sync) {
             var current = _tenant?.Current;
@@ -163,6 +204,70 @@ public sealed class InMemorySchedulerStore(ITenantContext? tenant = null) : ISch
 
     private string ScopedKey(string key) =>
         _tenant?.Current is { Length: > 0 } currentTenant ? $"{currentTenant}:{key}" : key;
+
+    private static bool MatchesAdminFilter(Entry entry, AdminMessageFilter filter, string? tenantId, DateTimeOffset now) {
+        if(!string.IsNullOrWhiteSpace(tenantId) &&
+           !string.Equals(entry.Message.TenantId, tenantId, StringComparison.Ordinal)) {
+            return false;
+        }
+
+        if(!string.IsNullOrWhiteSpace(filter.MessageType) &&
+           entry.Message.MessageType.IndexOf(filter.MessageType, StringComparison.OrdinalIgnoreCase) < 0) {
+            return false;
+        }
+
+        if(filter.NewerThanUtc is { } newer && entry.Message.NextRunUtc < newer) {
+            return false;
+        }
+
+        if(filter.OlderThanUtc is { } older && entry.Message.NextRunUtc > older) {
+            return false;
+        }
+
+        if(string.IsNullOrWhiteSpace(filter.Status)) {
+            return true;
+        }
+
+        var status = StatusOf(entry, now);
+
+        return status.Equals(filter.Status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static AdminMessageSummary ToAdminSummary(
+        ScheduledMessage message,
+        string? leaseOwner,
+        DateTimeOffset? leaseExpiresAtUtc,
+        DateTimeOffset now) =>
+        new(
+            message.Key,
+            "scheduler",
+            SimplifyTypeName(message.MessageType),
+            string.IsNullOrEmpty(message.TenantId) ? null : message.TenantId,
+            StatusOf(leaseOwner, leaseExpiresAtUtc, message.NextRunUtc, now),
+            message.NextRunUtc,
+            message.Attempts);
+
+    private static string StatusOf(Entry entry, DateTimeOffset now) =>
+        StatusOf(entry.LeaseOwner, entry.LeaseExpiresAtUtc, entry.Message.NextRunUtc, now);
+
+    private static string StatusOf(string? leaseOwner, DateTimeOffset? leaseExpiresAtUtc, DateTimeOffset nextRunUtc, DateTimeOffset now) =>
+        leaseOwner is not null && leaseExpiresAtUtc is { } expiry && expiry > now
+            ? "leased"
+            : nextRunUtc <= now
+                ? "due"
+                : "scheduled";
+
+    private static string SimplifyTypeName(string typeName) {
+        if(string.IsNullOrWhiteSpace(typeName)) {
+            return string.Empty;
+        }
+
+        var comma = typeName.IndexOf(',');
+        var simple = comma >= 0 ? typeName.Substring(0, comma) : typeName;
+        var dot = simple.LastIndexOf('.');
+
+        return dot >= 0 ? simple.Substring(dot + 1) : simple;
+    }
 
     private static void ValidateLease(string owner, int batchSize, TimeSpan leaseDuration) {
         Guard.NotNullOrWhiteSpace(owner);

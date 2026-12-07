@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Administration;
+
 namespace Jeninnet.CQRS.Jobs;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace Jeninnet.CQRS.Jobs;
 /// Every operation copies the row, so callers cannot mutate persisted state.
 /// </summary>
 /// <param name="clock">Stamps progress and lease updates; defaults to the system clock.</param>
-public sealed class InMemoryJobStore(TimeProvider? clock = null) : IJobStore {
+public sealed class InMemoryJobStore(TimeProvider? clock = null) : IJobStore, IJobAdminStore {
     private readonly Lock _sync = new();
     private readonly Dictionary<string, JobRecord> _rows = new(StringComparer.Ordinal);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -278,10 +280,95 @@ public sealed class InMemoryJobStore(TimeProvider? clock = null) : IJobStore {
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
+        Guard.NotNull(filter);
+
+        JobStatus? status = null;
+        if(!string.IsNullOrWhiteSpace(filter.Status)) {
+            if(!Enum.TryParse<JobStatus>(filter.Status, ignoreCase: true, out var parsed)) {
+                return Task.FromResult<IReadOnlyList<AdminMessageSummary>>([]);
+            }
+
+            status = parsed;
+        }
+
+        lock(_sync) {
+            var rows = _rows.Values
+                .Where(record => MatchesAdminFilter(record, filter, status))
+                .OrderByDescending(static record => record.UpdatedAtUtc)
+                .Skip(Math.Max(filter.Offset, 0))
+                .Take(Math.Min(Math.Max(filter.Limit, 1), 1000))
+                .Select(static record => ToAdminSummary(record))
+                .ToList();
+
+            return Task.FromResult<IReadOnlyList<AdminMessageSummary>>(rows);
+        }
+    }
+
+    /// <inheritdoc />
+    async Task<AdminMessageDetails?> IJobAdminStore.GetAsync(string jobId, CancellationToken cancellationToken) {
+        var record = await GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+
+        return record is null
+            ? null
+            : new AdminMessageDetails(ToAdminSummary(record), Encoding.UTF8.GetString(record.Payload));
+    }
+
+    /// <inheritdoc />
     public Task<long> CountAsync(JobStatus status, CancellationToken cancellationToken = default) {
         lock(_sync) {
             return Task.FromResult(_rows.Values.LongCount(record => record.Status == status));
         }
+    }
+
+    private static bool MatchesAdminFilter(JobRecord record, AdminMessageFilter filter, JobStatus? status) {
+        if(!string.IsNullOrWhiteSpace(filter.TenantId) &&
+           !string.Equals(record.TenantId, filter.TenantId, StringComparison.Ordinal)) {
+            return false;
+        }
+
+        if(!string.IsNullOrWhiteSpace(filter.MessageType) &&
+           record.JobType.IndexOf(filter.MessageType, StringComparison.OrdinalIgnoreCase) < 0) {
+            return false;
+        }
+
+        if(status is { } expected && record.Status != expected) {
+            return false;
+        }
+
+        if(filter.NewerThanUtc is { } newer && record.UpdatedAtUtc < newer) {
+            return false;
+        }
+
+        if(filter.OlderThanUtc is { } older && record.UpdatedAtUtc > older) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static AdminMessageSummary ToAdminSummary(JobRecord record) =>
+        new(
+            record.JobId,
+            "jobs",
+            SimplifyTypeName(record.JobType),
+            string.IsNullOrEmpty(record.TenantId) ? null : record.TenantId,
+            record.Status.ToString().ToLowerInvariant(),
+            record.UpdatedAtUtc,
+            record.Attempts,
+            record.LastErrorType,
+            record.LastErrorMessage);
+
+    private static string SimplifyTypeName(string typeName) {
+        if(string.IsNullOrWhiteSpace(typeName)) {
+            return string.Empty;
+        }
+
+        var comma = typeName.IndexOf(',');
+        var simple = comma >= 0 ? typeName.Substring(0, comma) : typeName;
+        var dot = simple.LastIndexOf('.');
+
+        return dot >= 0 ? simple.Substring(dot + 1) : simple;
     }
 
     private static void Validate(JobRecord record) {
