@@ -104,6 +104,9 @@ test-infrastructure maintenance; post-release development is tracked under `[Unr
   versionless under central package management.
 - Verified every GitHub Actions reference against its upstream release; no workflow change was
   required.
+- The standard multi-runtime set is now defined once as `RuntimeTargetFrameworks` in
+  `Directory.Build.props`; standard projects use the property, exceptions keep explicit TFMs, and
+  the TFM matrix gate rejects hardcoded duplicates.
 
 ### Framework support
 

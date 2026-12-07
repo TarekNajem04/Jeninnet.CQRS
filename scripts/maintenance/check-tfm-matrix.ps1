@@ -43,6 +43,18 @@ $expected = @{
   'Jeninnet.CQRS.Transport.SqlServer' = 'netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.Validation' = 'net10.0;net11.0'
 }
+$buildPropsPath = Join-Path $root 'Directory.Build.props'
+$buildPropsText = Get-Content $buildPropsPath -Raw
+if ($buildPropsText -notmatch '<RuntimeTargetFrameworks>([^<]+)</RuntimeTargetFrameworks>') {
+  Write-Error "Directory.Build.props must define RuntimeTargetFrameworks."
+  exit 1
+}
+$runtimeTargetFrameworks = $Matches[1].Trim()
+if ($buildPropsText -notmatch [regex]::Escape('<TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>')) {
+  Write-Error 'The global TargetFrameworks default must use $(RuntimeTargetFrameworks).'
+  exit 1
+}
+
 $fail = @()
 $seen = @()
 foreach ($dir in Get-ChildItem (Join-Path $root 'src') -Directory | Sort-Object Name) {
@@ -52,6 +64,9 @@ foreach ($dir in Get-ChildItem (Join-Path $root 'src') -Directory | Sort-Object 
   if ($text -match '<IsPackable>\s*false\s*</IsPackable>') { continue }
   $name = $dir.Name
   $seen += $name
+  if ($text -match [regex]::Escape("<TargetFrameworks>$runtimeTargetFrameworks</TargetFrameworks>")) {
+    $fail += "Project $name hardcodes the standard runtime set; use the RuntimeTargetFrameworks property."
+  }
   $tfms = ((dotnet msbuild $csproj -getProperty:TargetFrameworks -nologo 2>$null) | Out-String).Trim()
   $tfm = ((dotnet msbuild $csproj -getProperty:TargetFramework -nologo 2>$null) | Out-String).Trim()
   $actual = if ($tfms) { $tfms } else { $tfm }

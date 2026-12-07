@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <Description>Entity Framework Core persistence for Jeninnet CQRS sagas.</Description>
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
     </PropertyGroup>
 
     <ItemGroup>

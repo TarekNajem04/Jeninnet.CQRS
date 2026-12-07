@@ -3,7 +3,7 @@
     <PropertyGroup>
         <Description>SignalR transport for the Jeninnet CQRS pipeline with automatic reconnection.</Description>
         <DisableGlobalFramework>true</DisableGlobalFramework>
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
         <UseCqrsGuard>true</UseCqrsGuard>
         <UseCqrsNetStandardAttributes>true</UseCqrsNetStandardAttributes>
     </PropertyGroup>

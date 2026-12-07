@@ -4,7 +4,7 @@
         <Description>PostgreSQL transport for the Jeninnet CQRS pipeline.</Description>
         <DisableGlobalFramework>true</DisableGlobalFramework>
         <!-- Npgsql 11 ships a net10.0 asset; net11 consumes the same asset. -->
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
         <UseCqrsGuard>true</UseCqrsGuard>
         <UseCqrsLock>true</UseCqrsLock>
         <UseCqrsTaskWait>true</UseCqrsTaskWait>

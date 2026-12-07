@@ -5,7 +5,7 @@
         <IsTestProject>true</IsTestProject>
         <!-- The EF Core store under test is net11-only; so is this project. -->
         <DisableGlobalFramework>true</DisableGlobalFramework>
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
     </PropertyGroup>
 
     <ItemGroup>

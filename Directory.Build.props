@@ -1,8 +1,19 @@
 <!--Directory.Build.props-->
 <Project>
 
+    <PropertyGroup>
+        <!--
+        Single source of truth for the standard supported runtime set.
+        Projects that need the standard set use $(RuntimeTargetFrameworks); projects that need
+        fewer or extra target frameworks keep an explicit <TargetFrameworks> list and a short
+        comment explaining the exception. Update this property once per release line and then
+        run the TFM matrix gate.
+        -->
+        <RuntimeTargetFrameworks>net10.0;net11.0</RuntimeTargetFrameworks>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(DisableGlobalFramework)' != 'true'">
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
     </PropertyGroup>
 
     <PropertyGroup>

@@ -120,6 +120,11 @@ Each sample has run instructions in its own `README.md`.
 | `Jeninnet.CQRS.Generators` | `netstandard2.0` | Analyzer asset, runtime-agnostic by design. |
 | Samples | `net11.0` (`WebApi`, `AotSmoke`), `net10.0;net11.0` (Console, EndToEnd) | Demos only, never packed. |
 
+The shared multi-runtime set is defined once as `RuntimeTargetFrameworks` in `Directory.Build.props`.
+Packages that follow the standard set use `$(RuntimeTargetFrameworks)`; packages that need fewer or
+extra target frameworks keep an explicit list and explain the exception. The TFM matrix gate rejects
+a project that hardcodes the standard set instead of using the shared property.
+
 ## Quality gates
 
 - `dotnet test` runs the full suite; the coverage job enforces the configured line-coverage floor.
