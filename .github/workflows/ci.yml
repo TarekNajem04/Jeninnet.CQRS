@@ -297,7 +297,7 @@ jobs:
 
   benchmarks:
 
-    name: Benchmarks (dispatch fast set)
+    name: Benchmarks (dispatch + fast durability)
 
     runs-on: ubuntu-latest
 
@@ -335,6 +335,22 @@ jobs:
           ./scripts/benchmarks/compare.ps1
           -Baseline docs/benchmarks/baseline.linux.json
           -Current artifacts/benchmarks/current.json
+
+      - name: Run fast durability benchmarks
+        env:
+          BENCHMARK_OUTPUT: artifacts/benchmarks/durability.json
+        run: >
+          dotnet run --project tests/Benchmarks/CqrsBenchmarks
+          --configuration Release
+          --no-restore
+          -- --anyCategories FastDurability
+
+      - name: Compare fast durability against baseline (20% threshold)
+        shell: pwsh
+        run: >
+          ./scripts/benchmarks/compare.ps1
+          -Baseline docs/benchmarks/baseline.fast.json
+          -Current artifacts/benchmarks/durability.json
 
   coverage:
 

@@ -152,6 +152,7 @@
     <Project Path="src/Jeninnet.CQRS.Testing/Jeninnet.CQRS.Testing.csproj" />
   </Folder>
   <Folder Name="/Benchmarks/">
+    <Project Path="tests/Benchmarks/BrokerBenchmarks/BrokerBenchmarks.csproj" />
     <Project Path="tests/Benchmarks/CqrsBenchmarks/CqrsBenchmarks.csproj" />
   </Folder>
   <Folder Name="/badges/">

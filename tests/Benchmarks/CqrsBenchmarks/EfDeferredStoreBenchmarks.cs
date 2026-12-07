@@ -57,11 +57,4 @@ public class EfDeferredStoreBenchmarks {
     }
 
     public sealed record Ping(string Name) : ICommand;
-
-    private sealed class BenchDbContextFactory(DbContextOptions<IdempotencyDbContext> options) : IDbContextFactory<IdempotencyDbContext> {
-        public IdempotencyDbContext CreateDbContext() => new(options);
-
-        public Task<IdempotencyDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateDbContext());
-    }
 }

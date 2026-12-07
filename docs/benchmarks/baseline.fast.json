@@ -1,0 +1,27 @@
+{
+  "environment": "Microsoft Windows 10.0.26300",
+  "framework": ".NET 11.0.0",
+  "generatedAtUtc": "2026-12-07T18:18:23.6463607+00:00",
+  "benchmarks": {
+    "Jeninnet.CQRS.Benchmarks.EndpointMetadataBenchmarks.FindConfigured": {
+      "medianNanoseconds": 11.543725430965424,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 0
+    },
+    "Jeninnet.CQRS.Benchmarks.EndpointMetadataBenchmarks.GetRequiredByName": {
+      "medianNanoseconds": 13.215580582618713,
+      "ratioToBaseline": 1.144828042008746,
+      "allocatedBytes": 0
+    },
+    "Jeninnet.CQRS.Benchmarks.InMemoryOutboxBenchmarks.StageAndComplete": {
+      "medianNanoseconds": 396.6382026672363,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 328
+    },
+    "Jeninnet.CQRS.Benchmarks.InMemoryOutboxBenchmarks.StageLeaseAndComplete": {
+      "medianNanoseconds": 814.5724296569824,
+      "ratioToBaseline": 2.0536913090552105,
+      "allocatedBytes": 1232
+    }
+  }
+}

@@ -4,8 +4,8 @@
 It measures runtime behavior that is too performance-sensitive to evaluate by code review alone.
 
 The project exists to answer concrete questions: does a change add allocations to dispatch, does a
-pipeline change slow handler execution, how expensive is caching or deferred-store access, and does
-an EF-backed path behave acceptably compared with its in-memory baseline?
+pipeline change slow handler execution, how expensive are outbox, deferred, idempotency, endpoint,
+or store access, and does an EF-backed path behave acceptably compared with its in-memory baseline?
 
 ## Purpose
 
@@ -17,11 +17,16 @@ query, notification, or scheduled/deferred operation.
 
 Benchmark scenarios built with BenchmarkDotNet, including areas such as:
 
-- Broker/dispatch throughput and allocations.
+- Dispatch throughput and allocations.
 - Pipeline and behavior overhead.
 - Caching paths.
-- Deferred delivery store operations (in-memory and EF Core variants).
+- Deferred delivery and outbox store operations (in-memory and EF Core variants).
+- EF Core idempotency behavior.
+- Endpoint metadata resolution.
 - Serialization and versioning-related runtime costs where applicable.
+
+The broker-dependent RabbitMQ publish suite lives in `../BrokerBenchmarks` because it must skip
+cleanly when no broker is available.
 
 The exact benchmark classes evolve with the product; new benchmarks should be added when a feature
 introduces a measurable hot path or when a regression needs a repeatable reproduction.
@@ -30,7 +35,11 @@ introduces a measurable hot path or when a regression needs a repeatable reprodu
 
 - No correctness assertions for business behavior. Those belong in test projects.
 - No production runtime code.
-- No CI pass/fail performance gate by default. Results are evidence for maintainers and reviewers.
+- No broker setup. The broker suite is a separate, environment-gated project.
+
+CI runs the dispatch and in-memory fast durability sets with the 20% allocation/ratio gate. EF
+durability and broker suites are on-demand evidence; see
+[`docs/benchmarks/README.md`](../../../docs/benchmarks/README.md).
 
 ## When To Use It
 
@@ -50,8 +59,9 @@ Run from the repository root:
 dotnet run -c Release --project tests/Benchmarks/CqrsBenchmarks/CqrsBenchmarks.csproj
 ```
 
-For focused runs, use BenchmarkDotNet filters (for example `--filter *DeferredStore*`) and prefer a
-Release build on an otherwise quiet machine.
+For focused runs, use BenchmarkDotNet filters (for example `--filter *DeferredStore*`) or categories
+(for example `--anyCategories FastDurability` or `--anyCategories Durability`), and prefer a Release
+build on an otherwise quiet machine.
 
 ## Relationships
 

@@ -1,7 +1,7 @@
 {
   "environment": "Microsoft Windows 10.0.26300",
   "framework": ".NET 11.0.0",
-  "generatedAtUtc": "2026-11-17T23:21:40.9178014+00:00",
+  "generatedAtUtc": "2026-12-07T18:18:23.6463607+00:00",
   "benchmarks": {
     "Jeninnet.CQRS.Benchmarks.CacheHitBenchmarks.CacheHit": {
       "medianNanoseconds": 58.61472487449646,
@@ -27,6 +27,46 @@
       "medianNanoseconds": 6230281.640625,
       "ratioToBaseline": 1,
       "allocatedBytes": 178794
+    },
+    "Jeninnet.CQRS.Benchmarks.EfIdempotencyBenchmarks.GetExisting": {
+      "medianNanoseconds": 270980.0048828125,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 60265
+    },
+    "Jeninnet.CQRS.Benchmarks.EfIdempotencyBenchmarks.StoreAndGet": {
+      "medianNanoseconds": 2698983.59375,
+      "ratioToBaseline": 9.96008393651479,
+      "allocatedBytes": 138841
+    },
+    "Jeninnet.CQRS.Benchmarks.EfOutboxBenchmarks.StageAndComplete": {
+      "medianNanoseconds": 4861136.71875,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 136617
+    },
+    "Jeninnet.CQRS.Benchmarks.EfOutboxBenchmarks.StageLeaseAndComplete": {
+      "medianNanoseconds": 7432208.59375,
+      "ratioToBaseline": 1.5289034280980127,
+      "allocatedBytes": 256308
+    },
+    "Jeninnet.CQRS.Benchmarks.EndpointMetadataBenchmarks.FindConfigured": {
+      "medianNanoseconds": 11.543725430965424,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 0
+    },
+    "Jeninnet.CQRS.Benchmarks.EndpointMetadataBenchmarks.GetRequiredByName": {
+      "medianNanoseconds": 13.215580582618713,
+      "ratioToBaseline": 1.144828042008746,
+      "allocatedBytes": 0
+    },
+    "Jeninnet.CQRS.Benchmarks.InMemoryOutboxBenchmarks.StageAndComplete": {
+      "medianNanoseconds": 396.6382026672363,
+      "ratioToBaseline": 1,
+      "allocatedBytes": 328
+    },
+    "Jeninnet.CQRS.Benchmarks.InMemoryOutboxBenchmarks.StageLeaseAndComplete": {
+      "medianNanoseconds": 814.5724296569824,
+      "ratioToBaseline": 2.0536913090552105,
+      "allocatedBytes": 1232
     },
     "Jeninnet.CQRS.Benchmarks.RetryBenchmarks.RetryAfterOneFailure": {
       "medianNanoseconds": 19027.61993408203,
