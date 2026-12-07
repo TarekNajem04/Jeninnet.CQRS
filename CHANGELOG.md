@@ -50,6 +50,8 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 
 ### Fixed
 
+- The TFM matrix gate now covers Google Pub/Sub, gRPC, NATS JetStream, and Redis Streams, so all
+  36 packable packages are checked.
 - Source-generated registration skips open generic types, so open generic pipeline behaviors
   no longer produce invalid generated code; register them explicitly as open generics.
 - The validation showcase now describes nested objects and collections with the correct
