@@ -43,6 +43,8 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
   compiled sample coverage for transport dispatch, compensation, timeouts, and a CAP-style
   publisher.
 - Migration analyzer diagnostics (`CQRS0010`–`CQRS0013`) with MediatR code fixes.
+- Extended migration diagnostics to NServiceBus, Rebus, and CAP (`CQRS0014`–`CQRS0022`) with
+  namespace/signature lookalike protection; all second-tier diagnostics are review-only.
 - Broad Jeninnet family sample composing Assertions, Validation, Localization, FileQuery, and CQRS.
 - W3C trace-context propagation across transport envelopes, the receive pipeline, outbox relay, deferred delivery, dead letters, recurring dispatch, and the scheduler, with durable `TraceContext` columns and a `Transport.Consume` span.
 - Deterministic AsyncAPI 3.1 export over the schema manifest and transport topology, with CLI export/check, shared headers, and drift snapshots.

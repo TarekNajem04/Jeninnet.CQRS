@@ -376,6 +376,9 @@ package. The diagnostics are `Info` by default and link back to this guide.
 | `CQRS0012` | MassTransit state machines | Rebuild as `SagaStateMachine<TState,TEvent>` transitions | Review-only |
 | `CQRS0013` | MassTransit outbox registration calls | Review notification outbox and transport relay semantics | Review-only |
 
+Second-tier peers use `CQRS0014`–`CQRS0022`; see the
+[NServiceBus, Rebus, and CAP analyzer section](migration-nservicebus-rebus-cap.md#migration-analyzer).
+
 Raise or suppress a rule per project:
 
 ```ini

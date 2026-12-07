@@ -32,6 +32,14 @@ public sealed class MigrationCodeFixTests {
 
         """;
 
+    private const string NSERVICEBUS_STUBS =
+        """
+        namespace NServiceBus {
+            public interface IHandleMessages<TMessage> { }
+        }
+
+        """;
+
     [TestMethod]
     public async Task RequestAndHandler_CodeFixProducesCompilingCommandFlowAsync() {
         const string source =
@@ -84,6 +92,23 @@ public sealed class MigrationCodeFixTests {
         MSTestAssertions.That(() => text.Should().Contain("Jeninnet.CQRS.Interfaces.INotification"));
         MSTestAssertions.That(() => text.Should().Contain("Jeninnet.CQRS.Interfaces.INotificationHandler<OrderPlaced>"));
         MSTestAssertions.That(() => text.Should().Contain("HandleAsync"));
+    }
+
+    [TestMethod]
+    public async Task SecondTierMigrationDiagnostics_AreReviewOnlyAsync() {
+        const string source =
+            """
+            public sealed class OrderPlacedHandler : NServiceBus.IHandleMessages<string> { }
+            """;
+
+        using var workspace = new AdhocWorkspace();
+        var document = AnalyzerTestHost.CreateDocument(workspace, HEADER + NSERVICEBUS_STUBS + source);
+        var diagnostics = await AnalyzerTestHost.GetMigrationDiagnosticsAsync(document).ConfigureAwait(false);
+        var diagnostic = diagnostics.Single(static candidate => candidate.Id == "CQRS0014");
+
+        var actions = await GetActionsAsync(document, diagnostic).ConfigureAwait(false);
+
+        MSTestAssertions.That(() => actions.Should().BeEmpty());
     }
 
     private static Task<Document> ApplyCommandFixesAsync(string source, int maxFixes) =>

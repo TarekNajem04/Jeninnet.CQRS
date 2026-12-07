@@ -58,6 +58,68 @@ public sealed class MigrationAnalyzerTests {
 
         """;
 
+    private const string NSERVICEBUS_STUBS =
+        """
+        namespace NServiceBus {
+            public interface IHandleMessages<TMessage> { }
+            public interface IAmStartedByMessages<TMessage> { }
+            public interface IHandleTimeouts<TTimeout> { }
+            public abstract class Saga<TData> where TData : class { }
+            public abstract class Saga { }
+            public interface IWantToRunWhenEndpointStartsAndStops { }
+            public interface IAmAStartup { }
+            public sealed class EndpointConfiguration { }
+            public static class OutboxRegistration {
+                public static void EnableOutbox(this EndpointConfiguration configuration) { }
+            }
+            public static class SagaRegistration {
+                public static void AddSaga<TSaga>(this EndpointConfiguration configuration) { }
+            }
+        }
+
+        """;
+
+    private const string REBUS_STUBS =
+        """
+        namespace Rebus.Handlers {
+            public interface IHandleMessages<TMessage> { }
+        }
+
+        namespace Rebus {
+            public abstract class Saga<TData> where TData : class { }
+            public interface IAmInitiatedBy<TMessage> { }
+            public sealed class OptionsConfigurer { }
+            public static class RebusRegistration {
+                public static void Outbox(this OptionsConfigurer configuration, Action<object> outbox) { }
+                public static void Sagas(this OptionsConfigurer configuration, Action<object> sagas) { }
+            }
+        }
+
+        """;
+
+    private const string CAP_STUBS =
+        """
+        namespace DotNetCore.CAP {
+            public interface ICapSubscribe { }
+            [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
+            public sealed class CapSubscribeAttribute : Attribute {
+                public CapSubscribeAttribute(string name) => Name = name;
+                public string Name { get; }
+            }
+            public sealed class CapOptions { }
+            public sealed class CapBuilder { }
+        }
+
+        namespace Microsoft.Extensions.DependencyInjection {
+            public static class CapServiceCollectionExtensions {
+                public static DotNetCore.CAP.CapBuilder AddCap(
+                    this object services,
+                    Action<DotNetCore.CAP.CapOptions> configure) => new();
+            }
+        }
+
+        """;
+
     [TestMethod]
     public async Task MediatRRequestAndHandler_ReportThePortableContractsAsync() {
         const string source =
@@ -209,6 +271,232 @@ public sealed class MigrationAnalyzerTests {
             """;
 
         var diagnostics = await AnalyzeAsync(MASSTRANSIT_STUBS + source);
+
+        MSTestAssertions.That(() => diagnostics.Should().BeEmpty());
+    }
+
+    [TestMethod]
+    public async Task NServiceBusHandler_ReportsAndSplitsTransportFromHandlingAsync() {
+        const string source =
+            """
+            public sealed class OrderPlacedHandler : NServiceBus.IHandleMessages<string> { }
+            """;
+
+        var diagnostics = await AnalyzeAsync(NSERVICEBUS_STUBS + source);
+
+        var matching = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0014").ToList();
+        MSTestAssertions.That(() => matching.Should().HaveCount(1));
+        MSTestAssertions.That(() => matching[0].GetMessage().Should().Contain("IMessageTransportHandler"));
+        MSTestAssertions.That(() => matching[0].Descriptor.HelpLinkUri.Should().EndWith("#handlers"));
+    }
+
+    [TestMethod]
+    public async Task NServiceBusSagaAndRegistration_ReportTheSagaAsync() {
+        const string source =
+            """
+            public sealed class OrderState { }
+
+            public sealed class OrderSaga : NServiceBus.Saga<OrderState>, NServiceBus.IAmStartedByMessages<string> { }
+
+            public static class Registration {
+                public static void Configure(NServiceBus.EndpointConfiguration configuration) {
+                    NServiceBus.SagaRegistration.AddSaga<OrderSaga>(configuration);
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(NSERVICEBUS_STUBS + source);
+
+        var sagaDiagnostics = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0015").ToList();
+        MSTestAssertions.That(() => sagaDiagnostics.Should().HaveCount(2));
+        MSTestAssertions.That(() => sagaDiagnostics.Should().OnlyContain(
+            static diagnostic => diagnostic.Descriptor.HelpLinkUri.EndsWith("#sagas-timeouts-and-compensation", StringComparison.Ordinal)));
+        MSTestAssertions.That(() => diagnostics.Should().NotContain(
+            static diagnostic => diagnostic.Id == "CQRS0014"));
+    }
+
+    [TestMethod]
+    public async Task NServiceBusStartupAndOutbox_ReportHostingAndConsistencyAsync() {
+        const string source =
+            """
+            public sealed class Startup : NServiceBus.IWantToRunWhenEndpointStartsAndStops { }
+
+            public sealed class LegacyStartup : NServiceBus.IAmAStartup { }
+
+            public static class Registration {
+                public static void Configure(NServiceBus.EndpointConfiguration configuration) {
+                    NServiceBus.OutboxRegistration.EnableOutbox(configuration);
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(NSERVICEBUS_STUBS + source);
+
+        var startup = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0016").ToList();
+        var outbox = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0017").ToList();
+
+        MSTestAssertions.That(() => startup.Should().HaveCount(2));
+        MSTestAssertions.That(() => startup.Should().OnlyContain(
+            static diagnostic => diagnostic.Descriptor.HelpLinkUri.EndsWith("#hosting-and-startup", StringComparison.Ordinal)));
+        MSTestAssertions.That(() => outbox.Should().HaveCount(1));
+        MSTestAssertions.That(() => outbox[0].GetMessage().Should().Contain("AddCqrsNotificationOutbox"));
+    }
+
+    [TestMethod]
+    public async Task RebusHandler_ReportsAndSplitsTransportFromHandlingAsync() {
+        const string source =
+            """
+            public sealed class OrderPlacedHandler : Rebus.Handlers.IHandleMessages<string> { }
+            """;
+
+        var diagnostics = await AnalyzeAsync(REBUS_STUBS + source);
+
+        var matching = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0018").ToList();
+        MSTestAssertions.That(() => matching.Should().HaveCount(1));
+        MSTestAssertions.That(() => matching[0].GetMessage().Should().Contain("IMessageTransportHandler"));
+        MSTestAssertions.That(() => matching[0].Descriptor.HelpLinkUri.Should().EndWith("#bus-configuration-and-handlers"));
+    }
+
+    [TestMethod]
+    public async Task RebusSagaAndRegistrations_ReportTheSagaAndOutboxAsync() {
+        const string source =
+            """
+            public sealed class OrderState { }
+
+            public sealed class OrderSaga : Rebus.Saga<OrderState>, Rebus.IAmInitiatedBy<string> { }
+
+            public static class Registration {
+                public static void Configure(Rebus.OptionsConfigurer configuration) {
+                    Rebus.RebusRegistration.Sagas(configuration, _ => { });
+                    Rebus.RebusRegistration.Outbox(configuration, _ => { });
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(REBUS_STUBS + source);
+
+        var sagaDiagnostics = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0019").ToList();
+        var outboxDiagnostics = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0020").ToList();
+
+        MSTestAssertions.That(() => sagaDiagnostics.Should().HaveCount(2));
+        MSTestAssertions.That(() => sagaDiagnostics.Should().OnlyContain(
+            static diagnostic => diagnostic.Descriptor.HelpLinkUri.EndsWith("#sagas-and-deferred-work", StringComparison.Ordinal)));
+        MSTestAssertions.That(() => outboxDiagnostics.Should().HaveCount(1));
+        MSTestAssertions.That(() => diagnostics.Should().NotContain(
+            static diagnostic => diagnostic.Id == "CQRS0018"));
+    }
+
+    [TestMethod]
+    public async Task CapSubscriberAndRegistration_ReportTopicBindingAndCompositionAsync() {
+        const string source =
+            """
+            public sealed class Subscriber : DotNetCore.CAP.ICapSubscribe {
+                [DotNetCore.CAP.CapSubscribe("orders")]
+                public void Handle() { }
+            }
+
+            public sealed class ControllerSubscriber {
+                [DotNetCore.CAP.CapSubscribe("orders")]
+                public void Handle() { }
+            }
+
+            [DotNetCore.CAP.CapSubscribe("orders")]
+            public sealed class ClassSubscriber { }
+
+            public static class Registration {
+                public static void Configure() {
+                    Microsoft.Extensions.DependencyInjection.CapServiceCollectionExtensions.AddCap(new object(), _ => { });
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(CAP_STUBS + source);
+
+        var subscribers = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0021").ToList();
+        var registrations = diagnostics.Where(static diagnostic => diagnostic.Id == "CQRS0022").ToList();
+
+        MSTestAssertions.That(() => subscribers.Should().HaveCount(3));
+        MSTestAssertions.That(() => subscribers.Should().OnlyContain(
+            static diagnostic => diagnostic.Descriptor.HelpLinkUri.EndsWith("#subscribe-and-filters", StringComparison.Ordinal)));
+        MSTestAssertions.That(() => registrations.Should().HaveCount(1));
+        MSTestAssertions.That(() => registrations[0].Descriptor.HelpLinkUri.Should().EndWith("#outbox-idempotency-and-dashboard"));
+    }
+
+    [TestMethod]
+    public async Task SecondTierLookalikes_AreSilentAsync() {
+        const string source =
+            """
+            namespace MyCompany.NServiceBus {
+                public interface IHandleMessages<TMessage> { }
+                public abstract class Saga<TData> where TData : class { }
+                public interface IWantToRunWhenEndpointStartsAndStops { }
+                public sealed class EndpointConfiguration { }
+                public static class Registration {
+                    public static void EnableOutbox(this EndpointConfiguration configuration) { }
+                    public static void AddSaga<TSaga>(this EndpointConfiguration configuration) { }
+                }
+            }
+
+            namespace MyCompany.Rebus.Handlers {
+                public interface IHandleMessages<TMessage> { }
+            }
+
+            namespace MyCompany.Rebus {
+                public abstract class Saga<TData> where TData : class { }
+                public interface IAmInitiatedBy<TMessage> { }
+                public sealed class OptionsConfigurer { }
+                public static class Registration {
+                    public static void Outbox(this OptionsConfigurer configuration, Action<object> outbox) { }
+                    public static void Sagas(this OptionsConfigurer configuration, Action<object> sagas) { }
+                }
+            }
+
+            namespace MyCompany.DotNetCore.CAP {
+                public interface ICapSubscribe { }
+                [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
+                public sealed class CapSubscribeAttribute : Attribute {
+                    public CapSubscribeAttribute(string name) { }
+                }
+                public sealed class CapOptions { }
+            }
+
+            namespace MyCompany.CAP {
+                public static class Registration {
+                    public static void AddCap(
+                        this object services,
+                        Action<MyCompany.DotNetCore.CAP.CapOptions> configure) { }
+                }
+            }
+
+            public sealed class LocalNsbHandler : MyCompany.NServiceBus.IHandleMessages<string> { }
+            public sealed class LocalNsbSaga : MyCompany.NServiceBus.Saga<object>, MyCompany.NServiceBus.IWantToRunWhenEndpointStartsAndStops { }
+            public sealed class LocalRebusHandler : MyCompany.Rebus.Handlers.IHandleMessages<string> { }
+            public sealed class LocalRebusSaga : MyCompany.Rebus.Saga<object>, MyCompany.Rebus.IAmInitiatedBy<string> { }
+            public sealed class LocalCapSubscriber : MyCompany.DotNetCore.CAP.ICapSubscribe {
+                [MyCompany.DotNetCore.CAP.CapSubscribe("x")]
+                public void Handle() { }
+            }
+            public sealed class LocalController {
+                [MyCompany.DotNetCore.CAP.CapSubscribe("x")]
+                public void Handle() { }
+            }
+
+            public static class LocalRegistration {
+                public static void Configure() {
+                    var nsb = new MyCompany.NServiceBus.EndpointConfiguration();
+                    MyCompany.NServiceBus.Registration.EnableOutbox(nsb);
+                    MyCompany.NServiceBus.Registration.AddSaga<LocalNsbSaga>(nsb);
+
+                    var rebus = new MyCompany.Rebus.OptionsConfigurer();
+                    MyCompany.Rebus.Registration.Outbox(rebus, _ => { });
+                    MyCompany.Rebus.Registration.Sagas(rebus, _ => { });
+
+                    MyCompany.CAP.Registration.AddCap(new object(), _ => { });
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(source);
 
         MSTestAssertions.That(() => diagnostics.Should().BeEmpty());
     }

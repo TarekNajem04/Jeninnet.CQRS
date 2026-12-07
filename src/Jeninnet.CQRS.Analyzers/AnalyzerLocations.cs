@@ -16,4 +16,14 @@ internal static class AnalyzerLocations {
 
         return type.Locations.Length > 0 ? type.Locations[0] : Location.None;
     }
+
+    internal static Location Identifier(IMethodSymbol method) {
+        foreach(var reference in method.DeclaringSyntaxReferences) {
+            if(reference.GetSyntax() is MethodDeclarationSyntax declaration) {
+                return declaration.Identifier.GetLocation();
+            }
+        }
+
+        return method.Locations.Length > 0 ? method.Locations[0] : Location.None;
+    }
 }

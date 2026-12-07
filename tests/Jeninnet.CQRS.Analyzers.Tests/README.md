@@ -15,8 +15,8 @@ that contract.
 - Diagnostic reporting for invalid CQRS handler patterns (for example duplicate handlers, missing
   `CancellationToken` forwarding where the analyzer requires it, or handlers that violate the
   package's declared rules).
-- Migration diagnostics for MediatR and MassTransit symbols, and the MediatR code-fix paths that
-  produce compiling command/query/notification flows.
+- Migration diagnostics for MediatR, MassTransit, NServiceBus, Rebus, and CAP symbols, and the
+  MediatR code-fix paths that produce compiling command/query/notification flows.
 - No-diagnostic cases for valid code, including lookalike namespaces that should not trigger a
   migration warning.
 - Analyzer behavior against the handler contracts in `Jeninnet.CQRS`/`Jeninnet.CQRS.Contracts`.

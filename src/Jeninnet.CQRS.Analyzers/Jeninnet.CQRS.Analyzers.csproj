@@ -18,8 +18,8 @@
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
         <DevelopmentDependency>true</DevelopmentDependency>
         <IncludeSymbols>false</IncludeSymbols>
-        <Description>Roslyn misuse analyzers, MediatR/MassTransit migration diagnostics, and MediatR code fixes for Jeninnet.CQRS.</Description>
-        <PackageTags>cqrs;roslyn;analyzer;migration;mediatr;masstransit;dotnet</PackageTags>
+        <Description>Roslyn misuse analyzers, MediatR/MassTransit/NServiceBus/Rebus/CAP migration diagnostics, and MediatR code fixes for Jeninnet.CQRS.</Description>
+        <PackageTags>cqrs;roslyn;analyzer;migration;mediatr;masstransit;nservicebus;rebus;cap;dotnet</PackageTags>
 
         <IsRoslynComponent>true</IsRoslynComponent>
         <OutputItemType>Analyzer</OutputItemType>

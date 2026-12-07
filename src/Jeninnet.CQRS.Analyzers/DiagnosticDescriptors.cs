@@ -31,10 +31,48 @@ public static class DiagnosticDescriptors {
     /// <summary>A MassTransit outbox registration is used.</summary>
     public const string MASSTRANSIT_OUTBOX_ID = "CQRS0013";
 
+    /// <summary>An NServiceBus message handler or timeout handler is used.</summary>
+    public const string NSERVICEBUS_HANDLER_ID = "CQRS0014";
+
+    /// <summary>An NServiceBus saga type or saga registration is used.</summary>
+    public const string NSERVICEBUS_SAGA_ID = "CQRS0015";
+
+    /// <summary>An NServiceBus endpoint start/stop hook is used.</summary>
+    public const string NSERVICEBUS_STARTUP_ID = "CQRS0016";
+
+    /// <summary>An NServiceBus outbox registration is used.</summary>
+    public const string NSERVICEBUS_OUTBOX_ID = "CQRS0017";
+
+    /// <summary>A Rebus message handler is used.</summary>
+    public const string REBUS_HANDLER_ID = "CQRS0018";
+
+    /// <summary>A Rebus saga type or saga registration is used.</summary>
+    public const string REBUS_SAGA_ID = "CQRS0019";
+
+    /// <summary>A Rebus outbox registration is used.</summary>
+    public const string REBUS_OUTBOX_ID = "CQRS0020";
+
+    /// <summary>A CAP subscriber contract or subscription attribute is used.</summary>
+    public const string CAP_SUBSCRIBER_ID = "CQRS0021";
+
+    /// <summary>A CAP service registration is used.</summary>
+    public const string CAP_REGISTRATION_ID = "CQRS0022";
+
     private const string CATEGORY = "Usage";
     private const string MIGRATION_CATEGORY = "Migration";
     private const string MIGRATION_GUIDE_URL =
         "https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-mediatr-masstransit.html";
+    private const string SECOND_TIER_GUIDE_URL =
+        "https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-nservicebus-rebus-cap.html";
+    private const string NSERVICEBUS_HANDLER_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#handlers";
+    private const string NSERVICEBUS_SAGA_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#sagas-timeouts-and-compensation";
+    private const string NSERVICEBUS_STARTUP_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#hosting-and-startup";
+    private const string NSERVICEBUS_OUTBOX_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#outbox-inbox-and-recovery";
+    private const string REBUS_HANDLER_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#bus-configuration-and-handlers";
+    private const string REBUS_SAGA_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#sagas-and-deferred-work";
+    private const string REBUS_OUTBOX_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#outbox-and-persistence";
+    private const string CAP_SUBSCRIBER_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#subscribe-and-filters";
+    private const string CAP_REGISTRATION_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#outbox-idempotency-and-dashboard";
 
     /// <summary>Gets the duplicate-handler diagnostic.</summary>
     public static readonly DiagnosticDescriptor DuplicateHandler = new(
@@ -113,5 +151,113 @@ public static class DiagnosticDescriptors {
         isEnabledByDefault: true,
         description: "The Jeninnet.CQRS notification outbox stages INotification publications; use the transport relay when staged notifications must reach a broker. Review command-send semantics before removing the MassTransit outbox.",
         helpLinkUri: MIGRATION_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the NServiceBus handler migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor NServiceBusHandler = new(
+        NSERVICEBUS_HANDLER_ID,
+        "NServiceBus handler detected",
+        "'{0}' uses NServiceBus handler '{1}'; move envelope handling to IMessageTransportHandler and dispatch to a command or notification handler",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "NServiceBus handlers combine transport receipt with application work. In Jeninnet.CQRS the transport delivers a TransportEnvelope to IMessageTransportHandler, which deserializes the payload and dispatches an application command or notification. NServiceBus sagas use SagaStateMachine<TState,TEvent> instead.",
+        helpLinkUri: NSERVICEBUS_HANDLER_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the NServiceBus saga migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor NServiceBusSaga = new(
+        NSERVICEBUS_SAGA_ID,
+        "NServiceBus saga detected",
+        "NServiceBus saga '{0}' detected; rebuild it as SagaStateMachine<TState,TEvent> with Correlate<TMessage> transitions",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "NServiceBus saga state, correlation, timeouts, completion, and compensation map to an explicit SagaStateMachine<TState,TEvent> transition table. Declare Initially/InState, terminal targets, timeouts, and compensation steps rather than relying on conventions.",
+        helpLinkUri: NSERVICEBUS_SAGA_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the NServiceBus startup-hook migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor NServiceBusStartup = new(
+        NSERVICEBUS_STARTUP_ID,
+        "NServiceBus startup hook detected",
+        "'{0}' uses NServiceBus startup hook '{1}'; move start/stop work to IHostedService",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "NServiceBus endpoint start/stop hooks map to the generic host IHostedService lifetime. Keep startup work explicit and cancellable through the host.",
+        helpLinkUri: NSERVICEBUS_STARTUP_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the NServiceBus outbox migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor NServiceBusOutbox = new(
+        NSERVICEBUS_OUTBOX_ID,
+        "NServiceBus outbox registration detected",
+        "NServiceBus outbox registration '{0}' detected; review AddCqrsNotificationOutbox/AddCqrsEfNotificationOutbox and AddCqrsOutboxRelay<TTransport>",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "NServiceBus EnableOutbox maps to the Jeninnet.CQRS notification or command outbox plus the inbox. Delivery remains at-least-once; review the transaction boundary and keep handlers idempotent.",
+        helpLinkUri: NSERVICEBUS_OUTBOX_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the Rebus handler migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor RebusHandler = new(
+        REBUS_HANDLER_ID,
+        "Rebus handler detected",
+        "'{0}' uses Rebus handler '{1}'; move envelope handling to IMessageTransportHandler and dispatch to a command or notification handler",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "Rebus handlers combine transport receipt with application work. In Jeninnet.CQRS the transport delivers a TransportEnvelope to IMessageTransportHandler, which deserializes the payload and dispatches an application command or notification.",
+        helpLinkUri: REBUS_HANDLER_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the Rebus saga migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor RebusSaga = new(
+        REBUS_SAGA_ID,
+        "Rebus saga detected",
+        "Rebus saga '{0}' detected; rebuild it as SagaStateMachine<TState,TEvent> with Correlate<TMessage> transitions",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "Rebus Saga<TData>, IAmInitiatedBy, and CorrelateMessages map to an explicit SagaStateMachine<TState,TEvent> with Initially/InState transitions. Declare timeouts, terminal targets, and compensation steps explicitly.",
+        helpLinkUri: REBUS_SAGA_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the Rebus outbox migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor RebusOutbox = new(
+        REBUS_OUTBOX_ID,
+        "Rebus outbox registration detected",
+        "Rebus outbox registration '{0}' detected; review AddCqrsNotificationOutbox/AddCqrsEfNotificationOutbox and inbox semantics",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "Rebus .Outbox(...) maps to the Jeninnet.CQRS notification or command outbox plus the inbox. Delivery remains at-least-once; review the transaction boundary and keep handlers idempotent.",
+        helpLinkUri: REBUS_OUTBOX_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the CAP subscriber migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor CapSubscriber = new(
+        CAP_SUBSCRIBER_ID,
+        "CAP subscriber detected",
+        "'{0}' is a CAP subscriber; move topic binding to IMessageTransportHandler and dispatch to a command or notification handler",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "CAP ICapSubscribe and [CapSubscribe] bind a topic to a method. In Jeninnet.CQRS the transport handler owns the subscription and dispatches an application contract; the topic-to-type mapping belongs in the transport adapter or topology.",
+        helpLinkUri: CAP_SUBSCRIBER_GUIDE_URL,
+        customTags: WellKnownDiagnosticTags.Telemetry);
+
+    /// <summary>Gets the CAP registration migration diagnostic.</summary>
+    public static readonly DiagnosticDescriptor CapRegistration = new(
+        CAP_REGISTRATION_ID,
+        "CAP registration detected",
+        "CAP registration '{0}' detected; review AddCqrsTransactionBehavior, notification/command outbox, inbox, and the admin dashboard",
+        MIGRATION_CATEGORY,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "CAP AddCap bundles transport, outbox, and dashboard registration. In Jeninnet.CQRS these are separate registrations: a transport extension, transaction behavior, notification or command outbox, inbox, and the admin dashboard. Delivery remains at-least-once.",
+        helpLinkUri: CAP_REGISTRATION_GUIDE_URL,
         customTags: WellKnownDiagnosticTags.Telemetry);
 }

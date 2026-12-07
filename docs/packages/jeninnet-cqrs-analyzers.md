@@ -1,12 +1,14 @@
 # Jeninnet.CQRS.Analyzers
 
 Roslyn compile-time misuse analyzers, migration diagnostics, and MediatR migration code fixes for
-`Jeninnet.CQRS` handlers.
+`Jeninnet.CQRS` handlers. Migration coverage includes MediatR, MassTransit, NServiceBus, Rebus, and
+CAP.
 
 ## When to use
 
 - Use this package to catch common CQRS handler misuse at compile time.
-- Use the migration suggestions when moving a MediatR or MassTransit slice to Jeninnet.CQRS.
+- Use the migration suggestions when moving a MediatR, MassTransit, NServiceBus, Rebus, or CAP slice
+  to Jeninnet.CQRS.
 - Do not rely on it for runtime validation or business-rule enforcement; it reports diagnostics only.
 
 ## Install
@@ -57,12 +59,22 @@ dotnet_diagnostic.CQRS0010.severity = info
 | `CQRS0011` | Info | MassTransit `IConsumer<T>` | No: split transport consumption from application dispatch |
 | `CQRS0012` | Info | MassTransit state machines | No: rebuild as `SagaStateMachine<TState,TEvent>` transitions |
 | `CQRS0013` | Info | MassTransit outbox registration calls | No: review notification outbox and transport relay semantics |
+| `CQRS0014` | Info | NServiceBus handlers (`IHandleMessages<T>`, `IHandleTimeouts<T>`, `IAmStartedByMessages<T>`) | No: split transport and application handling |
+| `CQRS0015` | Info | NServiceBus `Saga<TData>` and `AddSaga<T>` | No: rebuild as `SagaStateMachine<TState,TEvent>` transitions |
+| `CQRS0016` | Info | NServiceBus startup hooks | No: move start/stop work to `IHostedService` |
+| `CQRS0017` | Info | NServiceBus `EnableOutbox` | No: review notification outbox, relay, and inbox semantics |
+| `CQRS0018` | Info | Rebus handlers | No: split transport and application handling |
+| `CQRS0019` | Info | Rebus `Saga<TData>`, `IAmInitiatedBy<T>`, and `.Sagas(...)` | No: rebuild as `SagaStateMachine<TState,TEvent>` transitions |
+| `CQRS0020` | Info | Rebus `.Outbox(...)` | No: review notification outbox and inbox semantics |
+| `CQRS0021` | Info | CAP `ICapSubscribe` and `[CapSubscribe]` | No: move topic binding to `IMessageTransportHandler` |
+| `CQRS0022` | Info | CAP `AddCap` | No: review transaction behavior, outbox/inbox, and dashboard |
 
-Detection is namespace- and symbol-based; the package does not reference MediatR or MassTransit.
-The migration diagnostics are `Info` by default; raise or suppress them with `.editorconfig`.
-MediatR fixes fully qualify the target contract and offer both command and query choices, so the
-semantic choice stays with the developer. Pipeline behaviors, MassTransit consumers/sagas, and
-outbox registrations are review-only because their signatures or transport semantics differ.
+Detection is namespace-, symbol-, and signature-based; the package does not reference any peer
+package. The migration diagnostics are `Info` by default; raise or suppress them with
+`.editorconfig`. MediatR fixes fully qualify the target contract and offer both command and query
+choices, so the semantic choice stays with the developer. Pipeline behaviors, MassTransit,
+NServiceBus, Rebus, and CAP consumers/sagas/registrations are review-only because their signatures,
+transport semantics, or lifetimes differ.
 
 ## Related packages
 
@@ -73,6 +85,7 @@ outbox registrations are review-only because their signatures or transport seman
 - [Package index](../packages.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Analyzers/)
 - [MediatR and MassTransit migration guide](../guides/migration-mediatr-masstransit.md)
+- [NServiceBus, Rebus, and CAP migration guide](../guides/migration-nservicebus-rebus-cap.md)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Analyzers)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Analyzers/README.md)
 - [API reference](xref:Jeninnet.CQRS.Analyzers)

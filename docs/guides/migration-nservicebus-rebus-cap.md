@@ -219,6 +219,34 @@ schedules a timeout event through the deferred scheduler; if the saga already le
 state, the timeout has no matching transition and is ignored. Declare timeouts and compensations
 explicitly rather than relying on hidden conventions.
 
+### Hosting and startup
+
+Before (illustrative NServiceBus code):
+
+```csharp
+public sealed class Startup : IWantToRunWhenEndpointStartsAndStops {
+    public Task Start(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task Stop(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+```
+
+After (standard generic-host lifetime):
+
+```csharp
+public sealed class StartupHostedService : IHostedService {
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+builder.Services.AddHostedService<StartupHostedService>();
+```
+
+The generic host owns startup, shutdown, and cancellation. Keep endpoint subscription or topology
+setup in the transport package and keep application warm-up in an `IHostedService`. A legacy
+`IAmAStartup` contract maps to the same seam.
+
 ### Outbox, inbox, and recovery
 
 Before (illustrative NServiceBus code):
@@ -581,6 +609,36 @@ CAP's testing story is an in-process host with recorded messages. Use
 tests for the CAP transport path you are leaving behind. The harness does not prove broker
 delivery, ordering, or deduplication.
 
+## Migration analyzer
+
+`Jeninnet.CQRS.Analyzers` detects the peer contracts below without referencing NServiceBus, Rebus,
+or CAP. The diagnostics are `Info` by default and link back to the relevant section of this guide.
+
+| ID | Detects | Suggested action | Code fix |
+|---|---|---|---|
+| `CQRS0014` | NServiceBus `IHandleMessages<T>`, `IHandleTimeouts<T>`, `IAmStartedByMessages<T>` | Split into `IMessageTransportHandler` plus application dispatch; sagas use `SagaStateMachine<TState,TEvent>` | Review-only |
+| `CQRS0015` | NServiceBus `Saga<TData>` and `AddSaga<T>` registration | Rebuild as a `SagaStateMachine<TState,TEvent>` transition table | Review-only |
+| `CQRS0016` | NServiceBus `IWantToRunWhenEndpointStartsAndStops` and legacy `IAmAStartup` | Move start/stop work to `IHostedService` | Review-only |
+| `CQRS0017` | NServiceBus `EnableOutbox` registration | Review notification/command outbox, relay, and inbox semantics | Review-only |
+| `CQRS0018` | Rebus `IHandleMessages<T>` (including `Rebus.Handlers`) | Split into `IMessageTransportHandler` plus application dispatch | Review-only |
+| `CQRS0019` | Rebus `Saga<TData>`, `IAmInitiatedBy<T>`, and `.Sagas(...)` registration | Rebuild as a `SagaStateMachine<TState,TEvent>` transition table | Review-only |
+| `CQRS0020` | Rebus `.Outbox(...)` registration | Review notification/command outbox and inbox semantics | Review-only |
+| `CQRS0021` | CAP `ICapSubscribe` and `[CapSubscribe]` | Move topic binding to `IMessageTransportHandler` plus application dispatch | Review-only |
+| `CQRS0022` | CAP `AddCap` registration | Review transaction behavior, outbox/inbox, and the admin dashboard | Review-only |
+
+Every second-tier diagnostic is review-only: replacing a peer handler changes the transport adapter,
+saga state, startup lifetime, or subscriber plumbing, so a mechanical rewrite would not compile or
+would silently change semantics. Raise or suppress a rule per project:
+
+```ini
+[*.cs]
+dotnet_diagnostic.CQRS0014.severity = warning
+```
+
+See [Jeninnet.CQRS.Analyzers](../packages/jeninnet-cqrs-analyzers.md) for the package and the
+[MediatR and MassTransit migration guide](migration-mediatr-masstransit.md#migration-analyzer) for
+the first-tier diagnostics.
+
 ## Compatibility checklist
 
 - [ ] **Licensing:** confirm NServiceBus seats, editions, and non-production terms with Particular;
@@ -597,6 +655,8 @@ delivery, ordering, or deduplication.
       the inbox/idempotency store. Keep handlers idempotent; delivery is at-least-once.
 - [ ] **Testing:** replace `NServiceBus.Testing`, `Rebus.TestHelpers`, or CAP test hosts with
       `AddCqrsTestHarness()`/`SagaTestHarness`; keep provider integration tests.
+- [ ] **Analyzer:** enable `Jeninnet.CQRS.Analyzers` and review `CQRS0014`–`CQRS0022`; the
+      second-tier diagnostics are review-only and never rewrite peer code automatically.
 - [ ] **Headers:** move correlation, causation, tenant, partition, and custom headers into
       `TransportMessageOptions`/`TransportEnvelope.Headers`.
 - [ ] **Operations:** map error/audit queues, dashboards, and retry policies to the dead-letter
