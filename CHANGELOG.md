@@ -52,6 +52,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Deterministic transport fault injection (`FaultInjectingTransport`, `FaultInjectionPlan`) with drop, duplicate, delay, reorder, and fail-ack actions plus inbox/outbox recipes.
 - Opt-in batch consumers (`IMessageBatchTransportHandler`, `BatchReceiveOptions`, `TransportBatchResult`) with bounded in-memory and Kafka delivery, per-message outcomes, and shared contract tests.
 - Operations dashboard completeness: read-only inbox, scheduler, and jobs admin stores/views, store-status reporting, and EF projections over the existing durable tables.
+- Audited saga operational actions: machine-declared retry/terminate/compensate, durable action claims, terminal/concurrency rejection, dashboard/API opt-in, and payload-free audit records.
 
 ### Fixed
 

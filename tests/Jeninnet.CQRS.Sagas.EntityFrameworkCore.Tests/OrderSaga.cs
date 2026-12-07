@@ -25,6 +25,9 @@ public enum OrderEvent {
 
     /// <summary>Payment was taken.</summary>
     PaymentTaken = 1,
+
+    /// <summary>An operator or upstream process abandoned the order.</summary>
+    Failed = 2,
 }
 
 /// <summary>The first event.</summary>
@@ -44,6 +47,10 @@ public sealed record ReserveStock(string OrderId) : ICommand;
 /// <param name="OrderId">The order correlation id.</param>
 public sealed record ShipOrder(string OrderId) : ICommand;
 
+/// <summary>A terminal failure event used by the operator tests.</summary>
+/// <param name="OrderId">The order correlation id.</param>
+public sealed record OrderFailed(string OrderId) : INotification;
+
 /// <summary>The same two-event machine used by the durable restart tests.</summary>
 public sealed class OrderSaga : SagaStateMachine<OrderSagaState, OrderEvent> {
     /// <inheritdoc />
@@ -62,5 +69,21 @@ public sealed class OrderSaga : SagaStateMachine<OrderSagaState, OrderEvent> {
             .TransitionTo("Completed")
             .Completed()
             .Publish(static (state, _) => new ShipOrder(state.OrderId));
+
+        Correlate<OrderFailed>(OrderEvent.Failed, static message => message.OrderId)
+            .InState("AwaitingPayment")
+            .Failure()
+            .TransitionTo("Faulted");
+
+        RetryAction(
+            "retry",
+            static state => new ReserveStock(state.OrderId),
+            allowedState: "AwaitingPayment",
+            description: "Re-publish the reservation command.");
+
+        TerminateAction(
+            "terminate",
+            "Faulted",
+            description: "Abandon the order without running compensations.");
     }
 }

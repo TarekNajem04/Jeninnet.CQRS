@@ -60,8 +60,28 @@ public interface ISagaAdminStore {
     /// <summary>Gets one saga with its serialized state.</summary>
     Task<AdminMessageDetails?> GetAsync(string stateType, string sagaId, CancellationToken cancellationToken = default);
 
-    /// <summary>Marks one saga terminal without deleting its row.</summary>
+    /// <summary>
+    /// Marks one saga terminal by executing the machine-declared terminate action. When the
+    /// machine declares no terminate action, the operation is rejected instead of inventing a
+    /// state name.
+    /// </summary>
     Task<AdminOperationResult> MarkTerminalAsync(string actor, string stateType, string sagaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes one operation the saga machine explicitly declared. The action is audited and
+    /// rejected when the saga is terminal, the action is not declared, or it was already claimed.
+    /// </summary>
+    /// <param name="actor">The authenticated operator or administrative actor.</param>
+    /// <param name="stateType">Assembly-qualified, full, or simple state type name.</param>
+    /// <param name="sagaId">The correlated saga id.</param>
+    /// <param name="action">The declared action name.</param>
+    /// <param name="cancellationToken">Cancels the action.</param>
+    Task<SagaActionExecutionResult> ExecuteActionAsync(
+        string actor,
+        string stateType,
+        string sagaId,
+        string action,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

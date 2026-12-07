@@ -10,7 +10,7 @@ incident pressure. Destructive operations must be dry-run first and must leave a
 - `Jeninnet.CQRS` — admin contracts (`IOutboxAdminStore`, `IDeadLetterAdminStore`,
   `IDeferredAdminStore`, `IInboxAdminStore`, `ISchedulerAdminStore`, `IJobAdminStore`,
   `ISagaAdminStore`).
-- `Jeninnet.CQRS.AspNetCore` — read-only operations dashboard, saga timeline, and JSON API.
+- `Jeninnet.CQRS.AspNetCore` — operations dashboard with read-only views, an opt-in audited saga action API, saga timeline, and JSON API.
 - `Jeninnet.CQRS.Sagas` — saga timeline observer and in-memory store.
 - `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` — EF Core admin stores for outbox, dead letters,
   deferred messages, inbox rows, schedules, and jobs.
@@ -71,6 +71,56 @@ var result = await outbox.PurgeAsync("on-call", filter, purge);
 
 Batch purges keep the transaction small. Never purge rows that are leased by an active relay unless
 the relay is stopped.
+
+## Saga operational actions
+
+Saga actions are opt-in and machine-declared. The admin layer never edits state JSON or invents a
+generic retry:
+
+```csharp
+public sealed class OrderSaga : SagaStateMachine<OrderSagaState, OrderEvent> {
+    protected override void Configure() {
+        // ... transitions and compensations ...
+
+        RetryAction(
+            "retry",
+            state => new ReserveStock(state.OrderId),
+            allowedState: "AwaitingPayment",
+            description: "Re-publish the reservation command.");
+
+        CompensateAction("compensate", "Faulted");
+        TerminateAction("terminate", "Faulted");
+    }
+}
+```
+
+Enable the dashboard endpoints explicitly:
+
+```csharp
+builder.Services.AddCqrsAdminDashboard(options => {
+    options.EnableSagaActions = true; // default false
+});
+```
+
+- `RetryAction` dispatches a declared command/notification; the command must be idempotent.
+- `TerminateAction` writes a state that the machine already declared terminal.
+- `CompensateAction` runs the declared compensation stack in reverse, then writes a terminal state;
+  machines without compensation steps reject the declaration at startup.
+- The action name is claimed in `SagaProgress` before any side effect. A duplicate action, a
+  concurrent claim, an action outside its `allowedState`, or any action on a terminal saga is
+  rejected without replaying the work.
+- A claim is durable. If a declared retry message or a compensation step fails after the claim,
+  the same action is not replayed; inspect the fault and use another declared action (for example
+  terminate) to close the saga. This deliberately favors double-compensation safety over
+  automatic recovery loops.
+- Every attempt writes an `AdminAuditRecord` with actor, store `saga`, operation
+  `action:{name}`, target `{stateType}/{sagaId}`, matched/affected counts, result, and error. The
+  record never contains a payload.
+- `GET /_cqrs/admin/api/sagas/{stateType}/{sagaId}/actions` lists declared actions;
+  `POST /_cqrs/admin/api/sagas/{stateType}/{sagaId}/actions/{action}` executes one. Both return 403
+  while `EnableSagaActions` is false. Remote callers still pass the dashboard authorization gate.
+- The CLI `saga mark-terminal` executes the machine's first declared terminate action and fails
+  when the machine declares none.
 
 ## Filters and privacy
 
@@ -151,10 +201,10 @@ Safety defaults:
   is idempotent; replay remains at-least-once.
 - Unregistered stores list as empty, the snapshot's `stores` table reports `registered: false`,
   and their detail endpoints return 501. Missing stores never fail the snapshot.
-- The new inbox, scheduler, and jobs views are read-only. Retry, cancel, reschedule, and
-  mark-terminal actions are owned by CQRS-132 and the CLI; they are not exposed by this dashboard.
-- Purge, cancel, reschedule, and mark-terminal are not exposed over HTTP. Use the CLI for those
-  confirmed operations.
+- The inbox, scheduler, and jobs views are read-only. Saga recovery is exposed only as
+  machine-declared retry/terminate/compensate actions, and only when `EnableSagaActions` is true.
+- Purge, cancel, and reschedule remain CLI operations. Dead-letter replay and declared saga actions
+  are the only HTTP mutations; both are opt-in and audited.
 
 ## Saga timeline
 

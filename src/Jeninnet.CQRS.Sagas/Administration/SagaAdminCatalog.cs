@@ -37,6 +37,12 @@ public sealed class SagaAdminCatalog : ISagaAdminCatalog {
             ? machine.StateType.AssemblyQualifiedName ?? machine.StateType.FullName ?? machine.StateType.Name
             : null;
 
+    /// <inheritdoc />
+    public IReadOnlyList<SagaOperationalActionInfo> GetActions(string stateType) =>
+        TryResolve(stateType, out var machine) && machine is ISagaOperationalActions actions
+            ? actions.OperationalActions
+            : [];
+
     private void Register(ISaga machine, string? name) {
         if(string.IsNullOrWhiteSpace(name)) {
             return;

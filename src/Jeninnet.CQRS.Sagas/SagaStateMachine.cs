@@ -25,12 +25,15 @@ namespace Jeninnet.CQRS.Sagas;
 /// </remarks>
 /// <typeparam name="TState">The persisted saga state type.</typeparam>
 /// <typeparam name="TEvent">The machine's event identifier enum.</typeparam>
-public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
+public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, ISagaOperationalActions, ISagaActionRuntime
     where TState : class, ISagaState, new()
     where TEvent : struct, Enum {
     private readonly Dictionary<Type, SagaEventDefinition> _events = [];
     private readonly Dictionary<string, SagaCompensation> _compensations = new(StringComparer.Ordinal);
     private readonly HashSet<string> _terminalStates = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _knownStates = new(StringComparer.Ordinal);
+    private readonly List<SagaOperationalActionDefinition> _operationalActions = [];
+    private readonly Dictionary<string, SagaOperationalActionDefinition> _operationalActionIndex = new(StringComparer.Ordinal);
     private readonly HashSet<Type> _timeoutEvents = [];
     private readonly Lock _sync = new();
     private bool _configured;
@@ -60,6 +63,127 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
         Guard.NotNullOrWhiteSpace(state);
 
         _initialState = state;
+    }
+
+    /// <summary>
+    /// Declares a retry action that dispatches one void command built from the current state.
+    /// Retry commands should be idempotent; the action is claimed before dispatch so duplicate
+    /// operator requests are rejected.
+    /// </summary>
+    /// <typeparam name="TCommand">The command type.</typeparam>
+    /// <param name="name">The stable operator-facing action name.</param>
+    /// <param name="command">Builds the retry command from the current state.</param>
+    /// <param name="allowedState">The only allowed source state, or <see langword="null"/> for any non-terminal state.</param>
+    /// <param name="description">An optional operator-facing description.</param>
+    protected void RetryAction<TCommand>(
+        string name,
+        Func<TState, TCommand> command,
+        string? allowedState = null,
+        string? description = null)
+        where TCommand : class, ICommand {
+        EnsureConfiguring();
+        Guard.NotNull(command);
+
+        AddAction(new SagaOperationalActionDefinition(
+            new SagaOperationalActionInfo(name, SagaOperationalActionKind.Retry, AllowedState: allowedState, Description: description),
+            (broker, state, cancellationToken) => broker.DispatchAsync(command((TState)state), cancellationToken)));
+    }
+
+    /// <summary>
+    /// Declares a retry action that dispatches one result-producing command built from the current
+    /// state. The result is discarded by the operator action.
+    /// </summary>
+    /// <typeparam name="TCommand">The command type.</typeparam>
+    /// <typeparam name="TResult">The command result type.</typeparam>
+    /// <param name="name">The stable operator-facing action name.</param>
+    /// <param name="command">Builds the retry command from the current state.</param>
+    /// <param name="allowedState">The only allowed source state, or <see langword="null"/> for any non-terminal state.</param>
+    /// <param name="description">An optional operator-facing description.</param>
+    protected void RetryAction<TCommand, TResult>(
+        string name,
+        Func<TState, TCommand> command,
+        string? allowedState = null,
+        string? description = null)
+        where TCommand : class, ICommand<TResult> {
+        EnsureConfiguring();
+        Guard.NotNull(command);
+
+        AddAction(new SagaOperationalActionDefinition(
+            new SagaOperationalActionInfo(name, SagaOperationalActionKind.Retry, AllowedState: allowedState, Description: description),
+            (broker, state, cancellationToken) => broker.DispatchAsync<TCommand, TResult>(command((TState)state), cancellationToken)));
+    }
+
+    /// <summary>
+    /// Declares a retry action that publishes one notification built from the current state.
+    /// </summary>
+    /// <typeparam name="TNotification">The notification type.</typeparam>
+    /// <param name="name">The stable operator-facing action name.</param>
+    /// <param name="notification">Builds the retry notification from the current state.</param>
+    /// <param name="allowedState">The only allowed source state, or <see langword="null"/> for any non-terminal state.</param>
+    /// <param name="description">An optional operator-facing description.</param>
+    protected void RetryNotificationAction<TNotification>(
+        string name,
+        Func<TState, TNotification> notification,
+        string? allowedState = null,
+        string? description = null)
+        where TNotification : class, INotification {
+        EnsureConfiguring();
+        Guard.NotNull(notification);
+
+        AddAction(new SagaOperationalActionDefinition(
+            new SagaOperationalActionInfo(name, SagaOperationalActionKind.Retry, AllowedState: allowedState, Description: description),
+            (broker, state, cancellationToken) => broker.PublishAsync(notification((TState)state), cancellationToken)));
+    }
+
+    /// <summary>
+    /// Declares a terminate action that moves a non-terminal saga to an existing terminal state.
+    /// </summary>
+    /// <param name="name">The stable operator-facing action name.</param>
+    /// <param name="targetState">The terminal state to write; it must already be declared by a completion or failure transition.</param>
+    /// <param name="allowedState">The only allowed source state, or <see langword="null"/> for any non-terminal state.</param>
+    /// <param name="description">An optional operator-facing description.</param>
+    protected void TerminateAction(
+        string name,
+        string targetState,
+        string? allowedState = null,
+        string? description = null) {
+        EnsureConfiguring();
+        Guard.NotNullOrWhiteSpace(targetState);
+
+        AddAction(new SagaOperationalActionDefinition(
+            new SagaOperationalActionInfo(name, SagaOperationalActionKind.Terminate, targetState, allowedState, description)));
+    }
+
+    /// <summary>
+    /// Declares a compensate action that runs the machine's declared compensation stack in
+    /// reverse, then moves the saga to an existing terminal state.
+    /// </summary>
+    /// <param name="name">The stable operator-facing action name.</param>
+    /// <param name="targetState">The terminal state to write after compensation.</param>
+    /// <param name="allowedState">The only allowed source state, or <see langword="null"/> for any non-terminal state.</param>
+    /// <param name="description">An optional operator-facing description.</param>
+    protected void CompensateAction(
+        string name,
+        string targetState,
+        string? allowedState = null,
+        string? description = null) {
+        EnsureConfiguring();
+        Guard.NotNullOrWhiteSpace(targetState);
+
+        AddAction(new SagaOperationalActionDefinition(
+            new SagaOperationalActionInfo(name, SagaOperationalActionKind.Compensate, targetState, allowedState, description)));
+    }
+
+    private void AddAction(SagaOperationalActionDefinition definition) {
+        Guard.NotNullOrWhiteSpace(definition.Info.Name);
+
+        if(_operationalActionIndex.ContainsKey(definition.Info.Name)) {
+            throw new InvalidOperationException(
+                $"The saga machine '{GetType().Name}' declares the operational action '{definition.Info.Name}' more than once.");
+        }
+
+        _operationalActions.Add(definition);
+        _operationalActionIndex.Add(definition.Info.Name, definition);
     }
 
     /// <summary>Declares a transition for <typeparamref name="TMessage"/>.</summary>
@@ -107,6 +231,28 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
     bool ISagaRuntime.TryGetCompensation(string stepId, out SagaCompensation compensation) =>
         _compensations.TryGetValue(stepId, out compensation!);
 
+    IReadOnlyList<SagaOperationalActionInfo> ISagaOperationalActions.OperationalActions {
+        get {
+            EnsureConfigured();
+
+            return _operationalActions.Select(static action => action.Info).ToArray();
+        }
+    }
+
+    IReadOnlyList<SagaOperationalActionDefinition> ISagaActionRuntime.ActionDefinitions {
+        get {
+            EnsureConfigured();
+
+            return _operationalActions.ToArray();
+        }
+    }
+
+    bool ISagaActionRuntime.TryGetAction(string name, out SagaOperationalActionDefinition definition) {
+        EnsureConfigured();
+
+        return _operationalActionIndex.TryGetValue(name, out definition!);
+    }
+
     internal void EnsureConfigured() {
         lock(_sync) {
             if(_configured) {
@@ -119,12 +265,16 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
                 Configure();
                 BuildIndexes();
                 ValidateTransitions();
+                ValidateOperationalActions();
                 _configured = true;
             }
             catch {
                 _events.Clear();
                 _compensations.Clear();
                 _terminalStates.Clear();
+                _knownStates.Clear();
+                _operationalActions.Clear();
+                _operationalActionIndex.Clear();
                 _timeoutEvents.Clear();
                 _initialState = "Initial";
                 throw;
@@ -138,12 +288,22 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
     private void EnsureConfiguring() {
         if(!_configuring) {
             throw new InvalidOperationException(
-                $"The saga machine '{GetType().Name}' must call Correlate/Initially from Configure(), not from a constructor or dispatch path.");
+                $"The saga machine '{GetType().Name}' must call Correlate/Initially/action declarations from Configure(), not from a constructor or dispatch path.");
         }
     }
 
     private void BuildIndexes() {
+        _knownStates.Add(_initialState);
+
         foreach(var definition in _events.Values) {
+            if(definition.SourceState is not null) {
+                _knownStates.Add(definition.SourceState);
+            }
+
+            if(definition.TargetState is not null) {
+                _knownStates.Add(definition.TargetState);
+            }
+
             if((definition.IsCompletion || definition.IsFailure) && definition.TargetState is not null) {
                 _terminalStates.Add(definition.TargetState);
             }
@@ -171,6 +331,29 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime
             if((definition.IsFailure || definition.IsCompletion) && definition.TargetState is null) {
                 throw new InvalidOperationException(
                     $"The saga transition for '{definition.MessageType.FullName}' marks a terminal outcome but does not call TransitionTo(...).");
+            }
+        }
+    }
+
+    private void ValidateOperationalActions() {
+        foreach(var action in _operationalActions) {
+            if(action.Info.AllowedState is not null && !_knownStates.Contains(action.Info.AllowedState)) {
+                throw new InvalidOperationException(
+                    $"The saga machine '{GetType().Name}' declares action '{action.Info.Name}' for unknown state '{action.Info.AllowedState}'.");
+            }
+
+            if(action.Info.Kind is not (SagaOperationalActionKind.Terminate or SagaOperationalActionKind.Compensate)) {
+                continue;
+            }
+
+            if(action.Info.TargetState is null || !_terminalStates.Contains(action.Info.TargetState)) {
+                throw new InvalidOperationException(
+                    $"The saga machine '{GetType().Name}' action '{action.Info.Name}' must target a declared terminal state.");
+            }
+
+            if(action.Info.Kind is SagaOperationalActionKind.Compensate && _compensations.Count is 0) {
+                throw new InvalidOperationException(
+                    $"The saga machine '{GetType().Name}' action '{action.Info.Name}' compensates, but the machine declares no compensation steps.");
             }
         }
     }

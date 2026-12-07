@@ -126,7 +126,10 @@ public sealed class InMemorySagaStore(IMessageSerializer serializer, TimeProvide
     }
 
     private static SagaProgress Copy(SagaProgress progress) =>
-        new([.. progress.CompletedSteps], new HashSet<string>(progress.CompensatedSteps, StringComparer.Ordinal));
+        new(
+            [.. progress.CompletedSteps],
+            new HashSet<string>(progress.CompensatedSteps, StringComparer.Ordinal),
+            new HashSet<string>(progress.Actions, StringComparer.Ordinal));
 
     private static void ValidateKey(string sagaId, Type stateType) {
         Guard.NotNullOrWhiteSpace(sagaId);

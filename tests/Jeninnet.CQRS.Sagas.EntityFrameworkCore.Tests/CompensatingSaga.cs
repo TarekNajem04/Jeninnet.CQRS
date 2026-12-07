@@ -56,5 +56,10 @@ public sealed class CompensatingSaga : SagaStateMachine<CompensationSagaState, C
             .InState("Awaiting")
             .Failure()
             .TransitionTo("Faulted");
+
+        CompensateAction(
+            "compensate",
+            "Faulted",
+            description: "Run the declared undo steps and close the saga.");
     }
 }

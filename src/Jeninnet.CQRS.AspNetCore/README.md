@@ -59,13 +59,14 @@ metadata on the returned `RouteHandlerBuilder`.
 
 ## Operations dashboard
 
-`AddCqrsAdminDashboard` and `MapCqrsAdminDashboard` add a read-only operations view over the
+`AddCqrsAdminDashboard` and `MapCqrsAdminDashboard` add an operations view over the
 outbox, dead-letter, deferred-message, inbox, scheduler, jobs, and saga admin stores:
 
 ```csharp
 builder.Services.AddCqrsAdminDashboard(options => {
     options.PathPrefix = "/_cqrs/admin";
     options.EnableDeadLetterReplay = true;
+    options.EnableSagaActions = true; // machine-declared actions only
 });
 
 app.MapCqrsAdminDashboard().RequireAuthorization("operations");
@@ -86,6 +87,8 @@ external script, style, or font dependency.
 | GET | `/_cqrs/admin/api/jobs/{id}` | One background job |
 | GET | `/_cqrs/admin/api/sagas/{stateType}/{id}` | One saga |
 | GET | `/_cqrs/admin/api/sagas/timeline/{stateType}/{id}` | Ordered saga timeline |
+| GET | `/_cqrs/admin/api/sagas/{stateType}/{sagaId}/actions` | Declared saga actions; disabled by default |
+| POST | `/_cqrs/admin/api/sagas/{stateType}/{sagaId}/actions/{action}` | Execute one declared saga action |
 | POST | `/_cqrs/admin/api/dead-letters/replay?key={key}` | Explicit replay; disabled by default |
 
 List filters: `tenant`, `type`, `status`, `correlation`, `newer-than`, `older-than`, `limit`, and
@@ -102,8 +105,10 @@ Safety defaults:
   trusted reverse proxy.
 - No payloads. Detail endpoints return `null` payloads unless `AllowPayloadInspection` is enabled;
   then the caller must also pass `includePayload=true`. Sensitive headers are always `***`.
-- Replay is the only mutation. It is disabled unless `EnableDeadLetterReplay` is set, and it is
-  at-least-once; the handler must be idempotent.
+- Replay and saga actions are the only mutations. Dead-letter replay is disabled unless
+  `EnableDeadLetterReplay` is set; saga actions are disabled unless `EnableSagaActions` is set and
+  the machine declares the action. Both remain at-least-once, and handlers/retry commands must be
+  idempotent.
 - Unregistered stores list as empty, the `stores` snapshot entry reports `registered: false`, and
   their detail endpoints return 501.
 - Responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and the page sets a

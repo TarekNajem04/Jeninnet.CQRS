@@ -27,4 +27,11 @@ public interface ISagaAdminCatalog {
     /// </summary>
     /// <param name="stateType">Assembly-qualified, full, or simple state type name.</param>
     string? ResolveStateType(string stateType);
+
+    /// <summary>
+    /// Lists the operations the machine explicitly declared. Unknown or ambiguous machines return
+    /// an empty list rather than inventing a generic action.
+    /// </summary>
+    /// <param name="stateType">Assembly-qualified, full, or simple state type name.</param>
+    IReadOnlyList<SagaOperationalActionInfo> GetActions(string stateType);
 }

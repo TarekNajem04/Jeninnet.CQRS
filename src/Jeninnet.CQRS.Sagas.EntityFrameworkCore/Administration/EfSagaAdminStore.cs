@@ -10,10 +10,8 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Administration;
 /// <summary>EF Core admin operations for saga rows.</summary>
 public sealed class EfSagaAdminStore(
     IDbContextFactory<SagaDbContext> contextFactory,
-    TimeProvider clock,
     IServiceProvider services) : ISagaAdminStore {
     private readonly IDbContextFactory<SagaDbContext> _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
-    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
     /// <inheritdoc />
@@ -60,40 +58,35 @@ public sealed class EfSagaAdminStore(
         ArgumentNullException.ThrowIfNull(stateType);
         ArgumentNullException.ThrowIfNull(sagaId);
 
-        var success = false;
-        var matched = 0;
-        var affected = 0;
-        string? error = null;
-        try {
-            await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var row = await db.Sagas
-                .FirstOrDefaultAsync(row => row.StateType == stateType && row.SagaId == sagaId, cancellationToken)
-                .ConfigureAwait(false);
+        var terminate = _services.GetService<ISagaAdminCatalog>()?
+            .GetActions(stateType)
+            .FirstOrDefault(static action => action.Kind == SagaOperationalActionKind.Terminate);
 
-            if(row is null) {
-                error = "not found";
-
-                return new AdminOperationResult(sagaId, false, error);
-            }
-
-            matched = 1;
-            row.CurrentState = "Terminal";
-            row.UpdatedAtUtc = _clock.GetUtcNow();
-            row.Version++;
-            affected = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            success = true;
-
-            return new AdminOperationResult(sagaId, true);
+        if(terminate is null) {
+            return new AdminOperationResult(sagaId, false, "The saga machine declares no terminate action.");
         }
-        catch(Exception exception) {
-            error = exception.Message;
-            throw;
-        }
-        finally {
-            await WriteAuditAsync(
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "saga", "mark-terminal", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = $"{stateType}/{sagaId}" },
-                cancellationToken).ConfigureAwait(false);
-        }
+
+        var result = await ExecuteActionAsync(actor, stateType, sagaId, terminate.Name, cancellationToken).ConfigureAwait(false);
+
+        return new AdminOperationResult(sagaId, result.Executed, result.Error);
+    }
+
+    /// <inheritdoc />
+    public async Task<SagaActionExecutionResult> ExecuteActionAsync(
+        string actor,
+        string stateType,
+        string sagaId,
+        string action,
+        CancellationToken cancellationToken = default) {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(stateType);
+        ArgumentNullException.ThrowIfNull(sagaId);
+        ArgumentNullException.ThrowIfNull(action);
+
+        var executor = _services.GetService<ISagaActionExecutor>()
+            ?? throw new InvalidOperationException("Saga operational actions are not registered. Add AddCqrsSagas<T>() to the host.");
+
+        return await executor.ExecuteAsync(actor, stateType, sagaId, action, cancellationToken).ConfigureAwait(false);
     }
 
     private static IQueryable<SagaRecordEntity> BuildQuery(SagaDbContext db, AdminMessageFilter filter) {
@@ -151,19 +144,5 @@ public sealed class EfSagaAdminStore(
         var dot = simple.LastIndexOf('.');
 
         return dot >= 0 ? simple[(dot + 1)..] : simple;
-    }
-
-    private async Task WriteAuditAsync(AdminAuditRecord record, CancellationToken cancellationToken) {
-        var sink = _services.GetService<IAdminAuditSink>();
-        if(sink is null) {
-            return;
-        }
-
-        try {
-            await sink.WriteAsync(record, cancellationToken).ConfigureAwait(false);
-        }
-        catch {
-            // Audit must never mask the operation result.
-        }
     }
 }

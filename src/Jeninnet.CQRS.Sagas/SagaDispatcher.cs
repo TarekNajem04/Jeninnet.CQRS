@@ -333,7 +333,7 @@ public sealed class SagaDispatcher : INotificationObserver {
     private Task ObserveFaultAsync(SagaObservationContext context, Exception error, CancellationToken cancellationToken) =>
         _observers is null ? Task.CompletedTask : _observers.OnFaultAsync(context, error, cancellationToken);
 
-    private static async Task<(SagaProgress Progress, long Version, IReadOnlyList<string> Compensated)> RunCompensationsAsync( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
+    internal static async Task<(SagaProgress Progress, long Version, IReadOnlyList<string> Compensated)> RunCompensationsAsync( // NOSONAR: Public options/records intentionally group related settings; splitting would fragment the API.
         ISagaRuntime machine,
         ISagaStore store,
         IServiceProvider scopeProvider,
@@ -364,7 +364,7 @@ public sealed class SagaDispatcher : INotificationObserver {
 
             compensated.Add(stepId);
             newlyCompensated.Add(stepId);
-            progress = new SagaProgress(progress.CompletedSteps, compensated);
+            progress = new SagaProgress(progress.CompletedSteps, compensated, progress.ExecutedActions);
             await store.SaveAsync(sagaId, machine.StateType, state, version, progress, cancellationToken).ConfigureAwait(false);
             version++;
         }
@@ -385,7 +385,7 @@ public sealed class SagaDispatcher : INotificationObserver {
             }
         }
 
-        return new SagaProgress(completed, progress.CompensatedSteps);
+        return new SagaProgress(completed, progress.CompensatedSteps, progress.ExecutedActions);
     }
 }
 

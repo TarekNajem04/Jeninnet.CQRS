@@ -85,9 +85,12 @@ jeninnet-cqrs outbox purge --assembly path/to/App.dll --confirm --actor on-call
 jeninnet-cqrs dead-letter replay dead-1 --assembly path/to/App.dll
 jeninnet-cqrs deferred reschedule def-1 --due 2030-01-01T00:00:00Z --assembly path/to/App.dll
 jeninnet-cqrs saga show --state-type OrderSagaState --id saga-1 --assembly path/to/App.dll
+jeninnet-cqrs saga mark-terminal --state-type OrderSagaState --id saga-1 --assembly path/to/App.dll
 ```
 
 Purge is a dry run by default. Replay requires an idempotent handler because it is at-least-once.
+`saga mark-terminal` executes the machine's first declared terminate action; it fails when the
+machine declares none instead of writing an invented state.
 
 ## CI usage
 

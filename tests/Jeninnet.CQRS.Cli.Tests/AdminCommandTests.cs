@@ -141,5 +141,7 @@ public sealed class AdminCommandTests {
         public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<AdminMessageSummary>>([_row]);
         public Task<AdminMessageDetails?> GetAsync(string stateType, string sagaId, CancellationToken cancellationToken = default) => Task.FromResult<AdminMessageDetails?>(new AdminMessageDetails(_row, "{}"));
         public Task<AdminOperationResult> MarkTerminalAsync(string actor, string stateType, string sagaId, CancellationToken cancellationToken = default) => Task.FromResult(new AdminOperationResult(sagaId, true));
+        public Task<SagaActionExecutionResult> ExecuteActionAsync(string actor, string stateType, string sagaId, string action, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SagaActionExecutionResult(sagaId, action, Found: true, Executed: true));
     }
 }

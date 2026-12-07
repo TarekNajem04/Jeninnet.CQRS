@@ -49,6 +49,13 @@ public sealed class CqrsAdminOptions {
     public bool EnableDeadLetterReplay { get; set; }
 
     /// <summary>
+    /// Gets or sets whether machine-declared saga actions may be listed and executed. Default is
+    /// false. Enabling this does not invent actions: the saga machine must declare each retry,
+    /// terminate, or compensate operation, and every execution is audited.
+    /// </summary>
+    public bool EnableSagaActions { get; set; }
+
+    /// <summary>
     /// Gets or sets whether detail endpoints may return payloads when the caller also passes
     /// <c>includePayload=true</c>. Default is false. Headers are always redacted.
     /// </summary>

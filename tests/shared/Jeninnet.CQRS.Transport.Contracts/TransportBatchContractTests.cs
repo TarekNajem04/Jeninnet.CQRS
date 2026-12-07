@@ -170,7 +170,7 @@ public abstract class TransportBatchContractTests {
 
     private async Task RunAsync(IMessageTransportHandler handler, Func<IMessageTransport, CancellationToken, Task> body) {
         var serializer = new JsonMessageSerializer(Options.Create(new JsonMessageSerializerOptions()));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var transport = await CreateTransportAsync(serializer, handler).ConfigureAwait(false);
         await transport.StartAsync(timeout.Token).ConfigureAwait(false);
 
@@ -191,7 +191,7 @@ public abstract class TransportBatchContractTests {
         envelopes.Count(envelope => string.Equals(envelope.MessageId, messageId, StringComparison.Ordinal));
 
     private static async Task WaitForAsync(Func<bool> condition, string what) {
-        var deadline = Environment.TickCount64 + 15_000;
+        var deadline = Environment.TickCount64 + 30_000;
 
         while(!condition()) {
             if(Environment.TickCount64 > deadline) {

@@ -96,7 +96,7 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
             return await next(context).ConfigureAwait(false);
         });
 
-        group.MapGet("/", ServePage);
+        group.MapGet("/", (HttpContext context) => ServePage(context, options));
 
         group.MapGet("/api/snapshot", async (HttpContext context) => {
             if(!TryBuildFilter(context, options, out var filter, out var error)) {
@@ -169,6 +169,7 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                     new CqrsAdminStoreStatus("jobs", jobs is not null, jobRows.Count),
                     new CqrsAdminStoreStatus("saga", sagas is not null, sagaRows.Count),
                 ],
+                options.EnableSagaActions,
                 new CqrsAdminFilterView(
                     filter.TenantId,
                     filter.MessageType,
@@ -320,6 +321,60 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 options.SagaStuckAfter.TotalSeconds));
         });
 
+        group.MapGet("/api/sagas/{stateType}/{sagaId}/actions", async (HttpContext context, string stateType, string sagaId) => {
+            if(!options.EnableSagaActions) {
+                return SagaActionsDisabled();
+            }
+
+            var store = context.RequestServices.GetService<ISagaAdminStore>();
+            if(store is null) {
+                return StoreNotRegistered("saga");
+            }
+
+            var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
+            var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
+            var details = await store.GetAsync(canonical, sagaId, context.RequestAborted).ConfigureAwait(false);
+            if(details is null) {
+                return Results.NotFound();
+            }
+
+            var actions = catalog?.GetActions(canonical) ?? [];
+            var terminal = catalog?.IsTerminal(canonical, details.Summary.Status) ?? false;
+
+            return Results.Json(new CqrsAdminSagaActions(
+                sagaId,
+                canonical,
+                details.Summary.Status,
+                terminal,
+                actions.Select(ProjectAction).ToList()));
+        });
+
+        group.MapPost("/api/sagas/{stateType}/{sagaId}/actions/{action}", async (HttpContext context, string stateType, string sagaId, string action) => {
+            if(!options.EnableSagaActions) {
+                return SagaActionsDisabled();
+            }
+
+            var antiforgeryError = await ValidateAntiforgeryAsync(context, options).ConfigureAwait(false);
+            if(antiforgeryError is not null) {
+                return antiforgeryError;
+            }
+
+            var store = context.RequestServices.GetService<ISagaAdminStore>();
+            if(store is null) {
+                return StoreNotRegistered("saga");
+            }
+
+            var actor = context.User.Identity?.Name;
+            var result = await store.ExecuteActionAsync(
+                string.IsNullOrWhiteSpace(actor) ? DefaultActor : actor,
+                stateType,
+                sagaId,
+                action,
+                context.RequestAborted).ConfigureAwait(false);
+
+            return Results.Json(result);
+        });
+
         group.MapPost("/api/dead-letters/replay", async (HttpContext context, string? key = null) => {
             if(string.IsNullOrWhiteSpace(key)) {
                 return Results.Problem(
@@ -383,16 +438,33 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
     private static bool HasAuthorization(CqrsAdminOptions options) =>
         !string.IsNullOrWhiteSpace(options.AuthorizationPolicy) || options.RequiredRoles is { Length: > 0 };
 
-    private static IResult ServePage(HttpContext context) {
+    private static IResult ServePage(HttpContext context, CqrsAdminOptions options) {
         context.Response.Headers.ContentSecurityPolicy =
             "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'";
-        return Results.Content(CqrsAdminPage.Html, "text/html; charset=utf-8");
+
+        var token = options.RequireAntiforgeryToken
+            ? context.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(context).RequestToken
+            : null;
+        var html = CqrsAdminPage.Html
+            .Replace("__CQRS_REQUIRE_ANTIFORGERY__", options.RequireAntiforgeryToken ? "true" : "false", StringComparison.Ordinal)
+            .Replace("__CQRS_ANTIFORGERY_TOKEN__", token ?? string.Empty, StringComparison.Ordinal);
+
+        return Results.Content(html, "text/html; charset=utf-8");
     }
+
+    private static CqrsAdminSagaAction ProjectAction(SagaOperationalActionInfo action) =>
+        new(action.Name, action.Kind.ToString(), action.TargetState, action.AllowedState, action.Description);
 
     private static IResult StoreNotRegistered(string store) =>
         Results.Problem(
             statusCode: StatusCodes.Status501NotImplemented,
             title: $"The {store} admin store is not registered.");
+
+    private static IResult SagaActionsDisabled() =>
+        Results.Problem(
+            detail: "Set CqrsAdminOptions.EnableSagaActions only after the saga machines declare the operations they support.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Saga operational actions are disabled.");
 
     private static bool IsTrue(string? value) =>
         string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
@@ -572,12 +644,27 @@ internal sealed record CqrsAdminSnapshot(
     IReadOnlyList<CqrsAdminSummary> Jobs,
     IReadOnlyList<CqrsAdminSummary> Sagas,
     IReadOnlyList<CqrsAdminStoreStatus> Stores,
+    bool SagaActionsEnabled,
     CqrsAdminFilterView Filters);
 
 internal sealed record CqrsAdminStoreStatus(
     string Store,
     bool Registered,
     int Rows);
+
+internal sealed record CqrsAdminSagaActions(
+    string SagaId,
+    string StateType,
+    string State,
+    bool IsTerminal,
+    IReadOnlyList<CqrsAdminSagaAction> Actions);
+
+internal sealed record CqrsAdminSagaAction(
+    string Name,
+    string Kind,
+    string? TargetState,
+    string? AllowedState,
+    string? Description);
 
 internal sealed record CqrsAdminFilterView(
     string? TenantId,
@@ -642,6 +729,7 @@ internal static class CqrsAdminPage {
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="cqrs-antiforgery" content="__CQRS_ANTIFORGERY_TOKEN__" />
           <title>Jeninnet CQRS Admin</title>
           <style>
             body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
@@ -659,9 +747,11 @@ internal static class CqrsAdminPage {
             .badge.fault { background: #f8d7da; }
             .badge.compensation { background: #d1ecf1; }
             #timelinePanel { border-top: 2px solid #ddd; padding-top: 1rem; }
+            #actionsPanel { border-top: 2px solid #ddd; padding-top: 1rem; }
+            #actions button { margin: 0 .5rem .5rem 0; }
           </style>
         </head>
-        <body>
+        <body data-antiforgery="__CQRS_REQUIRE_ANTIFORGERY__">
           <h1>Jeninnet CQRS Admin</h1>
           <p class="muted">Read-only. Loopback by default. Payloads stay hidden unless payload inspection is enabled.</p>
           <div>
@@ -680,7 +770,12 @@ internal static class CqrsAdminPage {
           <section><h2>Inbox</h2><table><thead><tr><th>Key</th><th>Status</th><th>Tenant</th><th>Timestamp</th></tr></thead><tbody id="inbox"></tbody></table></section>
           <section><h2>Scheduler</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Next run</th></tr></thead><tbody id="scheduler"></tbody></table></section>
           <section><h2>Jobs</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Error</th></tr></thead><tbody id="jobs"></tbody></table></section>
-          <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th><th>Timeline</th></tr></thead><tbody id="sagas"></tbody></table></section>
+          <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th><th>Timeline</th><th>Actions</th></tr></thead><tbody id="sagas"></tbody></table></section>
+          <section id="actionsPanel" hidden>
+            <h2>Actions: <span id="actionsTitle"></span> <button type="button" onclick="document.getElementById('actionsPanel').hidden = true">Close</button></h2>
+            <p class="muted" id="actionsMeta"></p>
+            <div id="actions"></div>
+          </section>
           <section id="timelinePanel" hidden>
             <h2>Timeline: <span id="timelineTitle"></span> <button type="button" onclick="document.getElementById('timelinePanel').hidden = true">Close</button></h2>
             <p class="muted" id="timelineMeta"></p>
@@ -698,10 +793,19 @@ internal static class CqrsAdminPage {
             function row(values) {
               return '<tr>' + values.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>';
             }
+            let sagaActionsEnabled = false;
+            function antiforgeryHeaders() {
+              if (document.body.dataset.antiforgery !== 'true') return {};
+              const token = document.querySelector('meta[name="cqrs-antiforgery"]').content;
+              return token ? { 'RequestVerificationToken': token } : {};
+            }
             function fill(id, rows, project) {
               document.getElementById(id).innerHTML = rows.map(item => row(project(item))).join('');
             }
             function sagaRow(item) {
+              const actions = sagaActionsEnabled
+                ? '<td><button type="button" onclick="showActions(this)" data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Actions</button></td>'
+                : '<td></td>';
               return '<tr>' +
                 '<td>' + esc(item.key) + '</td>' +
                 '<td>' + esc(item.messageType) + '</td>' +
@@ -709,7 +813,42 @@ internal static class CqrsAdminPage {
                 '<td>' + esc(item.tenantId) + '</td>' +
                 '<td>' + esc(item.timestampUtc) + '</td>' +
                 '<td><button type="button" onclick="showTimeline(this)" data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Timeline</button></td>' +
+                actions +
                 '</tr>';
+            }
+            async function showActions(button) {
+              const type = button.dataset.type;
+              const id = button.dataset.id;
+              const panel = document.getElementById('actionsPanel');
+              const meta = document.getElementById('actionsMeta');
+              const list = document.getElementById('actions');
+              panel.hidden = false;
+              document.getElementById('actionsTitle').textContent = id;
+              meta.textContent = 'Loading...';
+              list.innerHTML = '';
+              const url = base() + 'api/sagas/' + encodeURIComponent(type) + '/' + encodeURIComponent(id) + '/actions';
+              const response = await fetch(url);
+              if (response.status === 403) { meta.textContent = 'Saga actions are disabled.'; return; }
+              if (response.status === 404) { meta.textContent = 'Saga not found.'; return; }
+              if (response.status === 501) { meta.textContent = 'The saga admin store is not registered.'; return; }
+              if (!response.ok) { meta.textContent = 'Action request failed.'; return; }
+              const data = await response.json();
+              meta.textContent = 'state ' + esc(data.state) + (data.isTerminal ? ' · terminal' : '');
+              list.innerHTML = data.actions.length
+                ? data.actions.map(a => '<button type="button" onclick="runAction(this)" data-type="' + esc(data.stateType) + '" data-id="' + esc(data.sagaId) + '" data-action="' + esc(a.name) + '">' + esc(a.name) + ' · ' + esc(a.kind) + (a.targetState ? ' → ' + esc(a.targetState) : '') + '</button>').join('')
+                : '<span class="muted">No actions are declared for this saga.</span>';
+            }
+            async function runAction(button) {
+              const meta = document.getElementById('actionsMeta');
+              const url = base() + 'api/sagas/' + encodeURIComponent(button.dataset.type) + '/' + encodeURIComponent(button.dataset.id) + '/actions/' + encodeURIComponent(button.dataset.action);
+              const response = await fetch(url, { method: 'POST', headers: antiforgeryHeaders() });
+              if (!response.ok) {
+                meta.textContent = 'Action request failed (' + response.status + ').';
+                return;
+              }
+              const result = await response.json();
+              meta.textContent = result.executed ? 'Executed.' : ('Rejected: ' + esc(result.error ?? 'unknown reason'));
+              await refresh();
             }
             function kindCell(entry) {
               if (entry.kind === 'Compensation') return '<span class="badge compensation">Compensation</span>';
@@ -775,6 +914,7 @@ internal static class CqrsAdminPage {
               fill('inbox', data.inbox, x => [x.key, x.status, x.tenantId, x.timestampUtc]);
               fill('scheduler', data.scheduler, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.timestampUtc]);
               fill('jobs', data.jobs, x => [x.key, x.messageType, x.status, x.tenantId, x.attempts, x.errorMessage]);
+              sagaActionsEnabled = data.sagaActionsEnabled === true;
               document.getElementById('sagas').innerHTML = data.sagas.map(sagaRow).join('');
             }
             function base() {

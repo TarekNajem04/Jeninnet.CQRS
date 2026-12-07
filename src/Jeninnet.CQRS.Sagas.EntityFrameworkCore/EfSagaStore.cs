@@ -168,15 +168,17 @@ public sealed class EfSagaStore(
 
         return new SagaProgress(
             dto.CompletedSteps ?? [],
-            new HashSet<string>(dto.CompensatedSteps ?? [], StringComparer.Ordinal));
+            new HashSet<string>(dto.CompensatedSteps ?? [], StringComparer.Ordinal),
+            new HashSet<string>(dto.ExecutedActions ?? [], StringComparer.Ordinal));
     }
 
     private static string WriteProgress(SagaProgress progress) =>
         JsonSerializer.Serialize(new ProgressDto(
             [.. progress.CompletedSteps],
-            [.. progress.CompensatedSteps.Order(StringComparer.Ordinal)]));
+            [.. progress.CompensatedSteps.Order(StringComparer.Ordinal)],
+            [.. progress.Actions.Order(StringComparer.Ordinal)]));
 
-    private sealed record ProgressDto(string[]? CompletedSteps, string[]? CompensatedSteps);
+    private sealed record ProgressDto(string[]? CompletedSteps, string[]? CompensatedSteps, string[]? ExecutedActions = null);
 
     private static void ValidateKey(string sagaId, Type stateType) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sagaId);

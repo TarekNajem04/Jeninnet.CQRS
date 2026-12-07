@@ -124,8 +124,27 @@ message, outcome, row version, timeout marker, compensation step id, and fault t
 Events declared with `OnTimeout`/`Schedule` are marked `IsTimeout` when they are dispatched.
 
 `AddCqrsSagas` also registers `ISagaAdminCatalog`, which resolves assembly-qualified, full, or
-simple state type names and classifies terminal states for operators. A simple name shared by two
-machines is ambiguous and is not resolved.
+simple state type names, lists declared operator actions, and classifies terminal states. A simple
+name shared by two machines is ambiguous and is not resolved.
+
+## Operator actions
+
+Machines may declare bounded recovery actions. The admin layer executes only these actions; it
+never edits state JSON or invents a generic retry:
+
+```csharp
+RetryAction("retry", state => new ReserveStock(state.OrderId), allowedState: "AwaitingPayment");
+CompensateAction("compensate", "Faulted");
+TerminateAction("terminate", "Faulted");
+```
+
+- Retry dispatches the declared command/notification; the message must be idempotent.
+- Terminate and compensate must target a state already declared terminal by a completion or
+  failure transition; compensate also requires at least one declared `Compensate` step.
+- Action names are claimed in `SagaProgress` before side effects, so duplicate or concurrent
+  actions are rejected. Terminal sagas and actions outside `allowedState` are rejected too.
+- `ISagaActionExecutor` performs the work and writes an audit record (actor, target, result, no
+  payload). The dashboard exposes it only when `CqrsAdminOptions.EnableSagaActions` is true.
 
 ## Routing slips
 

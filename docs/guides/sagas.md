@@ -42,6 +42,15 @@ history at `/_cqrs/admin/api/sagas/timeline/{stateType}/{sagaId}` and can filter
 `stuck=true`, using `ISagaAdminCatalog` to exclude terminal states and
 `CqrsAdminOptions.SagaStuckAfter` (ten minutes by default).
 
+## Operator actions
+
+A machine may declare `RetryAction`, `TerminateAction`, and `CompensateAction` operations. The
+operations dashboard and CLI execute only these declarations; they never edit state JSON. Enable
+the HTTP surface with `CqrsAdminOptions.EnableSagaActions`; every attempt is audited, duplicate or
+concurrent actions are rejected through a durable claim, and terminal sagas reject all actions. See
+the [operations guide](operations.md#saga-operational-actions) for the safe procedure and endpoint
+shape.
+
 ## Limits and notes
 
 - Sagas coordinate workflow; they should not become a dumping ground for domain logic.

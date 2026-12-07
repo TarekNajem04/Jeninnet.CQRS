@@ -463,6 +463,86 @@ public class CqrsAdminDashboardTests {
     }
 
     [TestMethod]
+    public async Task SagaActions_AreDisabledByDefaultAsync() {
+        // Arrange
+        await using var app = await StartAppAsync();
+        using var client = app.GetTestClient();
+
+        // Act
+        var list = await client.GetAsync("/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions", TestContext!.CancellationToken);
+        var execute = await client.PostAsync(
+            "/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions/retry",
+            new StringContent(string.Empty),
+            TestContext.CancellationToken);
+        var snapshot = await client.GetAsync("/_cqrs/admin/api/snapshot", TestContext.CancellationToken);
+        using var document = JsonDocument.Parse(await snapshot.Content.ReadAsStringAsync(TestContext.CancellationToken));
+
+        // Assert
+        MSTestAssertions.That(() => list.StatusCode.Should().Be(HttpStatusCode.Forbidden));
+        MSTestAssertions.That(() => execute.StatusCode.Should().Be(HttpStatusCode.Forbidden));
+        MSTestAssertions.That(() => document.RootElement.GetProperty("sagaActionsEnabled").GetBoolean().Should().BeFalse());
+    }
+
+    [TestMethod]
+    public async Task SagaActions_WhenEnabled_ListAndExecuteDeclaredActionsAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(options => options.EnableSagaActions = true);
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+
+        // Act
+        var list = await client.GetAsync("/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions", TestContext!.CancellationToken);
+        var listBody = await list.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        using var listDocument = JsonDocument.Parse(listBody);
+        var execute = await client.PostAsync(
+            "/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions/retry",
+            new StringContent(string.Empty),
+            TestContext.CancellationToken);
+        var executeBody = await execute.Content.ReadAsStringAsync(TestContext.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => list.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => listDocument.RootElement.GetProperty("actions").GetArrayLength().Should().Be(2));
+        MSTestAssertions.That(() => listDocument.RootElement.GetProperty("state").GetString().Should().Be("active"));
+        MSTestAssertions.That(() => execute.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => executeBody.Should().Contain("\"executed\":true"));
+        MSTestAssertions.That(() => stores.Sagas.LastAction.GetValueOrDefault().Actor.Should().Be("cqrs-admin-api"));
+        MSTestAssertions.That(() => stores.Sagas.LastAction.GetValueOrDefault().Action.Should().Be("retry"));
+    }
+
+    [TestMethod]
+    public async Task SagaActions_RequireAuthorizationForRemoteCallersAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(
+            options => {
+                options.AllowRemote = true;
+                options.AuthorizationPolicy = "operations";
+                options.EnableSagaActions = true;
+            },
+            remote: true,
+            configureServices: AddTestAuthentication,
+            enableAuthorization: true);
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+
+        // Act
+        var anonymousList = await client.GetAsync("/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions", TestContext!.CancellationToken);
+        using var authenticatedList = new HttpRequestMessage(HttpMethod.Get, "/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions");
+        authenticatedList.Headers.Add(TestAuthHandler.UserHeader, "operator");
+        var listed = await client.SendAsync(authenticatedList, TestContext.CancellationToken);
+        using var authenticatedExecute = new HttpRequestMessage(HttpMethod.Post, "/_cqrs/admin/api/sagas/ReserveStock/saga-1/actions/retry");
+        authenticatedExecute.Headers.Add(TestAuthHandler.UserHeader, "operator");
+        authenticatedExecute.Content = new StringContent(string.Empty);
+        var executed = await client.SendAsync(authenticatedExecute, TestContext.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => anonymousList.StatusCode.Should().Be(HttpStatusCode.Unauthorized));
+        MSTestAssertions.That(() => listed.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => executed.StatusCode.Should().Be(HttpStatusCode.OK));
+        MSTestAssertions.That(() => stores.Sagas.LastAction.GetValueOrDefault().Actor.Should().Be("operator"));
+    }
+
+    [TestMethod]
     public async Task UnregisteredStores_AreReportedWithoutFailingTheSnapshotAsync() {
         // Arrange
         await using var app = await StartAppAsync(registerStores: false);
@@ -703,6 +783,8 @@ public class CqrsAdminDashboardTests {
 
         public AdminMessageFilter? LastFilter { get; private set; }
 
+        public (string Actor, string Action)? LastAction { get; private set; }
+
         public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
             LastFilter = filter;
             return Task.FromResult<IReadOnlyList<AdminMessageSummary>>(
@@ -717,6 +799,17 @@ public class CqrsAdminDashboardTests {
 
         public Task<AdminOperationResult> MarkTerminalAsync(string actor, string stateType, string sagaId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AdminOperationResult(sagaId, true));
+
+        public Task<SagaActionExecutionResult> ExecuteActionAsync(
+            string actor,
+            string stateType,
+            string sagaId,
+            string action,
+            CancellationToken cancellationToken = default) {
+            LastAction = (actor, action);
+
+            return Task.FromResult(new SagaActionExecutionResult(sagaId, action, Found: true, Executed: true));
+        }
     }
 
     private sealed class FakeSagaCatalog : ISagaAdminCatalog {
@@ -726,6 +819,11 @@ public class CqrsAdminDashboardTests {
 
         public string? ResolveStateType(string stateType) =>
             string.Equals(stateType, "ReserveStock", StringComparison.Ordinal) ? "Fake.ReserveStock" : stateType;
+
+        public IReadOnlyList<SagaOperationalActionInfo> GetActions(string stateType) => [
+            new SagaOperationalActionInfo("retry", SagaOperationalActionKind.Retry, AllowedState: "active"),
+            new SagaOperationalActionInfo("terminate", SagaOperationalActionKind.Terminate, TargetState: "Faulted"),
+        ];
     }
 
     private sealed class FakeSagaTimelineStore : ISagaTimelineStore {
