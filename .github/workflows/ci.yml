@@ -150,6 +150,25 @@ jobs:
       - name: Verify formatting
         run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore --severity info
 
+  parity:
+
+    name: Parity Checker
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      # The full matrix, gap register, and task ledger are maintainer-only.
+      # CI validates the checker itself; the repository audit is a local gate.
+      - name: Run parity checker self-test
+        shell: pwsh
+        run: ./scripts/parity/extract-matrix.ps1 -SelfTest
+
   build-and-test:
 
     name: Build & Test (${{ matrix.os }})
