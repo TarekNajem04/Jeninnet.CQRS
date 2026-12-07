@@ -28,5 +28,7 @@
   href: ADR-0013-enterprise-transport-boundary.md
 - name: ADR-0014 Dapr sidecar boundary
   href: ADR-0014-dapr-sidecar-boundary.md
+- name: ADR-0015 Host boundaries
+  href: ADR-0015-host-boundaries.md
 - name: ADR template
   href: TEMPLATE.md

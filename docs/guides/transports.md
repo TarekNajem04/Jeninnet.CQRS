@@ -143,6 +143,10 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
   application owns the sidecar, component configuration, subscriptions, credentials, retries, and
   dead-letter policy; use `IMessageTransport` for a custom adapter or call the Dapr API directly and
   dispatch into CQRS. See [ADR-0014](../adr/ADR-0014-dapr-sidecar-boundary.md).
+- Handler-level authorization stays host-owned: the endpoint package carries authorization metadata,
+  but the dispatcher does not enforce policies. TTL/priority stay provider-specific, and
+  multi-region/geo-replication stays a deployment boundary. See
+  [ADR-0015](../adr/ADR-0015-host-boundaries.md).
 - Export the message/topology contract with `jeninnet-cqrs schema export --format asyncapi`; see the
   [schema registry](schema-registry.md) for the deterministic drift gate.
 
@@ -165,3 +169,4 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - [Azure Storage Queues](../packages/jeninnet-cqrs-transport-azurestoragequeues.md)
 - [ADR-0013 enterprise transport boundary](../adr/ADR-0013-enterprise-transport-boundary.md)
 - [ADR-0014 Dapr sidecar boundary](../adr/ADR-0014-dapr-sidecar-boundary.md)
+- [ADR-0015 host boundaries](../adr/ADR-0015-host-boundaries.md)
