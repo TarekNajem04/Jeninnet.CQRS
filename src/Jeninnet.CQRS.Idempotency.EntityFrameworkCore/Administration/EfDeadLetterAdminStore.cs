@@ -93,7 +93,7 @@ public sealed class EfDeadLetterAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }

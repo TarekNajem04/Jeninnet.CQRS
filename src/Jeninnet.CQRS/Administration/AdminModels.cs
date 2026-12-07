@@ -86,7 +86,14 @@ public sealed record AdminAuditRecord(
     int Affected,
     bool DryRun,
     bool Success,
-    string? Error = null);
+    string? Error = null) {
+    /// <summary>
+    /// Gets the single target key or saga identity for a targeted operation, or
+    /// <see langword="null"/> for a filter-based operation such as purge. It never contains a
+    /// payload, headers, or secrets.
+    /// </summary>
+    public string? Target { get; init; }
+}
 
 /// <summary>Writes admin audit records. Implementations must not throw into the operation.</summary>
 public interface IAdminAuditSink {

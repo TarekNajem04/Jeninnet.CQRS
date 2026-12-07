@@ -5,6 +5,8 @@
 // Licensed under the MIT License.
 //
 
+using Microsoft.AspNetCore.Antiforgery;
+
 namespace Jeninnet.CQRS.AspNetCore.Administration;
 
 /// <summary>Registration helpers for the read-only CQRS administration dashboard.</summary>
@@ -60,6 +62,14 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
         var group = endpoints.MapGroup(NormalizePrefix(options.PathPrefix));
 
+        if(!string.IsNullOrWhiteSpace(options.AuthorizationPolicy)) {
+            group.RequireAuthorization(options.AuthorizationPolicy);
+        }
+
+        if(options.RequiredRoles.Length > 0) {
+            group.RequireAuthorization(policy => policy.RequireRole(options.RequiredRoles));
+        }
+
         group.AddEndpointFilter(async (context, next) => {
             var httpContext = context.HttpContext;
             httpContext.Response.Headers.CacheControl = "no-store";
@@ -68,9 +78,19 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
             var remote = httpContext.Connection.RemoteIpAddress;
             if(!options.AllowRemote && remote is not null && !IPAddress.IsLoopback(remote)) {
                 return Results.Problem(
-                    detail: "Enable CqrsAdminOptions.AllowRemote only behind an authenticated proxy or an explicit authorization policy.",
+                    detail: "Enable CqrsAdminOptions.AllowRemote only behind an authenticated proxy and an explicit authorization policy or role.",
                     statusCode: StatusCodes.Status403Forbidden,
                     title: "The CQRS admin dashboard is loopback-only.");
+            }
+
+            // Defense in depth for a host that mapped the dashboard without
+            // UseAuthorization: never reach a store as an anonymous remote caller.
+            if(HasAuthorization(options) && httpContext.User.Identity?.IsAuthenticated != true) {
+                return Results.Unauthorized();
+            }
+
+            if(options.RequiredRoles.Length > 0 && !options.RequiredRoles.Any(httpContext.User.IsInRole)) {
+                return Results.Forbid();
             }
 
             return await next(context).ConfigureAwait(false);
@@ -244,6 +264,11 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                     title: "The 'key' query parameter is required.");
             }
 
+            var antiforgeryError = await ValidateAntiforgeryAsync(context, options).ConfigureAwait(false);
+            if(antiforgeryError is not null) {
+                return antiforgeryError;
+            }
+
             if(!options.EnableDeadLetterReplay) {
                 return Results.Problem(
                     detail: "Set CqrsAdminOptions.EnableDeadLetterReplay only after confirming the handler is idempotent.",
@@ -267,6 +292,33 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
         return group;
     }
+
+    private static async Task<IResult?> ValidateAntiforgeryAsync(HttpContext context, CqrsAdminOptions options) {
+        if(!options.RequireAntiforgeryToken) {
+            return null;
+        }
+
+        var antiforgery = context.RequestServices.GetService<IAntiforgery>();
+        if(antiforgery is null) {
+            return Results.Problem(
+                detail: "Call AddAntiforgery() when CqrsAdminOptions.RequireAntiforgeryToken is enabled.",
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "Antiforgery validation is not configured.");
+        }
+
+        try {
+            await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
+            return null;
+        }
+        catch(AntiforgeryValidationException) {
+            return Results.Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "The antiforgery token is missing or invalid.");
+        }
+    }
+
+    private static bool HasAuthorization(CqrsAdminOptions options) =>
+        !string.IsNullOrWhiteSpace(options.AuthorizationPolicy) || options.RequiredRoles is { Length: > 0 };
 
     private static IResult ServePage(HttpContext context) {
         context.Response.Headers.ContentSecurityPolicy =
@@ -435,6 +487,15 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 nameof(options),
                 options.TimelineLimit,
                 "CqrsAdminOptions.TimelineLimit must be at least 1.");
+        }
+
+        if(options.RequiredRoles?.Any(string.IsNullOrWhiteSpace) != false) {
+            throw new ArgumentException("CqrsAdminOptions.RequiredRoles must not contain empty role names.", nameof(options));
+        }
+
+        if(options.AllowRemote && !HasAuthorization(options)) {
+            throw new InvalidOperationException(
+                "CqrsAdminOptions.AllowRemote requires AuthorizationPolicy or RequiredRoles. Keep remote access behind an authenticated proxy and an explicit authorization requirement.");
         }
     }
 }

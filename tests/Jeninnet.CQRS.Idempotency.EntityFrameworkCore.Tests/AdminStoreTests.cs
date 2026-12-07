@@ -56,7 +56,7 @@ public class AdminStoreTests {
             MSTestAssertions.That(() => purged.Should().BeNull());
 
             var audit = (InMemoryAdminAuditSink)provider.GetRequiredService<IAdminAuditSink>();
-            MSTestAssertions.That(() => audit.Records.Should().Contain(record => record.Operation == "purge" && record.Success));
+            MSTestAssertions.That(() => audit.Records.Should().Contain(record => record.Operation == "purge" && record.Success && record.Target is null));
             MSTestAssertions.That(() => audit.Records.Should().Contain(record => record.Operation == "purge" && !record.Success && record.Error == "confirmation required"));
         }
         finally {
@@ -98,7 +98,15 @@ public class AdminStoreTests {
                 MSTestAssertions.That(() => entry.Should().BeNull());
 
                 var audit = (InMemoryAdminAuditSink)provider.GetRequiredService<IAdminAuditSink>();
-                MSTestAssertions.That(() => audit.Records.Should().Contain(record => record.Operation == "replay" && record.Success));
+                var record = audit.Records.Single(item => item.Operation == "replay");
+                MSTestAssertions.That(() => record.Success.Should().BeTrue());
+                MSTestAssertions.That(() => record.Actor.Should().Be("tester"));
+                MSTestAssertions.That(() => record.Target.Should().Be(key));
+
+                // The audit record carries identity and a filter, never the message payload or headers.
+                MSTestAssertions.That(() => record.Filter.MessageType.Should().BeNull());
+                MSTestAssertions.That(() => record.Filter.CorrelationId.Should().BeNull());
+                MSTestAssertions.That(() => record.Error.Should().BeNull());
             }
             finally {
                 await hosted.StopAsync(default).ConfigureAwait(false);

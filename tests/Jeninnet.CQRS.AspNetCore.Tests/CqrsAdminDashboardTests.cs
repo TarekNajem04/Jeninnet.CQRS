@@ -5,6 +5,11 @@
 // Licensed under the MIT License.
 //
 
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+
 namespace Jeninnet.CQRS.AspNetCore.Tests;
 
 /// <summary>
@@ -170,16 +175,146 @@ public class CqrsAdminDashboardTests {
     }
 
     [TestMethod]
+    public async Task Replay_WithAuthenticatedOperator_UsesIdentityAsActorAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(
+            options => options.EnableDeadLetterReplay = true,
+            configureServices: AddTestAuthentication,
+            enableAuthorization: true);
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/_cqrs/admin/api/dead-letters/replay?key=dl-1");
+        request.Headers.Add(TestAuthHandler.UserHeader, "operator");
+
+        // Act
+        var response = await client.SendAsync(request, TestContext!.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.OK));
+        var (actor, key) = stores.DeadLetters.LastReplay.GetValueOrDefault();
+        MSTestAssertions.That(() => actor.Should().Be("operator"));
+        MSTestAssertions.That(() => key.Should().Be("dl-1"));
+    }
+
+    [TestMethod]
+    public async Task RemoteCaller_WithAllowRemoteButNoAuthorization_FailsAtMappingAsync() {
+        // Arrange
+        InvalidOperationException? thrown = null;
+
+        // Act
+        try {
+            await using var app = await StartAppAsync(options => options.AllowRemote = true, remote: true);
+        }
+        catch(InvalidOperationException exception) {
+            thrown = exception;
+        }
+
+        // Assert
+        MSTestAssertions.That(() => thrown.Should().NotBeNull());
+        MSTestAssertions.That(() => thrown!.Message.Should().Contain("AuthorizationPolicy"));
+    }
+
+    [TestMethod]
+    public async Task RemoteCaller_WithPolicy_RequiresAuthenticationBeforeStoreAccessAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(
+            options => {
+                options.AllowRemote = true;
+                options.AuthorizationPolicy = "operations";
+            },
+            remote: true,
+            configureServices: AddTestAuthentication,
+            enableAuthorization: true);
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+
+        // Act
+        var anonymous = await client.GetAsync("/_cqrs/admin/api/snapshot", TestContext!.CancellationToken);
+        var filterAfterAnonymous = stores.Outbox.LastFilter;
+        using var authenticatedRequest = new HttpRequestMessage(HttpMethod.Get, "/_cqrs/admin/api/snapshot");
+        authenticatedRequest.Headers.Add(TestAuthHandler.UserHeader, "operator");
+        var authenticated = await client.SendAsync(authenticatedRequest, TestContext.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized));
+        MSTestAssertions.That(() => filterAfterAnonymous.Should().BeNull());
+        MSTestAssertions.That(() => authenticated.StatusCode.Should().Be(HttpStatusCode.OK));
+    }
+
+    [TestMethod]
+    public async Task RemoteCaller_WithRoles_RejectsMissingRoleAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(
+            options => {
+                options.AllowRemote = true;
+                options.RequiredRoles = ["operations"];
+            },
+            remote: true,
+            configureServices: services => {
+                AddTestAuthentication(services);
+                services.AddAuthorization();
+            },
+            enableAuthorization: true);
+        using var client = app.GetTestClient();
+
+        // Act
+        using var noRoleRequest = new HttpRequestMessage(HttpMethod.Get, "/_cqrs/admin/api/snapshot");
+        noRoleRequest.Headers.Add(TestAuthHandler.UserHeader, "operator");
+        var noRole = await client.SendAsync(noRoleRequest, TestContext!.CancellationToken);
+
+        using var roleRequest = new HttpRequestMessage(HttpMethod.Get, "/_cqrs/admin/api/snapshot");
+        roleRequest.Headers.Add(TestAuthHandler.UserHeader, "operator");
+        roleRequest.Headers.Add(TestAuthHandler.RoleHeader, "operations");
+        var withRole = await client.SendAsync(roleRequest, TestContext.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => noRole.StatusCode.Should().Be(HttpStatusCode.Forbidden));
+        MSTestAssertions.That(() => withRole.StatusCode.Should().Be(HttpStatusCode.OK));
+    }
+
+    [TestMethod]
+    public async Task Replay_WithAntiforgeryRequired_RejectsMissingTokenAsync() {
+        // Arrange
+        await using var app = await StartAppAsync(
+            options => {
+                options.EnableDeadLetterReplay = true;
+                options.RequireAntiforgeryToken = true;
+            },
+            configureServices: services => services.AddAntiforgery());
+        using var client = app.GetTestClient();
+        var stores = app.Services.GetRequiredService<AdminStores>();
+
+        // Act
+        var response = await client.PostAsync(
+            "/_cqrs/admin/api/dead-letters/replay?key=dl-1",
+            content: null,
+            TestContext!.CancellationToken);
+
+        // Assert
+        MSTestAssertions.That(() => response.StatusCode.Should().Be(HttpStatusCode.BadRequest));
+        MSTestAssertions.That(() => stores.DeadLetters.LastReplay.Should().BeNull());
+    }
+
+    [TestMethod]
     public async Task RemoteCaller_IsRejectedUnlessExplicitlyAllowedAsync() {
         // Arrange
         await using var blocked = await StartAppAsync(remote: true);
         using var blockedClient = blocked.GetTestClient();
-        await using var allowed = await StartAppAsync(options => options.AllowRemote = true, remote: true);
+        await using var allowed = await StartAppAsync(
+            options => {
+                options.AllowRemote = true;
+                options.AuthorizationPolicy = "operations";
+            },
+            remote: true,
+            configureServices: AddTestAuthentication,
+            enableAuthorization: true);
         using var allowedClient = allowed.GetTestClient();
+        using var allowedRequest = new HttpRequestMessage(HttpMethod.Get, "/_cqrs/admin/api/snapshot");
+        allowedRequest.Headers.Add(TestAuthHandler.UserHeader, "operator");
 
         // Act
         var blockedResponse = await blockedClient.GetAsync("/_cqrs/admin/api/snapshot", TestContext!.CancellationToken);
-        var allowedResponse = await allowedClient.GetAsync("/_cqrs/admin/api/snapshot", TestContext!.CancellationToken);
+        var allowedResponse = await allowedClient.SendAsync(allowedRequest, TestContext!.CancellationToken);
 
         // Assert
         MSTestAssertions.That(() => blockedResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden));
@@ -317,7 +452,9 @@ public class CqrsAdminDashboardTests {
     private static async Task<WebApplication> StartAppAsync(
         Action<CqrsAdminOptions>? configure = null,
         bool remote = false,
-        bool registerStores = true) {
+        bool registerStores = true,
+        Action<IServiceCollection>? configureServices = null,
+        bool enableAuthorization = false) {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseTestServer();
 
@@ -333,6 +470,7 @@ public class CqrsAdminDashboardTests {
         }
 
         builder.Services.AddCqrsAdminDashboard(configure);
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         if(remote) {
@@ -342,9 +480,44 @@ public class CqrsAdminDashboardTests {
             });
         }
 
+        if(enableAuthorization) {
+            app.UseAuthentication();
+            app.UseAuthorization();
+        }
+
         app.MapCqrsAdminDashboard();
         await app.StartAsync();
         return app;
+    }
+
+    private static void AddTestAuthentication(IServiceCollection services) {
+        services.AddAuthentication(TestAuthHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, configureOptions: null);
+        services.AddAuthorizationBuilder()
+            .AddPolicy("operations", policy => policy.RequireAuthenticatedUser());
+    }
+
+    private sealed class TestAuthHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder) {
+        internal const string SchemeName = "Test";
+        internal const string UserHeader = "X-Test-User";
+        internal const string RoleHeader = "X-Test-Role";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() {
+            if(!Request.Headers.TryGetValue(UserHeader, out var user) || string.IsNullOrWhiteSpace(user)) {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
+            var claims = new List<Claim> { new(ClaimTypes.Name, user.ToString()) };
+            if(Request.Headers.TryGetValue(RoleHeader, out var role) && !string.IsNullOrWhiteSpace(role)) {
+                claims.Add(new Claim(ClaimTypes.Role, role.ToString()));
+            }
+
+            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
+        }
     }
 
     private sealed class AdminStores {

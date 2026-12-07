@@ -91,7 +91,7 @@ public sealed class EfSagaAdminStore(
         }
         finally {
             await WriteAuditAsync(
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "saga", "mark-terminal", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "saga", "mark-terminal", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = $"{stateType}/{sagaId}" },
                 cancellationToken).ConfigureAwait(false);
         }
     }

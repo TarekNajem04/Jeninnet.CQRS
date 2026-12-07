@@ -87,11 +87,35 @@ The ASP.NET Core adapter ships an opt-in operations dashboard over the same admi
 ```csharp
 builder.Services.AddCqrsAdminDashboard(options => {
     options.PathPrefix = "/_cqrs/admin";
+    options.AuthorizationPolicy = "operations";   // required for remote access
+    options.RequiredRoles = ["cqrs-admin"];       // optional second gate
     options.EnableDeadLetterReplay = true;
+    options.RequireAntiforgeryToken = true;       // cookie-authenticated deployments
 });
 
-app.MapCqrsAdminDashboard().RequireAuthorization("operations");
+builder.Services.AddAuthentication("Cookies").AddCookie();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("operations", policy => policy.RequireAuthenticatedUser()));
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapCqrsAdminDashboard();
 ```
+
+`AllowRemote` alone is not enough: mapping throws unless `AuthorizationPolicy` or `RequiredRoles` is
+set. The policy and roles are applied to the whole HTML/JSON group, so an unauthenticated remote
+request is rejected by authorization middleware before any admin store is touched. The endpoint
+filter also rejects anonymous requests and missing roles as a defense-in-depth check. Register the
+named policy in the application; the dashboard does not ship an identity provider.
+
+For reverse proxies, configure ASP.NET Core `ForwardedHeaders` with the exact known proxies and
+only then let it rewrite `RemoteIpAddress`. The loopback check trusts the connection address, not
+an arbitrary `X-Forwarded-For` header. Keep `AllowRemote` off unless the proxy authenticates and
+authorizes callers.
+
+`RequireAntiforgeryToken` protects the replay POST when cookie authentication is used; call
+`AddAntiforgery()` and send the request token. Bearer-token APIs do not need CSRF protection. The
+default remains off for loopback development.
 
 Open `/_cqrs/admin` for the HTML page. It lists the outbox, dead letters, deferred messages, and
 sagas, and polls the JSON API every five seconds. The page has no external assets and sets a
@@ -104,8 +128,10 @@ limit is clamped to `MaxLimit`.
 
 Safety defaults:
 
-- The dashboard is loopback-only. Set `AllowRemote` only when the route group also requires
-  authorization and sits behind a trusted proxy.
+- The dashboard is loopback-only. `AllowRemote` requires `AuthorizationPolicy` or `RequiredRoles`
+  at mapping time; keep it behind a trusted proxy that authenticates callers.
+- Remote authorization is evaluated before store access. Use `UseAuthentication` and
+  `UseAuthorization`, and register the named policy yourself.
 - Detail endpoints return `null` payloads. Set `AllowPayloadInspection` and pass
   `includePayload=true` to inspect one; sensitive headers stay redacted as `***`.
 - Dead-letter replay is disabled. Set `EnableDeadLetterReplay` only after confirming the handler
@@ -137,9 +163,12 @@ most the newest 1000 saga rows, then applies the requested page size.
 ## Limits
 
 - A replay can duplicate side effects; handlers must be idempotent.
-- The in-memory audit sink is process-local; use a durable sink for compliance.
-- The dashboard has no authentication model of its own; compose `RequireAuthorization` and keep
-  `AllowRemote` off by default.
+- EF admin stores write an `AdminAuditRecord` with actor, store, operation, target key, timestamp,
+  filter, counts, and result. The record has no payload or headers; redaction applies to detail
+  responses. The default in-memory sink is process-local; replace `IAdminAuditSink` with a durable
+  sink for compliance.
+- The dashboard does not ship an identity provider. It composes with ASP.NET Core authorization
+  through `AuthorizationPolicy`/`RequiredRoles` or an explicit `RequireAuthorization` convention.
 - The dashboard is not a replacement for Grafana, OpenTelemetry, or a production alerting system.
 - The dashboard and timeline JSON use runtime serialization and are not part of the NativeAOT
   certification.

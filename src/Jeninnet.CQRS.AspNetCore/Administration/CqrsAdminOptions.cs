@@ -17,9 +17,30 @@ public sealed class CqrsAdminOptions {
 
     /// <summary>
     /// Gets or sets whether non-loopback callers may reach the dashboard. Default is false.
-    /// Enable only behind an authenticated reverse proxy or an explicit authorization policy.
+    /// When enabled, <see cref="AuthorizationPolicy"/> or <see cref="RequiredRoles"/> must also be
+    /// set; remote access without an authorization requirement is rejected at mapping time.
     /// </summary>
     public bool AllowRemote { get; set; }
+
+    /// <summary>
+    /// Gets or sets the named ASP.NET Core authorization policy required for the whole dashboard.
+    /// The policy must be registered in the application's authorization options. When omitted and
+    /// <see cref="RequiredRoles"/> is empty, the dashboard is loopback-only.
+    /// </summary>
+    public string? AuthorizationPolicy { get; set; }
+
+    /// <summary>
+    /// Gets or sets the roles that may access the dashboard. Any listed role satisfies the role
+    /// requirement; when both a policy and roles are set, both requirements apply. Default is empty.
+    /// </summary>
+    public string[] RequiredRoles { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets whether the dead-letter replay POST validates an antiforgery token. Default is
+    /// false for loopback development. Enable it when cookie authentication is used; bearer-token
+    /// APIs do not need CSRF protection. Requires <c>AddAntiforgery()</c>.
+    /// </summary>
+    public bool RequireAntiforgeryToken { get; set; }
 
     /// <summary>
     /// Gets or sets whether the explicit dead-letter replay endpoint is enabled. Default is false.

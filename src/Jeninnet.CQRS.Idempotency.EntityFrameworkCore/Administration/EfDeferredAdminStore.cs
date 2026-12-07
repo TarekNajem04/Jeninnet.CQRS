@@ -86,7 +86,7 @@ public sealed class EfDeferredAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "cancel", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "cancel", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }
@@ -127,7 +127,7 @@ public sealed class EfDeferredAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "reschedule", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "reschedule", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }

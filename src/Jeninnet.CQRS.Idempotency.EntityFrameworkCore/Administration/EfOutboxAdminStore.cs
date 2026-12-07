@@ -95,7 +95,7 @@ public sealed class EfOutboxAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "outbox", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "outbox", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }

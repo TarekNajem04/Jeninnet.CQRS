@@ -84,11 +84,25 @@ outbox, dead-letter, deferred-message, and saga admin stores:
 ```csharp
 builder.Services.AddCqrsAdminDashboard(options => {
     options.PathPrefix = "/_cqrs/admin";
+    options.AuthorizationPolicy = "operations";
+    options.RequiredRoles = ["cqrs-admin"];
     options.EnableDeadLetterReplay = true;
+    options.RequireAntiforgeryToken = true;
 });
 
-app.MapCqrsAdminDashboard().RequireAuthorization("operations");
+builder.Services.AddAuthentication("Cookies").AddCookie();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("operations", policy => policy.RequireAuthenticatedUser()));
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapCqrsAdminDashboard();
 ```
+
+`AllowRemote` requires `AuthorizationPolicy` or `RequiredRoles`; mapping throws otherwise. Remote
+authorization runs before store access. Configure `ForwardedHeaders` with known proxies when the
+dashboard sits behind one, and keep `AllowRemote` off by default. `RequireAntiforgeryToken` protects
+the replay POST for cookie-authenticated deployments.
 
 Open `/_cqrs/admin` in a browser. The HTML page polls the JSON API every five seconds and has no
 external script, style, or font dependency.
@@ -111,8 +125,8 @@ available when `AddCqrsSagaTimeline()` or `AddCqrsEfSagaTimeline()` is registere
 
 Safety defaults:
 
-- Loopback-only. `AllowRemote` must stay off unless the route group also has authorization and a
-  trusted reverse proxy.
+- Loopback-only. `AllowRemote` requires `AuthorizationPolicy` or `RequiredRoles` and a trusted
+  authenticated reverse proxy.
 - No payloads. Detail endpoints return `null` payloads unless `AllowPayloadInspection` is enabled;
   then the caller must also pass `includePayload=true`. Sensitive headers are always `***`.
 - Replay is the only mutation. It is disabled unless `EnableDeadLetterReplay` is set, and it is

@@ -45,6 +45,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Deterministic AsyncAPI 3.1 export over the schema manifest and transport topology, with CLI export/check, shared headers, and drift snapshots.
 - Transactional command outbox with `ICommandOutbox`, send/publish delivery modes, message-version persistence, and command-aware lease/retry/dead-letter handling.
 - Per-transport AOT/trimming matrix, single-provider probe, and CI matrix gate; HTTP, NATS, and in-memory are certified, with documented provider/core exceptions for RabbitMQ and MQTT.
+- Admin dashboard authorization policies/roles, remote-access hardening, antiforgery opt-in for replay, and audit targets without payloads or headers.
 
 ### Fixed
 
