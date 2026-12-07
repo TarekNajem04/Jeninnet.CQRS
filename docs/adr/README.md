@@ -24,6 +24,7 @@ dates current, and add the row to this registry in the same commit.
 | [ADR-0011](ADR-0011-mqttnet-4-netstandard.md) | MQTT stays on MQTTnet 4.3 for `netstandard2.0` reach | Accepted | 2026-11-19 | 2027-03-31 |
 | [ADR-0012](ADR-0012-shared-jeninnet-samples.md) | Cross-product samples use a hybrid model; shared repo only after two showcases | Accepted (post-1.0) | 2026-12-05 | 2027-03-31 / two showcases |
 | [ADR-0013](ADR-0013-enterprise-transport-boundary.md) | ActiveMQ/Artemis, Pulsar, IBM MQ, Solace, and MSMQ stay provider integration boundaries | Accepted | 2026-12-07 | 2027-06-30 |
+| [ADR-0014](ADR-0014-dapr-sidecar-boundary.md) | Dapr pub/sub stays a sidecar and application integration boundary | Accepted | 2026-12-07 | 2027-06-30 |
 
 ## Quarterly review
 

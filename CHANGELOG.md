@@ -62,6 +62,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Added SQL Server and PostgreSQL queue transports with provider-neutral row leasing, visibility timeout, retry, poison/dead-letter handling, application-owned schema, and shared transport contract tests.
 - Added the Azure Storage Queues transport with base64 envelopes, 48 KiB raw payload bound, visibility/dequeue-count poison handling, queue naming, and Azurite tests.
 - Added ADR-0013: ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ remain provider integration boundaries; no first-party transport packages are added in the 1.x line.
+- Added ADR-0014: Dapr pub/sub stays a sidecar and application integration boundary; no first-party Dapr transport or state/workflow bridge is added in the 1.x line.
 
 ### Fixed
 

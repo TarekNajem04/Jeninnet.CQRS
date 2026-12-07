@@ -139,6 +139,10 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
   high-throughput Azure messaging.
 - ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ are provider integration boundaries, not
   first-party transport packages; see [ADR-0013](../adr/ADR-0013-enterprise-transport-boundary.md).
+- Dapr pub/sub is a sidecar and application integration boundary, not a first-party transport. The
+  application owns the sidecar, component configuration, subscriptions, credentials, retries, and
+  dead-letter policy; use `IMessageTransport` for a custom adapter or call the Dapr API directly and
+  dispatch into CQRS. See [ADR-0014](../adr/ADR-0014-dapr-sidecar-boundary.md).
 - Export the message/topology contract with `jeninnet-cqrs schema export --format asyncapi`; see the
   [schema registry](schema-registry.md) for the deterministic drift gate.
 
@@ -160,3 +164,4 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - [PostgreSQL](../packages/jeninnet-cqrs-transport-postgresql.md)
 - [Azure Storage Queues](../packages/jeninnet-cqrs-transport-azurestoragequeues.md)
 - [ADR-0013 enterprise transport boundary](../adr/ADR-0013-enterprise-transport-boundary.md)
+- [ADR-0014 Dapr sidecar boundary](../adr/ADR-0014-dapr-sidecar-boundary.md)

@@ -132,3 +132,4 @@ ship compiled EF Core models and schema-registry integration; revisit the deferr
 - [ ] Schema registry integration for contract-first messaging
 - [ ] Post-1.0 sample decision: [ADR-0012](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0012-shared-jeninnet-samples.md) keeps focused samples in their owning repositories and creates `Jeninnet.Samples` only after two cross-product showcases ship.
 - [x] Enterprise transport boundary: [ADR-0013](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0013-enterprise-transport-boundary.md) keeps ActiveMQ/Artemis, Pulsar, IBM MQ, Solace, and MSMQ as provider integration boundaries.
+- [x] Dapr boundary: [ADR-0014](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0014-dapr-sidecar-boundary.md) keeps Dapr pub/sub as a sidecar and application integration boundary; no first-party Dapr transport or workflow bridge is added in the 1.x line.
