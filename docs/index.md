@@ -10,8 +10,9 @@ integration, observability, and testing tools.
 
 1. Read [Getting started](guides/getting-started.md) to build the first command/query flow.
 2. Read [Concepts](guides/concepts.md) to understand the runtime model.
-3. Coming from MediatR or MassTransit? Use the
-   [migration guide](guides/migration-mediatr-masstransit.md).
+3. Coming from MediatR, MassTransit, NServiceBus, Rebus, or CAP? Use the
+   [MediatR and MassTransit guide](guides/migration-mediatr-masstransit.md) or the
+   [NServiceBus, Rebus, and CAP guide](guides/migration-nservicebus-rebus-cap.md).
 4. See the [Jeninnet family sample](guides/family-sample.md) for Assertions, Validation,
    Localization, FileQuery, and CQRS together.
 5. Use the [Package index](packages.md) to pick the exact package you need.

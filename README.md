@@ -19,6 +19,7 @@
 - [Full documentation](https://tareknajem04.github.io/Jeninnet.CQRS/)
 - [Getting started](https://tareknajem04.github.io/Jeninnet.CQRS/guides/getting-started.html)
 - [Migrate from MediatR and MassTransit](https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-mediatr-masstransit.html)
+- [Migrate from NServiceBus, Rebus, and CAP](https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-nservicebus-rebus-cap.html)
 - [Jeninnet family sample](https://tareknajem04.github.io/Jeninnet.CQRS/guides/family-sample.html)
 - [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)

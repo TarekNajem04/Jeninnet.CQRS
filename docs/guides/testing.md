@@ -133,3 +133,4 @@ broker.ShouldHaveDispatched<CreateOrder>(c => c.Id == "O-1");
 
 - [Jeninnet.CQRS.Testing](../packages/jeninnet-cqrs-testing.md)
 - [Shared transport contracts](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/tests/shared/Jeninnet.CQRS.Transport.Contracts)
+- [NServiceBus, Rebus, and CAP migration guide](migration-nservicebus-rebus-cap.md)

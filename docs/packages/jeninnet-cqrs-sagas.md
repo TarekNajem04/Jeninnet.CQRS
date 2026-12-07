@@ -206,6 +206,7 @@ seam remain CQRS-61.
 
 - [Package index](../packages.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Sagas/)
+- [NServiceBus, Rebus, and CAP migration guide](../guides/migration-nservicebus-rebus-cap.md)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Sagas)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Sagas/README.md)
 - [API reference](xref:Jeninnet.CQRS)

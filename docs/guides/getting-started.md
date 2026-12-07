@@ -54,7 +54,9 @@ If you prefer reflection-based registration (not AOT-friendly), use `AddCqrsByRe
 
 - Read [Concepts](concepts.md) for the runtime model.
 - Coming from MediatR or MassTransit? Use the
-  [migration guide](migration-mediatr-masstransit.md).
+  [MediatR and MassTransit migration guide](migration-mediatr-masstransit.md).
+- Coming from NServiceBus, Rebus, or CAP? Use the
+  [second-tier migration guide](migration-nservicebus-rebus-cap.md).
 - See the [Jeninnet family sample](family-sample.md) for Assertions, Validation, Localization,
   FileQuery, and CQRS together.
 - Pick a capability from the guides (validation, resilience, idempotency, transports, sagas, etc.).

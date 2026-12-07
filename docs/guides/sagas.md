@@ -65,3 +65,4 @@ shape.
 
 - [Jeninnet.CQRS.Sagas](../packages/jeninnet-cqrs-sagas.md)
 - [Jeninnet.CQRS.Sagas.EntityFrameworkCore](../packages/jeninnet-cqrs-sagas-entityframeworkcore.md)
+- [NServiceBus, Rebus, and CAP migration guide](migration-nservicebus-rebus-cap.md)

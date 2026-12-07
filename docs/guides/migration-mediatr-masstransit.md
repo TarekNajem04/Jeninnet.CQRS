@@ -7,7 +7,8 @@ registration only after the new path is verified.
 The compiled companion is
 [`samples/Jeninnet.CQRS.Sample.Migration`](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/samples/Jeninnet.CQRS.Sample.Migration).
 Every "after" snippet below is represented by that sample or by an existing sample linked in the
-section.
+section. For NServiceBus, Rebus, and CAP, continue with the
+[second-tier migration guide](migration-nservicebus-rebus-cap.md).
 
 ## Mental model
 
@@ -421,6 +422,7 @@ before publishing natively.
 ## Compiled companion and next reading
 
 - [Migration sample](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/samples/Jeninnet.CQRS.Sample.Migration)
+- [NServiceBus, Rebus, and CAP migration guide](migration-nservicebus-rebus-cap.md)
 - [Getting started](getting-started.md)
 - [Concepts](concepts.md)
 - [Transports](transports.md)

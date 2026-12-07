@@ -1,16 +1,20 @@
 # Jeninnet.CQRS.Sample.Migration
 
 Compiled companion for the
-[MediatR and MassTransit migration guide](../../docs/guides/migration-mediatr-masstransit.md).
+[MediatR and MassTransit migration guide](../../docs/guides/migration-mediatr-masstransit.md)
+and the
+[NServiceBus, Rebus, and CAP migration guide](../../docs/guides/migration-nservicebus-rebus-cap.md).
 
-It demonstrates the "after" side of the guide:
+It demonstrates the "after" side of both guides:
 
 - `ICommand` / `IQuery` and their handlers with `ICqrsBroker`.
 - `INotification` / `INotificationHandler` fan-out.
-- A MassTransit-style consumer as `IMessageTransportHandler` plus
-  `TransportMessageReader` and application dispatch.
-- A saga state machine with correlated events and follow-up commands.
-- Notification outbox registration.
+- Peer-style consumers (`IConsumer<T>`, `IHandleMessages<T>`, `[CapSubscribe]`) as
+  `IMessageTransportHandler` plus `TransportMessageReader` and application dispatch.
+- A CAP-style publisher over `IMessageTransport` with explicit envelope metadata.
+- A saga state machine with correlated events, follow-up commands, a declared compensation, a
+  timeout, and a terminal failure state.
+- Notification outbox, deferred delivery, and in-memory transport registration.
 - The in-memory test harness for handler and message assertions.
 
 ## Run

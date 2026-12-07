@@ -14,6 +14,8 @@
       href: guides/concepts.md
     - name: Migrate from MediatR and MassTransit
       href: guides/migration-mediatr-masstransit.md
+    - name: Migrate from NServiceBus, Rebus, and CAP
+      href: guides/migration-nservicebus-rebus-cap.md
     - name: Jeninnet family sample
       href: guides/family-sample.md
     - name: Validation

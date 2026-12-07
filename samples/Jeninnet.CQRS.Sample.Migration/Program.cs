@@ -9,62 +9,64 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services
     .AddCqrs()
     .AddCqrsMessageSerialization()
+    .AddCqrsDeferredDelivery()
+    .AddCqrsInMemoryTransport()
     .AddCqrsNotificationOutbox()
     .AddCqrsSagas<OrderSaga>()
     .AddSingleton<MigrationLog>()
-    .AddSingleton<IMessageTransportHandler, OrderPlacedConsumer>();
+    .AddSingleton<IMessageTransportHandler, OrderPlacedConsumer>()
+    .AddSingleton<OrderEventPublisher>();
 
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 
 using var host = builder.Build();
 await host.StartAsync().ConfigureAwait(false);
 
+var transport = host.Services.GetRequiredService<IMessageTransport>();
+await transport.StartAsync().ConfigureAwait(false);
+
 try {
     var broker = host.Services.GetRequiredService<ICqrsBroker>();
     var log = host.Services.GetRequiredService<MigrationLog>();
+    var publisher = host.Services.GetRequiredService<OrderEventPublisher>();
 
     var orderId = await broker.DispatchAsync<PlaceOrder, string>(new PlaceOrder("order-1")).ConfigureAwait(false);
     await broker.PublishAsync(new PaymentTaken(orderId, "payment-1")).ConfigureAwait(false);
 
     var order = await broker.DispatchAsync<GetOrder, OrderView>(new GetOrder(orderId)).ConfigureAwait(false);
 
-    var consumer = host.Services.GetRequiredService<IMessageTransportHandler>();
-    var serializer = host.Services.GetRequiredService<IMessageSerializer>();
-    var payload = serializer.Serialize(new OrderPlaced("order-2"), typeof(OrderPlaced));
-    var envelope = new TransportEnvelope(
-        "migration-order-2",
-        typeof(OrderPlaced).AssemblyQualifiedName!,
-        serializer.ContentType,
-        payload,
-        CorrelationId: "migration-correlation",
-        CausationId: null,
-        TenantId: null,
-        PartitionKey: null,
-        DateTimeOffset.UtcNow,
-        new Dictionary<string, string>(StringComparer.Ordinal),
-        new TransportTopology("orders", "orders", "orders", "orders"),
-        TransportDeliveryMode.Publish);
+    // A failed payment exercises the declared compensation before the terminal state is written.
+    await broker.DispatchAsync<PlaceOrder, string>(new PlaceOrder("order-failed")).ConfigureAwait(false);
+    await broker.PublishAsync(new PaymentFailed("order-failed", "card declined")).ConfigureAwait(false);
 
-    await consumer.HandleAsync(envelope).ConfigureAwait(false);
+    // A CAP-style publisher goes through the transport; the registered consumer dispatches locally.
+    await publisher.PublishOrderPlacedAsync("order-transport").ConfigureAwait(false);
+
     await WaitForAsync(
-        () => log.FollowUps.Count >= 3 && log.Notifications.Count >= 2,
+        () => log.FollowUps.Contains("ShipOrder:order-1", StringComparer.Ordinal) &&
+              log.FollowUps.Contains("ReserveStock:order-transport", StringComparer.Ordinal) &&
+              log.FollowUps.Contains("ReleaseStock:order-failed", StringComparer.Ordinal) &&
+              log.Notifications.Contains("order-transport", StringComparer.Ordinal),
         TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
-    if(!log.Notifications.Contains("order-2", StringComparer.Ordinal) ||
+    if(!log.Notifications.Contains("order-transport", StringComparer.Ordinal) ||
        !log.FollowUps.Contains("ReserveStock:order-1", StringComparer.Ordinal) ||
        !log.FollowUps.Contains("ShipOrder:order-1", StringComparer.Ordinal) ||
-       !log.FollowUps.Contains("ReserveStock:order-2", StringComparer.Ordinal)) {
+       !log.FollowUps.Contains("ReserveStock:order-transport", StringComparer.Ordinal) ||
+       !log.FollowUps.Contains("ReleaseStock:order-failed", StringComparer.Ordinal)) {
         throw new InvalidOperationException(
-            "The migration sample did not observe the expected notification and saga follow-up messages.");
+            "The migration sample did not observe the expected notification, saga, compensation, and transport messages.");
     }
 
     Console.WriteLine("=== Jeninnet CQRS migration sample ===");
     Console.WriteLine($"command/query: {order.OrderId} -> {order.Status}");
     Console.WriteLine($"notifications: {string.Join(", ", log.Notifications)}");
     Console.WriteLine($"saga follow-ups: {string.Join(", ", log.FollowUps)}");
-    Console.WriteLine($"consumer dispatch: {log.Notifications.Contains("order-2", StringComparer.Ordinal)}");
+    Console.WriteLine($"transport dispatch: {log.Notifications.Contains("order-transport", StringComparer.Ordinal)}");
+    Console.WriteLine($"compensation: {log.FollowUps.Contains("ReleaseStock:order-failed", StringComparer.Ordinal)}");
 }
 finally {
+    await transport.StopAsync().ConfigureAwait(false);
     await host.StopAsync().ConfigureAwait(false);
 }
 

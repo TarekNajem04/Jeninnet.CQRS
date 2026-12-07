@@ -119,4 +119,5 @@ Existing databases need the `DeliveryMode`, `MessageVersion`, and `TraceContext`
 - [Idempotency](idempotency.md)
 - [Dead letters](dead-letters.md)
 - [Payload encryption](encryption.md)
+- [NServiceBus, Rebus, and CAP migration guide](migration-nservicebus-rebus-cap.md)
 - [Troubleshooting](troubleshooting.md)
