@@ -34,6 +34,68 @@ builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 - Confirm the handler receives the expected envelope/payload.
 - Confirm failure handling (retry/dead-letter/visibility) matches the provider contract.
 
+## Batch consumers
+
+Batch consumption is opt-in and transport-neutral. Implement `IMessageBatchTransportHandler` when
+high volume justifies amortizing a transaction, database round trip, or deserialization setup
+across several envelopes:
+
+```csharp
+public sealed class OrderBatchHandler : IMessageBatchTransportHandler {
+    public BatchReceiveOptions BatchOptions { get; } = new() {
+        MaxBatchSize = 64,
+        BatchTimeout = TimeSpan.FromMilliseconds(250),
+        Retry = new EndpointRetryPolicy { MaxAttempts = 3, Delay = TimeSpan.FromSeconds(1) },
+    };
+
+    public async Task<TransportBatchResult> HandleBatchAsync(
+        TransportBatch batch,
+        CancellationToken cancellationToken) {
+        // One transaction over the whole batch; collect per-envelope outcomes.
+        var results = new TransportBatchItemResult[batch.Count];
+        for (var index = 0; index < batch.Count; index++) {
+            // ... handle batch.Envelopes[index] ...
+            results[index] = TransportBatchItemResult.Success(index);
+        }
+        return TransportBatchResult.Create(results);
+    }
+}
+
+services.AddCqrsBatchConsumer<OrderBatchHandler>();
+```
+
+- `MaxBatchSize` bounds memory and transaction size; `BatchTimeout` bounds the latency added while
+  a batch fills. Both are validated when the transport starts.
+- Return exactly one result per envelope. Returning a failure for one item lets the transport retry
+  or dead-letter that item without replaying the successful prefix.
+- The default single-message path is unchanged. A batch handler is appropriate for independent
+  messages that can share a transaction and tolerate a short fill window; it is the wrong tool for
+  long-running per-message work or strict low-latency request/reply.
+- The in-memory transport preserves enqueue order, retries only failed items up to
+  `BatchReceiveOptions.Retry`, and records exhausted failures in `IDeadLetterStore` when one is
+  registered. Without a store, `InMemoryTransport.BatchItemFaulted` is the last observation point.
+- Kafka collects up to the maximum or timeout, calls the handler once, commits the contiguous
+  successful prefix per partition, and seeks to the first failed offset. The failed item and later
+  items in that partition replay; earlier successful items do not. Kafka's offset retry is
+  authoritative, so `BatchReceiveOptions.Retry` is not applied in-process by that adapter.
+- Batching changes acknowledgement granularity, not delivery guarantees: it is still at-least-once,
+  never exactly-once. Providers with cumulative offsets cannot acknowledge past a hole.
+- Batch handlers receive raw envelopes. Receive filters, consumer middleware, and consume
+  observers stay on the single-message path; wrap a single handler with `BatchTransportHandler`
+  and pass `ReceiveFilterPipeline` when those per-envelope behaviors are required.
+
+`BatchTransportHandler` exposes a batch consumer to transports whose consumer list is typed as
+`IMessageTransportHandler`. It can also wrap an existing single-message handler so the transport
+batches delivery while the handler still processes one envelope at a time; pass the shared
+`ReceiveFilterPipeline` to preserve endpoint filters, retry, and consumption timeout:
+
+```csharp
+services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
+    sp.GetRequiredService<OrderMessageHandler>(),
+    new BatchReceiveOptions { MaxBatchSize = 32, BatchTimeout = TimeSpan.FromMilliseconds(100) },
+    sp.GetService<ReceiveFilterPipeline>()));
+```
+
 ## Limits and notes
 
 - Most broker transports are at-least-once; combine with idempotency.

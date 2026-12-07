@@ -6,7 +6,8 @@ It shows:
 
 - a handler test using `AddCqrsTestHarness()` and `InvokeAndWaitAsync`;
 - cascading dispatch tracking through `Consumed`;
-- a saga transition and follow-up assertion through `CreateSagaHarness`.
+- a saga transition and follow-up assertion through `CreateSagaHarness`;
+- a bounded batch consumer registered with `AddCqrsBatchConsumer` and awaited through the handler.
 
 Run:
 

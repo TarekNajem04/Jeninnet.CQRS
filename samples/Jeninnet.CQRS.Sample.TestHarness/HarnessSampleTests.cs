@@ -41,6 +41,31 @@ public sealed class HarnessSampleTests {
         MSTestAssertions.That(() => host.Sagas.Single<SagaObservationContext>().SagaId.Should().Be("saga-1"));
     }
 
+    [TestMethod]
+    public async Task BatchConsumer_ReceivesABoundedBatchAsync() {
+        var services = CreateServices();
+        services.AddCqrsTestHarness();
+        services.AddCqrsBatchConsumer<OrderBatchHandler>();
+
+        await using var host = await services.BuildCqrsTestHostAsync().ConfigureAwait(false);
+        var transport = host.GetRequiredService<IMessageTransport>();
+        var handler = host.GetRequiredService<OrderBatchHandler>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        await transport.SendAsync(
+            new PlaceOrder("batch-1"),
+            new TransportMessageOptions { MessageId = "batch-1" },
+            timeout.Token).ConfigureAwait(false);
+        await transport.SendAsync(
+            new PlaceOrder("batch-2"),
+            new TransportMessageOptions { MessageId = "batch-2" },
+            timeout.Token).ConfigureAwait(false);
+
+        var batch = await handler.NextBatch.WaitAsync(timeout.Token).ConfigureAwait(false);
+
+        MSTestAssertions.That(() => batch.Envelopes.Select(static envelope => envelope.MessageId).Should().Equal("batch-1", "batch-2"));
+    }
+
     private static ServiceCollection CreateServices() {
         var services = new ServiceCollection();
         services.AddSingleton<ICommandDispatcher, CommandDispatcher>();
@@ -86,5 +111,22 @@ public sealed class SampleSaga : SagaStateMachine<SampleSagaState, SampleEvent> 
             .TransitionTo("Completed")
             .Completed()
             .Publish(static (state, _) => new SampleFollowUp(state.Id));
+    }
+}
+
+public sealed class OrderBatchHandler : IMessageBatchTransportHandler {
+    private readonly TaskCompletionSource<TransportBatch> _batch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public BatchReceiveOptions BatchOptions { get; } = new() {
+        MaxBatchSize = 2,
+        BatchTimeout = TimeSpan.FromSeconds(5),
+    };
+
+    public Task<TransportBatch> NextBatch => _batch.Task;
+
+    public Task<TransportBatchResult> HandleBatchAsync(TransportBatch batch, CancellationToken cancellationToken = default) {
+        _batch.TrySetResult(batch);
+
+        return Task.FromResult(TransportBatchResult.AllSucceeded(batch.Count));
     }
 }

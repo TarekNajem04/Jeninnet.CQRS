@@ -7,6 +7,7 @@
 global using System.Diagnostics.Metrics;
 global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
+global using Jeninnet.CQRS.DeadLetters;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Inbox;
 global using Jeninnet.CQRS.Serialization;

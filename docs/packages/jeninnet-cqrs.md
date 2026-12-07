@@ -99,6 +99,8 @@ project in [Getting started](../guides/getting-started.md) and in
   and saga stores for development and tests.
 - `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` and `Jeninnet.CQRS.Sagas.EntityFrameworkCore`
   persist the same contracts. Delivery remains at-least-once; consumers must be idempotent.
+- `IMessageBatchTransportHandler` adds opt-in bounded-batch consumption for the in-memory and
+  Kafka transports; return one result per envelope to preserve per-message acknowledgement.
 - Transports, serializers, result adapters, validation, caching, resilience, and observability are
   opt-in packages. See the [package index](../packages.md) and the
   [transports guide](../guides/transports.md).

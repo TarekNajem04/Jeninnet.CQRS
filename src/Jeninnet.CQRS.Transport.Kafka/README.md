@@ -39,6 +39,38 @@ at-least-once. **Exactly-once transactions and Kafka Streams are out of scope** 
 transactional outbox/handler resource can join the Kafka transaction). Producer idempotence is on
 by default to avoid duplicate retries per partition, not to promise exactly-once handler effects.
 
+## Batch consumers
+
+Implement `IMessageBatchTransportHandler` and register it with `AddCqrsBatchConsumer<T>()` to let
+one transaction amortize several records. The consumer collects up to `MaxBatchSize` records or
+waits `BatchTimeout`, whichever comes first, then calls the handler once:
+
+```csharp
+public sealed class OrderBatchHandler : IMessageBatchTransportHandler {
+    public BatchReceiveOptions BatchOptions { get; } = new() {
+        MaxBatchSize = 64,
+        BatchTimeout = TimeSpan.FromMilliseconds(250),
+    };
+
+    public Task<TransportBatchResult> HandleBatchAsync(TransportBatch batch, CancellationToken ct) {
+        // Handle batch.Envelopes in order and return one result per envelope.
+        return Task.FromResult(TransportBatchResult.AllSucceeded(batch.Count));
+    }
+}
+
+services.AddCqrsBatchConsumer<OrderBatchHandler>();
+services.AddCqrsKafka(options => options.Subscriptions.Add(
+    new KafkaSubscription { MessageType = typeof(OrderCreated) }));
+```
+
+Kafka commits only the contiguous successful prefix per partition, then seeks to the first failed
+offset. A failed item and later items in that partition replay; earlier successes do not. This is
+Kafka's cumulative-offset contract, not per-message acknowledgement, and it is still at-least-once.
+`BatchReceiveOptions.Retry` is ignored by this adapter because the broker's offset retry is
+authoritative. Batch handlers receive raw envelopes; receive filters, middleware, and consume
+observers stay on the single-message path. Keep the single-message handler when per-message
+latency or independent retry matters more than throughput.
+
 ## Options
 
 | Option | Default | Purpose |
@@ -54,11 +86,11 @@ by default to avoid duplicate retries per partition, not to promise exactly-once
 
 ## Tests and frameworks
 
-The package targets `net10.0`/`net11.0` because core does; the `netstandard2.0` asset arrives with
-`CQRS-53`. Integration tests use Testcontainers with
-a Kafka container image and the shared `Jeninnet.CQRS.Transport.Contracts` suite, including
-manual-commit/redelivery and per-key ordering tests. Tests become inconclusive when Docker is
-unavailable; CI runs them against a real broker.
+The package targets `netstandard2.0`, `net10.0`, and `net11.0`. Integration tests use
+Testcontainers with a Kafka container image and the shared
+`Jeninnet.CQRS.Transport.Contracts` suite, including manual-commit/redelivery, per-key ordering,
+and bounded-batch tests. Tests become inconclusive when Docker is unavailable; CI runs them
+against a real broker.
 
 ## AOT and trimming
 

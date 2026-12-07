@@ -50,6 +50,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Documentation book: one page for every package, task-guide navigation, docs completeness and link gates, and a verified clean-project getting-started path.
 - Optional AES-GCM payload encryption and key rotation (`Jeninnet.CQRS.Encryption`) with a serializer wrapper, static key ring, tamper/unknown-key failures, and claim-check/outbox coverage.
 - Deterministic transport fault injection (`FaultInjectingTransport`, `FaultInjectionPlan`) with drop, duplicate, delay, reorder, and fail-ack actions plus inbox/outbox recipes.
+- Opt-in batch consumers (`IMessageBatchTransportHandler`, `BatchReceiveOptions`, `TransportBatchResult`) with bounded in-memory and Kafka delivery, per-message outcomes, and shared contract tests.
 
 ### Fixed
 

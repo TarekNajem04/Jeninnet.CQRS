@@ -83,6 +83,33 @@ using var saga = host.CreateSagaHarness<OrderSagaState, OrderPlaced>(new OrderSa
 
 A runnable sample lives at `samples/Jeninnet.CQRS.Sample.TestHarness`.
 
+## Batch consumers
+
+`AddCqrsBatchConsumer<T>()` registers a batch handler with the harness transport. Send and publish
+return after the envelope is queued, so await a signal from the handler instead of a fixed delay:
+
+```csharp
+var services = new ServiceCollection()
+    .AddCqrs()
+    .AddCqrsTestHarness()
+    .AddCqrsBatchConsumer<OrderBatchHandler>();
+
+await using var host = await services.BuildCqrsTestHostAsync();
+var transport = host.GetRequiredService<IMessageTransport>();
+
+await transport.SendAsync(new OrderCreated("O-1"), new TransportMessageOptions { MessageId = "o-1" });
+await transport.SendAsync(new OrderCreated("O-2"), new TransportMessageOptions { MessageId = "o-2" });
+
+var batch = await host.GetRequiredService<OrderBatchHandler>().NextBatch;
+batch.Envelopes.Select(envelope => envelope.MessageId).Should().Equal("o-1", "o-2");
+```
+
+- The harness does not add a batch handler's envelopes to `Consumed`; expose a completion signal
+  (or the received batches) from the handler and await it.
+- Use a small `BatchTimeout` in tests so a partial batch does not wait for the production timeout.
+- The shared `TransportBatchContractTests` covers stable order, maximum size, and partial failure
+  for the in-memory and Kafka adapters.
+
 ## Fault injection
 
 `FaultInjectingTransport` applies a deterministic sequence of drops, duplicates, delays, reorders,

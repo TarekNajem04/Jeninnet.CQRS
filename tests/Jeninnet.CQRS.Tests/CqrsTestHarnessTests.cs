@@ -89,6 +89,32 @@ public sealed class CqrsTestHarnessTests {
     }
 
     [TestMethod]
+    public async Task BatchConsumer_ReceivesABoundedBatchFromTheHarnessTransportAsync() {
+        var services = CreateServices();
+        services.AddCqrsTestHarness();
+        services.AddCqrsBatchConsumer<HarnessBatchHandler>();
+
+        await using var harness = await services.BuildCqrsTestHostAsync().ConfigureAwait(false);
+        var transport = harness.GetRequiredService<IMessageTransport>();
+        var handler = harness.GetRequiredService<HarnessBatchHandler>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        await transport.SendAsync(
+            new PingMessage("batch-1"),
+            new TransportMessageOptions { MessageId = "batch-1" },
+            timeout.Token).ConfigureAwait(false);
+        await transport.SendAsync(
+            new PingMessage("batch-2"),
+            new TransportMessageOptions { MessageId = "batch-2" },
+            timeout.Token).ConfigureAwait(false);
+
+        var batch = await handler.NextBatch.WaitAsync(timeout.Token).ConfigureAwait(false);
+        var ids = batch.Envelopes.Select(static envelope => envelope.MessageId).ToList();
+
+        MSTestAssertions.That(() => ids.Should().Equal("batch-1", "batch-2"));
+    }
+
+    [TestMethod]
     public async Task WaitForIdleAsync_Timeout_Reports_Pending_Work() {
         var services = CreateServices();
         services.AddCqrsTestHarness(options => {
@@ -149,6 +175,23 @@ public sealed class CqrsTestHarnessTests {
     public sealed class OuterHandler(ICqrsBroker broker) : ICommandHandler<OuterCommand, string> {
         public async Task<string> HandleAsync(OuterCommand command, CancellationToken cancellationToken) =>
             await broker.DispatchAsync<InnerCommand, string>(new InnerCommand(command.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    public sealed class HarnessBatchHandler : IMessageBatchTransportHandler {
+        private readonly TaskCompletionSource<TransportBatch> _batch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public BatchReceiveOptions BatchOptions { get; } = new() {
+            MaxBatchSize = 2,
+            BatchTimeout = TimeSpan.FromSeconds(5),
+        };
+
+        public Task<TransportBatch> NextBatch => _batch.Task;
+
+        public Task<TransportBatchResult> HandleBatchAsync(TransportBatch batch, CancellationToken cancellationToken = default) {
+            _batch.TrySetResult(batch);
+
+            return Task.FromResult(TransportBatchResult.AllSucceeded(batch.Count));
+        }
     }
 
     private sealed class FakeScheduler : IMessageScheduler {

@@ -69,6 +69,8 @@ Expected output: `id=1; name=Gaming Laptop; price=1500`.
 - The EF Core packages under `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` and
   `Jeninnet.CQRS.Sagas.EntityFrameworkCore` persist the same contracts. Delivery remains
   at-least-once; consumers must be idempotent.
+- `IMessageBatchTransportHandler` adds opt-in bounded-batch consumption for the in-memory and
+  Kafka transports; return one result per envelope to preserve per-message acknowledgement.
 - Transports, serializers, result adapters, validation, caching, resilience, and observability are
   opt-in packages. See the [package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
   and the [transports guide](https://tareknajem04.github.io/Jeninnet.CQRS/guides/transports.html).

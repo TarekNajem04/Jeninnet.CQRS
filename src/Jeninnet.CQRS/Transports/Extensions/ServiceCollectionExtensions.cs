@@ -38,4 +38,29 @@ public static partial class ServiceCollectionExtensions {
 
         return services;
     }
+
+    /// <summary>
+    /// Registers a batch consumer and exposes it to the transport's single-message consumer list
+    /// through a <see cref="BatchTransportHandler"/> adapter.
+    /// </summary>
+    /// <remarks>
+    /// A transport that supports batching (the in-memory transport and Kafka) reads
+    /// <see cref="IMessageBatchTransportHandler.BatchOptions"/> and delivers bounded batches. Other
+    /// transports call the adapter one envelope at a time, so the handler still receives a
+    /// one-envelope batch and no second registration path is needed. Register the transport after
+    /// this call; the adapter is an <see cref="IMessageTransportHandler"/> like any other consumer.
+    /// </remarks>
+    /// <typeparam name="TBatchHandler">The batch consumer implementation.</typeparam>
+    /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
+    public static IServiceCollection AddCqrsBatchConsumer<TBatchHandler>(this IServiceCollection services)
+        where TBatchHandler : class, IMessageBatchTransportHandler {
+        Guard.NotNull(services);
+
+        services.TryAddSingleton<TBatchHandler>();
+        services.AddSingleton<IMessageTransportHandler>(static provider =>
+            new BatchTransportHandler(provider.GetRequiredService<TBatchHandler>()));
+
+        return services;
+    }
 }
