@@ -21,11 +21,11 @@ integration, observability, and testing tools.
 ## Package map
 
 - Core runtime: `Jeninnet.CQRS`, `Jeninnet.CQRS.Contracts`, `Jeninnet.CQRS.Generators`, `Jeninnet.CQRS.Analyzers`.
-- Pipeline/features: validation, caching, resilience, idempotency, diagnostics, health checks, ASP.NET Core, testing.
+- Pipeline/features: validation, caching, resilience, idempotency, diagnostics, health checks, ASP.NET Core, testing, payload encryption.
 - Durability: EF Core stores, outbox/dead-letter/request inbox/scheduler/jobs/sagas.
 - Integrations: transports, serializers, claim-check providers, result adapters.
 
-See the full [package catalogue](packages.md) (36 packages).
+See the full [package catalogue](packages.md) (37 packages).
 
 ## Task guides
 

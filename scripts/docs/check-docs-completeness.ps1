@@ -22,7 +22,7 @@ $projects = Get-ChildItem $src -Directory | ForEach-Object {
   $_.Name
 } | Sort-Object
 
-if ($projects.Count -ne 36) { $fail += "Expected 36 packable packages, found $($projects.Count)." }
+if ($projects.Count -ne 37) { $fail += "Expected 37 packable packages, found $($projects.Count)." }
 
 $indexText = Get-Content $index -Raw
 $indexRows = [regex]::Matches($indexText, '(?m)^\|\s*`Jeninnet\.CQRS[^`]*`\s*\|').Count

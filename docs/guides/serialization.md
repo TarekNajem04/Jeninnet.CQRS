@@ -9,6 +9,7 @@ Messages must be serialized/deserialized consistently across process boundaries 
 - Core JSON support in runtime (default path)
 - `Jeninnet.CQRS.Serialization.NewtonsoftJson`
 - `Jeninnet.CQRS.Serialization.MessagePack`
+- Optional payload encryption: `Jeninnet.CQRS.Encryption`
 
 ## Typical setup
 
@@ -34,4 +35,5 @@ Register the serializer and ensure both producer and consumer agree on content t
 
 - [Newtonsoft.Json](../packages/jeninnet-cqrs-serialization-newtonsoftjson.md)
 - [MessagePack](../packages/jeninnet-cqrs-serialization-messagepack.md)
+- [Payload encryption](encryption.md)
 - [Versioning](../packages/jeninnet-cqrs.md)

@@ -113,6 +113,9 @@
     <Project Path="src/Jeninnet.CQRS.ClaimCheck.AzureBlob/Jeninnet.CQRS.ClaimCheck.AzureBlob.csproj" />
     <Project Path="src/Jeninnet.CQRS.ClaimCheck.FileSystem/Jeninnet.CQRS.ClaimCheck.FileSystem.csproj" />
   </Folder>
+  <Folder Name="/src/Encryption/">
+    <Project Path="src/Jeninnet.CQRS.Encryption/Jeninnet.CQRS.Encryption.csproj" />
+  </Folder>
   <Folder Name="/src/Behaviors/">
     <Project Path="src/Jeninnet.CQRS.Caching/Jeninnet.CQRS.Caching.csproj" Id="0548efc1-f370-4bd3-a366-b87d244c8177" />
     <Project Path="src/Jeninnet.CQRS.Diagnostics/Jeninnet.CQRS.Diagnostics.csproj" />
@@ -170,6 +173,7 @@
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Contracts/Jeninnet.CQRS.ClaimCheck.Contracts.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Contracts.Tests/Jeninnet.CQRS.Contracts.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Tests/Jeninnet.CQRS.ClaimCheck.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Encryption.Tests/Jeninnet.CQRS.Encryption.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests/Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.IntegrationTests/Jeninnet.CQRS.IntegrationTests.csproj" Id="5b56cb37-744b-4446-a8c7-3712efdc8845" />
     <Project Path="tests/Jeninnet.CQRS.NetStandard.Contracts/Jeninnet.CQRS.NetStandard.Contracts.csproj" />

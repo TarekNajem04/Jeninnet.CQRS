@@ -24,6 +24,7 @@ package metadata.
 | MessagePack / Newtonsoft.Json | ❌ | ✅ | format packages |
 | Validation / result adapters | ❌ | ❌ | modern TFMs only (ADR-0001/0002) |
 | FluentValidation bridge | ❌ | ❌ | modern TFMs only (ADR-0003) |
+| Payload encryption | ❌ | ❌ | `net10`/`net11` only (platform AES-GCM) |
 | EF Core stores | ❌ | ❌ | `net10`/`net11` only (ADR-0004) |
 | ASP.NET Core endpoints | ❌ | ❌ | modern TFMs only (ADR-0005) |
 | CLI / dev host | ❌ | ❌ | developer tooling is net10 |

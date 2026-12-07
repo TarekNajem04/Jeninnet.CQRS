@@ -24,6 +24,8 @@
       href: guides/resilience.md
     - name: Idempotency
       href: guides/idempotency.md
+    - name: Encryption
+      href: guides/encryption.md
     - name: Outbox and inbox
       href: guides/outbox-inbox.md
     - name: Deferred and scheduling

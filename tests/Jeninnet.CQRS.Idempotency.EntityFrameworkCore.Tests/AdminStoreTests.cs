@@ -5,6 +5,8 @@
 // Licensed under the MIT License.
 //
 
+using System.Security.Cryptography;
+
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
 [TestClass]
@@ -186,7 +188,44 @@ public class AdminStoreTests {
         }
     }
 
-    private static async Task<ServiceProvider> BuildHostAsync(string file) {
+    [TestMethod]
+    public async Task Encrypted_Outbox_RoundTrips_PayloadAsync() {
+        var file = NewDbFile();
+        try {
+            var keys = new StaticEncryptionKeyProvider("k1", new Dictionary<string, byte[]> {
+                ["k1"] = RandomNumberGenerator.GetBytes(StaticEncryptionKeyProvider.KeySizeBytes),
+            });
+            await using var provider = await BuildHostAsync(file, keys).ConfigureAwait(false);
+            var cancellationToken = TestContext!.CancellationToken;
+            var store = provider.GetRequiredService<IOutboxStore>();
+
+            var key = await store.StageAsync(
+                new DeferredEnvelope<AdminPing>(new AdminPing("encrypted"), DateTimeOffset.UtcNow, null),
+                cancellationToken).ConfigureAwait(false);
+            var rows = await store.ListAsync(cancellationToken).ConfigureAwait(false);
+            var (_, notification) = rows.Single(item => item.Key == key);
+
+            MSTestAssertions.That(() => notification.Command.Should().BeOfType<AdminPing>());
+            MSTestAssertions.That(() => ((AdminPing)notification.Command).Value.Should().Be("encrypted"));
+
+            using var scope = provider.CreateScope();
+            await using var db = scope.ServiceProvider
+                .GetRequiredService<IDbContextFactory<IdempotencyDbContext>>()
+                .CreateDbContext();
+            var stored = await db.OutboxNotifications
+                .AsNoTracking()
+                .SingleAsync(item => item.Key == key, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The durable row must not contain the plaintext payload.
+            MSTestAssertions.That(() => stored.Payload.Should().NotContain("encrypted"));
+        }
+        finally {
+            TryDelete(file);
+        }
+    }
+
+    private static async Task<ServiceProvider> BuildHostAsync(string file, IEncryptionKeyProvider? keys = null) {
         var services = new ServiceCollection();
         services.AddTransient<ICommandDispatcher, CommandDispatcher>();
         services.AddTransient<IQueryDispatcher, QueryDispatcher>();
@@ -196,6 +235,10 @@ public class AdminStoreTests {
         services.AddCqrsEfNotificationOutbox(builder => builder.UseSqlite($"Data Source={file}"));
         services.AddCqrsEfDeferredDelivery(builder => builder.UseSqlite($"Data Source={file}"));
         services.AddCqrsEfAdministration();
+
+        if(keys is not null) {
+            services.AddCqrsPayloadEncryption(keys);
+        }
 
         var provider = services.BuildServiceProvider();
         using(var scope = provider.CreateScope()) {

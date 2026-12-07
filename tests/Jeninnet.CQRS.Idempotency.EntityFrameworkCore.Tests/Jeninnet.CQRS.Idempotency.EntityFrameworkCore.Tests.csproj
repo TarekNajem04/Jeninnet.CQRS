@@ -19,6 +19,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Encryption\Jeninnet.CQRS.Encryption.csproj" />
         <ProjectReference Include="..\..\src\Jeninnet.CQRS.Idempotency.EntityFrameworkCore\Jeninnet.CQRS.Idempotency.EntityFrameworkCore.csproj" />
         <ProjectReference Include="..\..\src\Jeninnet.CQRS.Idempotency\Jeninnet.CQRS.Idempotency.csproj" />
     </ItemGroup>

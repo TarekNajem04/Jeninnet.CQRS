@@ -81,6 +81,7 @@ Optional packages compose as registration calls:
 | SignalR transport | `Jeninnet.CQRS.Transport.SignalR` | `AddCqrsSignalR(...)` + `MapCqrsSignalRHub(...)` |
 | Newtonsoft.Json wire format | `Jeninnet.CQRS.Serialization.NewtonsoftJson` | `AddCqrsNewtonsoftJsonSerialization(...)` |
 | MessagePack wire format | `Jeninnet.CQRS.Serialization.MessagePack` | `AddCqrsMessagePackSerialization(...)` |
+| Payload encryption and key rotation | `Jeninnet.CQRS.Encryption` | `AddCqrsPayloadEncryption(keys)` |
 | Saga state machines (in-memory) | `Jeninnet.CQRS.Sagas` | `AddCqrsSagas<TSaga>(...)` |
 | Durable saga state | `Jeninnet.CQRS.Sagas.EntityFrameworkCore` | `AddCqrsEfSagas<TSaga>(...)` |
 | Stuck-saga health check | `Jeninnet.CQRS.HealthChecks` | `AddCqrsSagaHealthChecks(...)` |

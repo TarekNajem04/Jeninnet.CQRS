@@ -18,6 +18,8 @@
   href: jeninnet-cqrs-contracts.md
 - name: Jeninnet.CQRS.Diagnostics
   href: jeninnet-cqrs-diagnostics.md
+- name: Jeninnet.CQRS.Encryption
+  href: jeninnet-cqrs-encryption.md
 - name: Jeninnet.CQRS.FluentValidation
   href: jeninnet-cqrs-fluentvalidation.md
 - name: Jeninnet.CQRS.Generators

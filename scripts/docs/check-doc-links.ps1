@@ -271,7 +271,7 @@ function Test-ExternalLink {
             Status = $status
             Error = $errorMessage
         }
-    } -ThrottleLimit 4
+    } -ThrottleLimit 2
 
     $failures = [System.Collections.Generic.List[object]]::new()
     foreach($result in $results) {

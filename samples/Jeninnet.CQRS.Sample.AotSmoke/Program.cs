@@ -9,6 +9,7 @@
 //   dispatch (default) — the CQRS-10 generated dispatch proof.
 //   stage              — persist two deferred commands, then exit without starting the pump.
 //   replay             — start a fresh process, recover the file, and dispatch both commands.
+//   encryption         — round-trip a payload through the AES-GCM serializer wrapper.
 var mode = args.Length > 0 ? args[0] : "dispatch";
 var file = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "jeninnet-cqrs-aot-deferred.jsonl");
 
@@ -60,6 +61,21 @@ if(mode is "replay") {
     finally {
         await hosted.StopAsync(default);
     }
+}
+
+if(mode is "encryption") {
+    var inner = provider.GetRequiredService<IMessageSerializer>();
+    var keys = new StaticEncryptionKeyProvider("aot", new Dictionary<string, byte[]> {
+        ["aot"] = RandomNumberGenerator.GetBytes(StaticEncryptionKeyProvider.KeySizeBytes),
+    });
+    var encrypted = new EncryptedMessageSerializer(inner, keys);
+    var payload = encrypted.Serialize(new AotDeferredCommand("encrypted"), typeof(AotDeferredCommand));
+    var restored = encrypted.Deserialize(payload, typeof(AotDeferredCommand)) as AotDeferredCommand;
+    var hasKeyId = EncryptedMessageSerializer.TryGetKeyId(payload, out var keyId);
+    var success = restored?.Name == "encrypted" && hasKeyId && keyId == "aot";
+    Console.WriteLine($"encryption={(success ? "ok" : "failed")}");
+
+    return success ? 0 : 1;
 }
 
 if(mode is "durability") {

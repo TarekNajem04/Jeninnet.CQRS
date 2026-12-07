@@ -27,7 +27,7 @@
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
 - **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
-- **Features:** 36 packable packages covering dispatch, durability, sagas, transports, contracts,
+- **Features:** 37 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
   `net462` for the dispatch/observability surface.
@@ -41,12 +41,13 @@ A lightweight, modular CQRS framework for .NET: commands, queries, a unified bro
 source-generated handler registration, and opt-in pipeline behaviors (logging, error
 handling, metrics, validation, transactions, caching, idempotency, resilience,
 notifications, diagnostics, health checks, rate limiting, JSON/Newtonsoft/MessagePack wire
-formats, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
-riders, AWS SQS/SNS, Azure Service Bus/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub transports). 36 packable packages:
+formats, payload encryption, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
+riders, AWS SQS/SNS, Azure Service Bus/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub transports). 37 packable packages:
 `net10.0` + `net11.0`, a `netstandard2.0` asset for every portable package, and `net462` for
 the dispatch/observability
 surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
-FluentValidation, EF Core, and ASP.NET Core packages are framework-blocked with dated ADRs.
+FluentValidation, EF Core, ASP.NET Core, and payload-encryption packages are framework-blocked
+with dated ADRs.
 
 ## Install
 

@@ -23,6 +23,10 @@ dotnet samples/Jeninnet.CQRS.Sample.AotSmoke/bin/Release/net11.0/win-x64/publish
 # Durability proof: outbox stage/list/complete + dead-letter record/list/remove.
 dotnet samples/Jeninnet.CQRS.Sample.AotSmoke/bin/Release/net11.0/win-x64/publish/Jeninnet.CQRS.Sample.AotSmoke.dll durability
 # outbox=1 dead=1
+
+# Payload-encryption proof: AES-GCM wrapper over the source-generated JSON serializer.
+dotnet samples/Jeninnet.CQRS.Sample.AotSmoke/bin/Release/net11.0/win-x64/publish/Jeninnet.CQRS.Sample.AotSmoke.dll encryption
+# encryption=ok
 ```
 
 `stage` exits before the pump starts. `replay` is a fresh process that recovers
@@ -58,6 +62,8 @@ Proven by this smoke (in the published graph, zero `IL2xxx`):
 - Deferred pump (`DeferAsync`/recovery/execute), `IDeferredEnvelopeFactory`
   registry, both envelope shapes, and a file-backed `IDeferredStore` (CQRS-39).
 - In-memory outbox stage/list/complete and dead-letter record/list/remove (CQRS-92).
+- AES-GCM payload encryption and key-id metadata over the source-generated JSON serializer
+  (`Jeninnet.CQRS.Encryption`).
 
 Inspected (no `MakeGenericType` / `Activator.CreateInstance` / `Type.GetType`
 on the registry path), but NOT in the published graph — adopt then re-prove:

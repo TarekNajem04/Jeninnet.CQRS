@@ -118,4 +118,5 @@ Existing databases need the `DeliveryMode`, `MessageVersion`, and `TraceContext`
 - [EF Core durable stores](../packages/jeninnet-cqrs-idempotency-entityframeworkcore.md)
 - [Idempotency](idempotency.md)
 - [Dead letters](dead-letters.md)
+- [Payload encryption](encryption.md)
 - [Troubleshooting](troubleshooting.md)

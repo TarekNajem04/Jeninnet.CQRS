@@ -12,6 +12,7 @@ $expected = @{
   'Jeninnet.CQRS.Cli' = 'net10.0'
   'Jeninnet.CQRS.Contracts' = 'netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.Diagnostics' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Encryption' = 'net10.0;net11.0'
   'Jeninnet.CQRS.FluentValidation' = 'net10.0;net11.0'
   'Jeninnet.CQRS.Generators' = 'netstandard2.0'
   'Jeninnet.CQRS.HealthChecks' = 'net462;netstandard2.0;net10.0;net11.0'

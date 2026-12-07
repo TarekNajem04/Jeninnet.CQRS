@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.2` — 36 packages.
+**Current preview:** `1.0.0-preview.2` — 37 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 
@@ -18,6 +18,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.ClaimCheck.FileSystem` | File-system claim-check provider for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-claimcheck-filesystem.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.ClaimCheck.FileSystem/) |
 | `Jeninnet.CQRS.Contracts` | Zero-dependency message contracts for Jeninnet CQRS producers and consumers. | [Docs](packages/jeninnet-cqrs-contracts.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Contracts) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Contracts/) |
 | `Jeninnet.CQRS.Diagnostics` | CQRS pipeline integration for OpenTelemetry tracing and metrics. | [Docs](packages/jeninnet-cqrs-diagnostics.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Diagnostics) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Diagnostics/) |
+| `Jeninnet.CQRS.Encryption` | Optional AES-GCM payload encryption and key rotation for durable messages. | [Docs](packages/jeninnet-cqrs-encryption.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Encryption) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Encryption/) |
 | `Jeninnet.CQRS.FluentValidation` | FluentValidation 12 adapter for the Jeninnet CQRS validation pipeline. | [Docs](packages/jeninnet-cqrs-fluentvalidation.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.FluentValidation) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.FluentValidation/) |
 | `Jeninnet.CQRS.Generators` | Compile-time CQRS handler registration source generator for Jeninnet.CQRS. | [Docs](packages/jeninnet-cqrs-generators.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Generators) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Generators/) |
 | `Jeninnet.CQRS.HealthChecks` | CQRS pipeline integration for Microsoft.Extensions.Diagnostics.HealthChecks. | [Docs](packages/jeninnet-cqrs-healthchecks.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.HealthChecks) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.HealthChecks/) |
@@ -53,7 +54,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `netstandard2.0;net10.0;net11.0` | 15 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
 | `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
 | `net10.0` | 1 | Developer CLI tool; not a runtime library. |
-| `net10.0;net11.0` | 10 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, or EF Core package floor per ADR-0004). |
+| `net10.0;net11.0` | 11 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, EF Core per ADR-0004, or platform AES-GCM). |
 
 Non-packable source-only projects (for example polyfills) are intentionally excluded.
 

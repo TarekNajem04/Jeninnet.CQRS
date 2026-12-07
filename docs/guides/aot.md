@@ -59,6 +59,7 @@ outbox=1 dead=1
 | `Jeninnet.Validation.AspNetCore` | ⚠️ Reflection-dependent | documented by the package; no AOT claim |
 | Validation descriptor export (JSON Schema/client rules) | ⚠️ Not yet in the smoke | descriptors are authored/generated; projection is reflection-free |
 | W3C trace-context headers and durable `TraceContext` | ⚠️ Not yet in the smoke | core capture/inject/encode is reflection-free; `AddCqrsDiagnostics()` adds the consumer span |
+| Payload encryption (`Jeninnet.CQRS.Encryption`) | ✅ Certified | AES-GCM + source-generated JSON round-trip in the smoke (`encryption=ok`) |
 | Third-party transports/serializers | ⚠️ Verify individually | package-specific; no blanket claim |
 
 ## Transport and store matrix
