@@ -11,7 +11,10 @@
     <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.3" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
+    <PackageVersion Include="Azure.Storage.Queues" Version="12.28.2" />
     <PackageVersion Include="Confluent.Kafka" Version="2.16.0" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="5.1.6" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="MessagePack" Version="3.1.12" />
     <!-- MQTTnet 5 drops the netstandard2.0 surface; pin 4.x per ADR-0011. -->
     <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />

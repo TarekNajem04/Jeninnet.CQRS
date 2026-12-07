@@ -86,6 +86,9 @@ Status meanings:
 | SignalR | `Jeninnet.CQRS.Transport.SignalR` | Trim-clean | `pwsh ./scripts/aot/publish-transport-probe.ps1 -Transport SIGNALR` | `06-Platform` |
 | RabbitMQ | `Jeninnet.CQRS.Transport.RabbitMq` | Documented exception | `pwsh ./scripts/aot/publish-transport-probe.ps1 -Transport RABBITMQ -AllowWarnings` | `06-Platform` |
 | MQTT | `Jeninnet.CQRS.Transport.Mqtt` | Documented exception | `pwsh ./scripts/aot/publish-transport-probe.ps1 -Transport MQTT -AllowWarnings` | `06-Platform` |
+| SQL Server | `Jeninnet.CQRS.Transport.SqlServer` | Outside claim | Provider SDK (`Microsoft.Data.SqlClient`); no native publish in this gate | `04-Transports` |
+| PostgreSQL | `Jeninnet.CQRS.Transport.PostgreSql` | Outside claim | Provider SDK (`Npgsql`); no native publish in this gate | `04-Transports` |
+| Azure Storage Queues | `Jeninnet.CQRS.Transport.AzureStorageQueues` | Outside claim | Provider SDK (`Azure.Storage.Queues`); no native publish in this gate | `04-Transports` |
 | EF Core stores | `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | Outside claim | `ADR-0004; use compiled models, no native publish in this gate` | `05-Durability` |
 
 The probe registers one transport and builds the provider; it never connects to a broker. A

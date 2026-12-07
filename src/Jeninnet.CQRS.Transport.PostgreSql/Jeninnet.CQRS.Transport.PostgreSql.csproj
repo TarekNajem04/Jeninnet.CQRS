@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>PostgreSQL transport for the Jeninnet CQRS pipeline.</Description>
+        <DisableGlobalFramework>true</DisableGlobalFramework>
+        <!-- Npgsql 11 ships a net10.0 asset; net11 consumes the same asset. -->
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <UseCqrsGuard>true</UseCqrsGuard>
+        <UseCqrsLock>true</UseCqrsLock>
+        <UseCqrsTaskWait>true</UseCqrsTaskWait>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Npgsql" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+    </ItemGroup>
+    <Import Project="..\shared\Transport\Transport.projitems" Label="Shared" />
+    <Import Project="..\shared\Transport.Sql\SqlTransport.projitems" Label="Shared" />
+
+</Project>

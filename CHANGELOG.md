@@ -59,12 +59,14 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Operations dashboard completeness: read-only inbox, scheduler, and jobs admin stores/views, store-status reporting, and EF projections over the existing durable tables.
 - Audited saga operational actions: machine-declared retry/terminate/compensate, durable action claims, terminal/concurrency rejection, dashboard/API opt-in, and payload-free audit records.
 - Expanded benchmarks to in-memory/EF outbox, EF idempotency, endpoint metadata, and a broker-gated RabbitMQ publish suite, with a fast durability CI baseline and the existing 20% allocation/ratio gate.
+- Added SQL Server and PostgreSQL queue transports with provider-neutral row leasing, visibility timeout, retry, poison/dead-letter handling, application-owned schema, and shared transport contract tests.
+- Added the Azure Storage Queues transport with base64 envelopes, 48 KiB raw payload bound, visibility/dequeue-count poison handling, queue naming, and Azurite tests.
 - Added ADR-0013: ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ remain provider integration boundaries; no first-party transport packages are added in the 1.x line.
 
 ### Fixed
 
 - The TFM matrix gate now covers Google Pub/Sub, gRPC, NATS JetStream, and Redis Streams, so all
-  36 packable packages are checked.
+  packable packages are checked.
 - The source-generator package now includes its assembly under `analyzers/dotnet/cs`, so
   installing `Jeninnet.CQRS.Generators` actually emits `AddCqrs()`.
 - Source-generated registration skips open generic types, so open generic pipeline behaviors

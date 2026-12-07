@@ -61,7 +61,8 @@ create a commercial partnership or support commitment.
 
 ## Consequences
 
-- The package count stays at 37 and no runtime behavior changes.
+- This ADR adds no package and no runtime behavior; the supported package set is documented by the
+  package index and grows only through separate transport decisions.
 - The peer matrix records these transport rows as deliberate boundaries (`—`), not as missing
   first-party work.
 - Users who need one of these brokers can still adopt Jeninnet.CQRS by writing a transport adapter.

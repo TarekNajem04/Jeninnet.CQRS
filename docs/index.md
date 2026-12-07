@@ -26,7 +26,7 @@ integration, observability, and testing tools.
 - Durability: EF Core stores, outbox/dead-letter/request inbox/scheduler/jobs/sagas.
 - Integrations: transports, serializers, claim-check providers, result adapters.
 
-See the full [package catalogue](packages.md) (37 packages).
+See the full [package catalogue](packages.md) (40 packages).
 
 ## Task guides
 

@@ -16,6 +16,9 @@ Pick one transport provider:
 - `Jeninnet.CQRS.Transport.Nats`
 - `Jeninnet.CQRS.Transport.Redis`
 - `Jeninnet.CQRS.Transport.GooglePubSub`
+- `Jeninnet.CQRS.Transport.SqlServer`
+- `Jeninnet.CQRS.Transport.PostgreSql`
+- `Jeninnet.CQRS.Transport.AzureStorageQueues`
 - `Jeninnet.CQRS.Transport.Grpc`
 - `Jeninnet.CQRS.Transport.Http`
 - `Jeninnet.CQRS.Transport.SignalR`
@@ -26,6 +29,24 @@ Pick one transport provider:
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 // then AddCqrs<Provider>(...) for the selected transport
+
+// SQL-backed queues (application-owned schema):
+builder.Services.AddCqrsSqlServer(options => {
+    options.ConnectionString = connectionString;
+    options.QueuePrefix = "orders";
+});
+
+// PostgreSQL:
+builder.Services.AddCqrsPostgreSql(options => {
+    options.ConnectionString = connectionString;
+    options.QueuePrefix = "orders";
+});
+
+// Azure Storage Queues:
+builder.Services.AddCqrsAzureStorageQueues(options => {
+    options.ConnectionString = connectionString;
+    options.QueuePrefix = "orders";
+});
 ```
 
 ## Verification
@@ -110,6 +131,12 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - gRPC server-streaming delivery is at-most-once after a message is written; pair it with the
   outbox/inbox and idempotent handlers when redelivery is required.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
+- SQL Server/PostgreSQL queues are polling transports: they fit teams that already operate the
+  database, but row locks and polling are not a high-throughput broker. The application owns the
+  schema; `EnsureSchema` is for tests/local development only. Delivery is at-least-once.
+- Azure Storage Queues has a 64 KiB encoded message limit (48 KiB raw envelope here), no native
+  publish/subscribe fan-out, and dequeue-count poison handling. Use Azure Service Bus for ordered or
+  high-throughput Azure messaging.
 - ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ are provider integration boundaries, not
   first-party transport packages; see [ADR-0013](../adr/ADR-0013-enterprise-transport-boundary.md).
 - Export the message/topology contract with `jeninnet-cqrs schema export --format asyncapi`; see the
@@ -129,4 +156,7 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - [gRPC](../packages/jeninnet-cqrs-transport-grpc.md)
 - [HTTP](../packages/jeninnet-cqrs-transport-http.md)
 - [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)
+- [SQL Server](../packages/jeninnet-cqrs-transport-sqlserver.md)
+- [PostgreSQL](../packages/jeninnet-cqrs-transport-postgresql.md)
+- [Azure Storage Queues](../packages/jeninnet-cqrs-transport-azurestoragequeues.md)
 - [ADR-0013 enterprise transport boundary](../adr/ADR-0013-enterprise-transport-boundary.md)

@@ -28,7 +28,7 @@
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
 - **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
-- **Features:** 37 packable packages covering dispatch, durability, sagas, transports, contracts,
+- **Features:** 40 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
   `net462` for the dispatch/observability surface.
@@ -43,7 +43,7 @@ source-generated handler registration, and opt-in pipeline behaviors (logging, e
 handling, metrics, validation, transactions, caching, idempotency, resilience,
 notifications, diagnostics, health checks, rate limiting, JSON/Newtonsoft/MessagePack wire
 formats, payload encryption, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
-riders, AWS SQS/SNS, Azure Service Bus/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub transports). 37 packable packages:
+riders, AWS SQS/SNS, Azure Service Bus/Azure Storage Queues/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub, and SQL Server/PostgreSQL queue transports). 40 packable packages:
 `net10.0` + `net11.0`, a `netstandard2.0` asset for every portable package, and `net462` for
 the dispatch/observability
 surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
