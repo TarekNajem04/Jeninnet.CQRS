@@ -150,6 +150,30 @@ jobs:
       - name: Verify formatting
         run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore --severity info
 
+  analyzer-packages:
+
+    name: Analyzer Packages
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET SDK (global.json)
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Source generators and analyzers set IncludeBuildOutput=false; an empty
+      # package would install silently and break every consumer's build.
+      - name: Check analyzer package contents
+        shell: pwsh
+        run: ./scripts/maintenance/check-analyzer-packages.ps1 -OutputPath artifacts/analyzer-packages
+
   parity:
 
     name: Parity Checker
@@ -218,6 +242,9 @@ jobs:
 
       - name: Family sample smoke
         run: dotnet run --project samples/Jeninnet.CQRS.Sample.Family/Jeninnet.CQRS.Sample.Family.csproj --configuration Release --framework net10.0 --no-build
+
+      - name: Console sample smoke
+        run: dotnet run --project samples/Jeninnet.CQRS.Sample.Console/Jeninnet.CQRS.Sample.Console.csproj --configuration Release --framework net11.0 --no-build
 
       - name: net462 dispatch smoke
         if: runner.os == 'Windows'
@@ -391,13 +418,29 @@ jobs:
       - name: Restore
         run: dotnet restore Jeninnet.CQRS.slnx
 
+      - name: Check docs completeness
+        shell: pwsh
+        run: ./scripts/docs/check-docs-completeness.ps1
+
       # The site is generated from XML comments; CS1591 is enforced for shipped
       # packages, and --warningsAsErrors keeps unresolved crefs/links out.
+      - name: Reset generated API output
+        shell: pwsh
+        run: ./scripts/docs/reset-api-output.ps1
+
       - name: Generate API metadata
         run: dotnet docfx metadata docs/docfx.json
 
+      - name: Clean API tools metadata
+        shell: pwsh
+        run: ./scripts/docs/clean-api-tools.ps1
+
       - name: Build site
         run: dotnet docfx build docs/docfx.json --warningsAsErrors
+
+      - name: Check documentation links
+        shell: pwsh
+        run: ./scripts/docs/check-doc-links.ps1 -SitePath docs/_site -DocsPath docs
 
       - name: Upload API site (main)
         if: github.ref == 'refs/heads/main'

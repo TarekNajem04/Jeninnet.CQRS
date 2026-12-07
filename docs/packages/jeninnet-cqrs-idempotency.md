@@ -86,6 +86,7 @@ idempotency must survive restarts.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Idempotency/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Idempotency)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Idempotency/README.md)
 - [API reference](xref:Jeninnet.CQRS)

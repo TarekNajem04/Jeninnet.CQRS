@@ -28,4 +28,21 @@
         </PackageReference>
     </ItemGroup>
 
+    <!-- A source generator is only useful to consumers when the assembly is packed
+         under the conventional analyzer path. IncludeBuildOutput=false keeps it out
+         of lib/, so add it explicitly. -->
+    <PropertyGroup>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddGeneratorToPackage</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+
+    <Target Name="AddGeneratorToPackage">
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(TargetPath)"
+                                    PackagePath="analyzers/dotnet/cs" />
+            <TfmSpecificPackageFile Include="$(DocumentationFile)"
+                                    PackagePath="analyzers/dotnet/cs"
+                                    Condition="Exists('$(DocumentationFile)')" />
+        </ItemGroup>
+    </Target>
+
 </Project>

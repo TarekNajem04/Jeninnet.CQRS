@@ -12,8 +12,8 @@ builder.Services.AddCqrsEfSagas<OrderSaga>(
 
 `AddCqrsEfSagas<T>()` calls `AddCqrsSagas<T>()` and replaces the in-memory store with
 `EfSagaStore` (last registration wins). Without `configureDb`, register
-`IDbContextFactory<SagaDbContext>` yourself first. The package targets `net11.0` because EF Core 11
-ships no `net10.0` leg.
+`IDbContextFactory<SagaDbContext>` yourself first. The package targets `net10.0;net11.0`; EF Core
+ships no `netstandard2.0` leg.
 
 ## Admin operations
 

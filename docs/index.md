@@ -27,6 +27,19 @@ integration, observability, and testing tools.
 
 See the full [package catalogue](packages.md) (36 packages).
 
+## Task guides
+
+- [Create a feature in one command](guides/scaffolding.md)
+- [Validation](guides/validation.md)
+- [Outbox and inbox](guides/outbox-inbox.md)
+- [Deferred and scheduled delivery](guides/deferred-scheduling.md)
+- [Dead letters](guides/dead-letters.md)
+- [Sagas](guides/sagas.md)
+- [Transports](guides/transports.md)
+- [Testing](guides/testing.md)
+- [Operations dashboard and runbooks](guides/operations.md)
+- [Troubleshooting](guides/troubleshooting.md)
+
 ## References
 
 - [Repository README](https://github.com/TarekNajem04/Jeninnet.CQRS#readme)

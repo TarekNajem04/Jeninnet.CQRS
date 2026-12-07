@@ -25,6 +25,14 @@ Package references:
 
 ## Package guide
 
+```csharp
+using Jeninnet.CQRS.Validation.Extensions;
+using Jeninnet.Validation;
+
+builder.Services.AddCqrsValidationBehavior();
+builder.Services.AddTransient<IValidator<CreateOrder>, CreateOrderValidator>();
+```
+
 `ValidationBehavior<TRequest, TResponse>` runs registered validators before the handler.
 
 - Full validators (`IValidator<T>`) execute once through `ValidateAsync` (covers sync and async rules).
@@ -49,6 +57,7 @@ result with a drift snapshot; see [Validation](../guides/validation.md#metadata-
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Validation/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Validation)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Validation/README.md)
 - [API reference](xref:Jeninnet.CQRS)

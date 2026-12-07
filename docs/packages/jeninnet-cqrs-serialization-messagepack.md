@@ -67,6 +67,7 @@ MessagePack is a binary format: consumers must use `application/x-msgpack`, not 
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Serialization.MessagePack/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Serialization.MessagePack)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Serialization.MessagePack/README.md)
 - [API reference](xref:Jeninnet.CQRS)

@@ -47,11 +47,14 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Per-transport AOT/trimming matrix, single-provider probe, and CI matrix gate; HTTP, NATS, and in-memory are certified, with documented provider/core exceptions for RabbitMQ and MQTT.
 - Admin dashboard authorization policies/roles, remote-access hardening, antiforgery opt-in for replay, and audit targets without payloads or headers.
 - Parity checker refresh for the 92/19/30 table shape, section-qualified ledger references, gap-register agreement, count/support-share validation, and a CI self-test.
+- Documentation book: one page for every package, task-guide navigation, docs completeness and link gates, and a verified clean-project getting-started path.
 
 ### Fixed
 
 - The TFM matrix gate now covers Google Pub/Sub, gRPC, NATS JetStream, and Redis Streams, so all
   36 packable packages are checked.
+- The source-generator package now includes its assembly under `analyzers/dotnet/cs`, so
+  installing `Jeninnet.CQRS.Generators` actually emits `AddCqrs()`.
 - Source-generated registration skips open generic types, so open generic pipeline behaviors
   no longer produce invalid generated code; register them explicitly as open generics.
 - The validation showcase now describes nested objects and collections with the correct

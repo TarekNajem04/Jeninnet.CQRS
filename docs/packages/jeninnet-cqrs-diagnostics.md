@@ -110,6 +110,7 @@ correlation, tenant, and W3C trace headers.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Diagnostics/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Diagnostics)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Diagnostics/README.md)
 - [API reference](xref:Jeninnet.CQRS)

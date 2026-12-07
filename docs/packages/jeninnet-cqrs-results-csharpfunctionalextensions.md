@@ -51,6 +51,7 @@ the ErrorOr or FluentResults adapter when structured metadata matters.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Results.CSharpFunctionalExtensions/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.CSharpFunctionalExtensions)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.CSharpFunctionalExtensions/README.md)
 - [API reference](xref:Jeninnet.CQRS)

@@ -50,6 +50,7 @@ One `Error` per failure; the message plus member/severity/code metadata follow
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Results.FluentResults/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.FluentResults)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.FluentResults/README.md)
 - [API reference](xref:Jeninnet.CQRS)

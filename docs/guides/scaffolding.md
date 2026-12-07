@@ -2,6 +2,11 @@
 
 ## Templates
 
+The templates live in the
+[repository templates folder](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/templates);
+they are not published as a separate NuGet package. Run the following from a checkout at the same
+tag or branch as the package version.
+
 ```bash
 dotnet new install ./templates
 dotnet new cqrs-command -n CreateOrder --namespace MyApp.Features
@@ -17,7 +22,7 @@ for a query. The endpoint template writes a minimal API mapping that uses `MapCq
 ## CLI scaffolding
 
 ```bash
-dotnet tool install --global Jeninnet.CQRS.Cli
+dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.2
 jeninnet-cqrs new command --name CreateOrder --namespace MyApp.Features --dry-run
 jeninnet-cqrs new command --name CreateOrder --namespace MyApp.Features
 jeninnet-cqrs new endpoint --name CreateOrder --namespace MyApp.Features --output src/Features
@@ -36,7 +41,9 @@ CreateOrderCommandHandler.cs
 CreateOrderCommandTests.cs
 ```
 
-The endpoint template generates a request record and a source-generated mapping. The
+The endpoint template generates its own request record (`CreateOrderRequest`) so it can run
+independently. If you already generated the command, use the command type in `CqrsEndpointAttribute`
+instead of the template request and keep one contract. The
 `Jeninnet.CQRS.Generators` analyzer must be referenced by the project:
 
 ```csharp
@@ -76,6 +83,13 @@ If you do not want generated files, write the same three pieces by hand and call
 3. Send an invalid request and confirm a 400 problem.
 4. Open `/openapi/v1.json` and confirm the request/response schemas.
 
+The OpenAPI check assumes `Microsoft.AspNetCore.OpenApi` 11.0.0 and the usual registration:
+
+```csharp
+builder.Services.AddOpenApi();
+app.MapOpenApi();
+```
+
 ## Cross-product samples
 
 Focused samples stay in their owning repository. Cross-product showcases use a shared
@@ -86,4 +100,5 @@ Focused samples stay in their owning repository. Cross-product showcases use a s
 
 - Templates generate small features, not a domain model.
 - Endpoint templates do not add authorization automatically; compose it explicitly.
-- The generated test needs the pinned MSTest and `Jeninnet.Assertions` packages.
+- The generated test needs MSTest 4.5.3 and `Jeninnet.Assertions` 1.2.0. The repository pins those
+  versions centrally; add them explicitly when your host does not use central package management.

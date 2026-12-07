@@ -72,6 +72,8 @@
       href: guides/whats-new.md
 - name: API reference
   href: api/toc.yml
+- name: Analyzer and generator API
+  href: api-tools/toc.yml
 - name: Architecture decisions
   href: adr/toc.yml
 - name: Release notes

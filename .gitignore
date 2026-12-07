@@ -394,6 +394,7 @@ TestCoverageReport/
 # DocFX output and generated benchmark snapshots.
 docs/_site/
 docs/api/
+docs/api-tools/
 docs/benchmarks/current.json
 
 # SonarQube, SonarLint, and scanner caches.

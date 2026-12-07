@@ -56,11 +56,23 @@ jobs:
         shell: pwsh
         run: ./scripts/docs/check-docs-completeness.ps1
 
+      - name: Reset generated API output
+        shell: pwsh
+        run: ./scripts/docs/reset-api-output.ps1
+
       - name: Generate API metadata
         run: dotnet docfx metadata docs/docfx.json
 
+      - name: Clean API tools metadata
+        shell: pwsh
+        run: ./scripts/docs/clean-api-tools.ps1
+
       - name: Build site
         run: dotnet docfx build docs/docfx.json --warningsAsErrors
+
+      - name: Check documentation links
+        shell: pwsh
+        run: ./scripts/docs/check-doc-links.ps1 -SitePath docs/_site -DocsPath docs
 
       - name: Configure Pages
         uses: actions/configure-pages@v6.0.0

@@ -14,7 +14,7 @@ dates current, and add the row to this registry in the same commit.
 | [ADR-0001](ADR-0001-validation-netstandard2.md) | Validation package stays off `netstandard2.0` | Accepted (blocked) | 2026-11-18 | 2026-12-31 |
 | [ADR-0002](ADR-0002-results-netstandard2.md) | Result adapters stay off `netstandard2.0` | Accepted (blocked transitively) | 2026-11-18 | 2026-12-31 |
 | [ADR-0003](ADR-0003-fluentvalidation-netstandard2.md) | FluentValidation bridge stays off `netstandard2.0` | Accepted (vendor-blocked) | 2026-11-18 | 2026-12-31 |
-| [ADR-0004](ADR-0004-efcore-netstandard2.md) | EF Core stores stay `net11.0`-only | Accepted (vendor-blocked) | 2026-11-18 | 2026-12-31 |
+| [ADR-0004](ADR-0004-efcore-netstandard2.md) | EF Core stores stay on modern TFMs (`net10.0;net11.0`) | Accepted (vendor-blocked) | 2026-11-18 | 2026-12-31 |
 | [ADR-0005](ADR-0005-aspnetcore-netstandard2.md) | ASP.NET Core endpoint mapping stays on modern TFMs | Accepted (framework-blocked) | 2026-11-18 | Framework boundary |
 | [ADR-0006](ADR-0006-net462-dispatch-boundary.md) | `net462` reach is limited to dispatch/observability | Accepted | 2026-11-18 | 2026-12-31 |
 | [ADR-0007](ADR-0007-gcs-claim-check-deferred.md) | Google Cloud Storage claim-check provider is deferred | Accepted | 2026-11-19 | 2027-03-31 |

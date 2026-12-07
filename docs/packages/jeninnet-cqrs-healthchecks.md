@@ -64,6 +64,7 @@ app.MapHealthChecks("/healthz");
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.HealthChecks/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.HealthChecks)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.HealthChecks/README.md)
 - [API reference](xref:Jeninnet.CQRS)

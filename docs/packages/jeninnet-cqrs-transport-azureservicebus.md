@@ -105,6 +105,7 @@ against the emulator.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Transport.AzureServiceBus/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.AzureServiceBus)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.AzureServiceBus/README.md)
 - [API reference](xref:Jeninnet.CQRS)

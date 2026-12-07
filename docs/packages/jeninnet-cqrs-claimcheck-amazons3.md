@@ -79,6 +79,7 @@ transport.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.ClaimCheck.AmazonS3/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.AmazonS3)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.ClaimCheck.AmazonS3/README.md)
 - [API reference](xref:Jeninnet.CQRS)

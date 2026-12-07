@@ -2,7 +2,7 @@
 
 Durable `IIdempotencyStore` on Entity Framework Core for the Jeninnet CQRS pipeline.
 
-> **Target framework:** `net11.0` only. Microsoft.EntityFrameworkCore 11 does not ship a
+> **Target frameworks:** `net10.0;net11.0`. Microsoft.EntityFrameworkCore does not ship a
 > `netstandard2.0` asset; the dependency, consequences, and revisit trigger are recorded in
 > [ADR-0004](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0004-efcore-netstandard2.md).
 > The in-memory stores remain portable.

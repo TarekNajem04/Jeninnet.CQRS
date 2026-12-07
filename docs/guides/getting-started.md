@@ -7,9 +7,11 @@ This guide shows the smallest working CQRS flow: define a command/query, registe
 ```powershell
 dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
 dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
+dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
 
-Pin the exact preview version for all `Jeninnet.CQRS.*` packages.
+Pin the exact preview version for all `Jeninnet.CQRS.*` packages. The console example builds its
+own DI container; an ASP.NET Core host already provides Microsoft.Extensions.DependencyInjection.
 
 ## 2. Define messages and handlers
 

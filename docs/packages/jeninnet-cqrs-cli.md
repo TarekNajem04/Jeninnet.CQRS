@@ -11,7 +11,7 @@ Developer diagnostics CLI for Jeninnet CQRS applications.
 ## Install
 
 ```powershell
-dotnet tool install --global Jeninnet.CQRS.Cli
+dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.2
 ```
 
 ## Target frameworks
@@ -26,6 +26,10 @@ Project references:
 - `Jeninnet.CQRS.Diagnostics`
 
 ## Package guide
+
+The CLI is a global .NET tool for diagnostics, code-generation previews, schema export, and admin
+operations. It reads a built application assembly; it is not a runtime dependency of the
+application.
 
 ## Commands
 
@@ -139,6 +143,7 @@ proves local handler routes only.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Cli/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Cli)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Cli/README.md)
 - [API reference](xref:Jeninnet.CQRS)

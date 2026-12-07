@@ -106,6 +106,7 @@ client-only package can be split later if a `netstandard2.0` producer needs it.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Transport.SignalR/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.SignalR)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.SignalR/README.md)
 - [API reference](xref:Jeninnet.CQRS)

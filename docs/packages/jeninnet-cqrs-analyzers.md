@@ -41,6 +41,14 @@ Only fully-closed handler contracts participate (`ICommandHandler<>`, `ICommandH
 `IQueryHandler<,>`, `INotificationHandler<>` in `Jeninnet.CQRS.Interfaces`). Open-generic
 handler bases never report. A parameter literally named `_` opts out of `CQRS0002`.
 
+### Configure severity
+
+```ini
+[*.cs]
+dotnet_diagnostic.CQRS0001.severity = warning
+dotnet_diagnostic.CQRS0010.severity = info
+```
+
 ### Migration suggestions
 
 | ID | Severity | Detects | Code fix |
@@ -63,8 +71,9 @@ outbox registrations are review-only because their signatures or transport seman
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Analyzers/)
 - [MediatR and MassTransit migration guide](../guides/migration-mediatr-masstransit.md)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Analyzers)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Analyzers/README.md)
-- [API reference](xref:Jeninnet.CQRS)
+- [API reference](xref:Jeninnet.CQRS.Analyzers)
 - [Release notes](../releases/v1.0.0-preview.2.md)

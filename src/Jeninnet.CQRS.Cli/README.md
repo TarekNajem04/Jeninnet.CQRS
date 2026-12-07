@@ -5,7 +5,7 @@ Developer diagnostics CLI for Jeninnet CQRS applications. The tool is not a runt
 ## Install
 
 ```bash
-dotnet tool install --global Jeninnet.CQRS.Cli
+dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.2
 ```
 
 ## Commands

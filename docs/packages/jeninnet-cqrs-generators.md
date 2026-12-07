@@ -61,7 +61,8 @@ services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Generators/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Generators)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Generators/README.md)
-- [API reference](xref:Jeninnet.CQRS)
+- [API reference](xref:Jeninnet.CQRS.Generators)
 - [Release notes](../releases/v1.0.0-preview.2.md)

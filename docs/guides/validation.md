@@ -7,28 +7,35 @@ Reject invalid commands/queries before the handler runs, and return a result sha
 ## Packages
 
 - `Jeninnet.CQRS.Validation` (pipeline integration)
-- One result adapter: `Jeninnet.CQRS.Results.ErrorOr`, `Jeninnet.CQRS.Results.FluentResults`, or `Jeninnet.CQRS.Results.CSharpFunctionalExtensions`
+- Optional result adapter for result mode: `Jeninnet.CQRS.Results.ErrorOr`,
+  `Jeninnet.CQRS.Results.FluentResults`, or
+  `Jeninnet.CQRS.Results.CSharpFunctionalExtensions`
 - Optional: `Jeninnet.CQRS.FluentValidation`
 
 ## Minimal setup
 
 ```powershell
 dotnet add package Jeninnet.CQRS.Validation --version 1.0.0-preview.2
+
+# Optional: only when the handler/API boundary uses a result type.
 dotnet add package Jeninnet.CQRS.Results.ErrorOr --version 1.0.0-preview.2
 ```
 
-Register validation and validators in DI. The validation behavior runs in the pipeline and short-circuits invalid requests using the configured adapter.
+Register validation and validators in DI. The validation behavior runs in the pipeline. The default
+failure mode throws `Jeninnet.Validation.ValidationException`; add a result adapter only when you
+want result-mode failures.
 
 ## Verification
 
 - Send an invalid request and confirm the handler is not executed.
-- Confirm the response is the adapter's failure shape (not an unhandled exception).
+- Confirm the response is the configured failure shape: the adapter result, or a mapped
+  `ValidationException` in throw mode.
 - Send a valid request and confirm normal handler execution.
 
 ## Limits and notes
 
 - Validation packages are framework-blocked to `net10.0;net11.0` as documented by ADRs.
-- The adapter must match the result type used by the handler/application boundary.
+- The adapter is optional and must match the result type when result mode is enabled.
 - Validation is a boundary concern; domain invariants still belong in the domain.
 - `ValidationBehavior` executes each unique validator once. Full `IValidator<T>` validators run through the async path; legacy sync-only/async-only registrations remain supported.
 - The `Jeninnet.Validation.OpenApi` 1.0.0-preview.4 transformer adds required-member metadata to a generated document but does not project every per-member constraint. Use the JSON Schema export as the authoritative constraint contract; the showcase's OpenAPI document is for endpoint discovery.

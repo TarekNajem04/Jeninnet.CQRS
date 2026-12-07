@@ -106,6 +106,7 @@ stream reconnects and resubscribes, but an in-flight message is not replayed.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Transport.Grpc/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Grpc)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.Grpc/README.md)
 - [API reference](xref:Jeninnet.CQRS)

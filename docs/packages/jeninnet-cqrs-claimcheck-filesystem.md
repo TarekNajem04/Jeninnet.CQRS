@@ -78,6 +78,7 @@ volume-encryption decision in your deployment runbook.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.ClaimCheck.FileSystem/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem/README.md)
 - [API reference](xref:Jeninnet.CQRS)

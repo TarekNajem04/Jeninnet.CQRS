@@ -61,6 +61,7 @@ or `Jeninnet.CQRS.Serialization.MessagePack` with source-generated formatters.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Serialization.NewtonsoftJson/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Serialization.NewtonsoftJson)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Serialization.NewtonsoftJson/README.md)
 - [API reference](xref:Jeninnet.CQRS)

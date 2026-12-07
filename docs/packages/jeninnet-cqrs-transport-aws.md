@@ -109,6 +109,7 @@ Tests become inconclusive when Docker is unavailable; CI runs them against Local
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Transport.Aws/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Aws)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.Aws/README.md)
 - [API reference](xref:Jeninnet.CQRS)

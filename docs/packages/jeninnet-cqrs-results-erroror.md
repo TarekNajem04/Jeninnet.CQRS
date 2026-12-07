@@ -50,6 +50,7 @@ metadata follow `ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`.
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Results.ErrorOr/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.ErrorOr)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.ErrorOr/README.md)
 - [API reference](xref:Jeninnet.CQRS)

@@ -141,6 +141,7 @@ the `netstandard2.0` asset; `ADR-0011` records the dependency decision and revis
 ## Links
 
 - [Package index](../packages.md)
+- [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Transport.Mqtt/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Mqtt)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.Mqtt/README.md)
 - [API reference](xref:Jeninnet.CQRS)

@@ -1,0 +1,5 @@
+apiRules:
+- include:
+    uidRegex: ^Jeninnet\.CQRS\.(Analyzers|Generators)(\.|$)
+- exclude:
+    uidRegex: ^Jeninnet\.CQRS(\.|$)
