@@ -59,6 +59,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Operations dashboard completeness: read-only inbox, scheduler, and jobs admin stores/views, store-status reporting, and EF projections over the existing durable tables.
 - Audited saga operational actions: machine-declared retry/terminate/compensate, durable action claims, terminal/concurrency rejection, dashboard/API opt-in, and payload-free audit records.
 - Expanded benchmarks to in-memory/EF outbox, EF idempotency, endpoint metadata, and a broker-gated RabbitMQ publish suite, with a fast durability CI baseline and the existing 20% allocation/ratio gate.
+- Added ADR-0013: ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ remain provider integration boundaries; no first-party transport packages are added in the 1.x line.
 
 ### Fixed
 

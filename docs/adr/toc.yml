@@ -24,5 +24,7 @@
   href: ADR-0011-mqttnet-4-netstandard.md
 - name: ADR-0012 Shared Jeninnet samples
   href: ADR-0012-shared-jeninnet-samples.md
+- name: ADR-0013 Enterprise transport boundary
+  href: ADR-0013-enterprise-transport-boundary.md
 - name: ADR template
   href: TEMPLATE.md

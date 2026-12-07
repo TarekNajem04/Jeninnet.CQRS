@@ -110,6 +110,8 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - gRPC server-streaming delivery is at-most-once after a message is written; pair it with the
   outbox/inbox and idempotent handlers when redelivery is required.
 - Docker/emulator-backed integration tests may be inconclusive when the environment is unavailable.
+- ActiveMQ/Artemis, Apache Pulsar, IBM MQ, Solace, and MSMQ are provider integration boundaries, not
+  first-party transport packages; see [ADR-0013](../adr/ADR-0013-enterprise-transport-boundary.md).
 - Export the message/topology contract with `jeninnet-cqrs schema export --format asyncapi`; see the
   [schema registry](schema-registry.md) for the deterministic drift gate.
 
@@ -127,3 +129,4 @@ services.AddSingleton<IMessageTransportHandler>(sp => new BatchTransportHandler(
 - [gRPC](../packages/jeninnet-cqrs-transport-grpc.md)
 - [HTTP](../packages/jeninnet-cqrs-transport-http.md)
 - [SignalR](../packages/jeninnet-cqrs-transport-signalr.md)
+- [ADR-0013 enterprise transport boundary](../adr/ADR-0013-enterprise-transport-boundary.md)

@@ -13,6 +13,7 @@ et10.0;net11.0 with framework-specific EF Core versions.
 - Added a NServiceBus, Rebus, and CAP migration guide with concept maps, a licensing/saga/outbox/testing checklist, and compiled sample coverage.
 - Extended migration analyzer coverage to NServiceBus, Rebus, and CAP with review-only diagnostics and lookalike protection.
 - Expanded benchmarks to outbox, EF idempotency, endpoint metadata, and a broker-gated RabbitMQ suite.
+- Recorded ADR-0013: enterprise transports remain provider integration boundaries in the 1.x line.
 - Added the Jeninnet family sample for Assertions, Validation, Localization, FileQuery, and CQRS.
 
 ## Upgrade notes
