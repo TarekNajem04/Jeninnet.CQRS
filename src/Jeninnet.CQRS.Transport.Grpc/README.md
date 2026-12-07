@@ -64,6 +64,5 @@ stream reconnects and resubscribes, but an in-flight message is not replayed.
   credentials or tracing headers, but the server does not interpret them.
 - The default gRPC message-size limit is 4 MB. Raise `GrpcServiceOptions.MaxReceiveMessageSize` and
   the channel's send/receive limits through `ConfigureChannel` for larger payloads.
-- The protobuf contract is source-generated and reflection-free. The gRPC/HTTP/2 stack is not yet
-  part of the NativeAOT smoke.
+- **Trim-clean.** `PublishTrimmed` is clean; the generated protobuf contract is reflection-free, but the gRPC/HTTP/2 stack is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport GRPC`). See the [AOT transport matrix](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/aot.md#transport-and-store-matrix).
 - The integration suite hosts Kestrel over cleartext HTTP/2 and needs no Docker.

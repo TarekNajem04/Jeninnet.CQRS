@@ -44,6 +44,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - W3C trace-context propagation across transport envelopes, the receive pipeline, outbox relay, deferred delivery, dead letters, recurring dispatch, and the scheduler, with durable `TraceContext` columns and a `Transport.Consume` span.
 - Deterministic AsyncAPI 3.1 export over the schema manifest and transport topology, with CLI export/check, shared headers, and drift snapshots.
 - Transactional command outbox with `ICommandOutbox`, send/publish delivery modes, message-version persistence, and command-aware lease/retry/dead-letter handling.
+- Per-transport AOT/trimming matrix, single-provider probe, and CI matrix gate; HTTP, NATS, and in-memory are certified, with documented provider/core exceptions for RabbitMQ and MQTT.
 
 ### Fixed
 

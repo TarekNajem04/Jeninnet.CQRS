@@ -85,6 +85,10 @@ a Kafka container image and the shared `Jeninnet.CQRS.Transport.Contracts` suite
 manual-commit/redelivery and per-key ordering tests. Tests become inconclusive when Docker is
 unavailable; CI runs them against a real broker.
 
+### AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; Confluent.Kafka is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport KAFKA`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

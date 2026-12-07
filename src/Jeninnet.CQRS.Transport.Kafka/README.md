@@ -59,3 +59,7 @@ The package targets `net10.0`/`net11.0` because core does; the `netstandard2.0` 
 a Kafka container image and the shared `Jeninnet.CQRS.Transport.Contracts` suite, including
 manual-commit/redelivery and per-key ordering tests. Tests become inconclusive when Docker is
 unavailable; CI runs them against a real broker.
+
+## AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; Confluent.Kafka is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport KAFKA`). See the [AOT transport matrix](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/aot.md#transport-and-store-matrix).

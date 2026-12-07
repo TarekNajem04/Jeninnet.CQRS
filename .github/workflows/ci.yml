@@ -405,6 +405,18 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Check transport AOT matrix
+        shell: pwsh
+        run: ./scripts/aot/check-transport-matrix.ps1 -RequireCertified INMEMORY,HTTP,NATS
+
+      # CQRS-128: one broker path must publish and run under NativeAOT, not only
+      # the in-process/durability smoke.
+      - name: Publish NATS transport AOT probe (linux-x64)
+        run: dotnet publish samples/Jeninnet.CQRS.Sample.AotTransportProbe -f net11.0 --configuration Release --runtime linux-x64 -p:Transport=NATS -p:AotPublish=true
+
+      - name: Run NATS transport AOT probe
+        run: ./samples/Jeninnet.CQRS.Sample.AotTransportProbe/bin/Release/net11.0/linux-x64/publish/Jeninnet.CQRS.Sample.AotTransportProbe
+
       # Full NativeAOT compile: ILLink analysis plus native codegen. Trim/AOT
       # warnings are errors (TreatWarningsAsErrors in the sample project), so a
       # clean publish is the proof. Needs a native toolchain (clang on Linux).

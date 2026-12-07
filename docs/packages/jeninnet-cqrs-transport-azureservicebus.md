@@ -92,6 +92,10 @@ use the Testcontainers Azure Service Bus emulator (and its MSSQL sidecar), the s
 dead-letter-header tests. Tests become inconclusive when Docker is unavailable; CI runs them
 against the emulator.
 
+### AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; `Azure.Messaging.ServiceBus` is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport AZURESERVICEBUS`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

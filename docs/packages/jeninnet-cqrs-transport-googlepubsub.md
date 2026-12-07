@@ -103,8 +103,7 @@ claim-check references and serializer-specific headers survive unchanged.
   duration.
 - Pub/Sub message retention, schema support, and IAM are provider concerns and are not wrapped by
   this package.
-- Google.Cloud.PubSub.V1 is not yet part of the NativeAOT smoke. The transport itself is
-  reflection-free.
+- **Trim-clean.** `PublishTrimmed` is clean; `Google.Cloud.PubSub.V1` is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport GOOGLEPUBSUB`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
 - `ScheduledEnqueueTimeUtc` is ignored; use the scheduling package for deferred delivery.
 
 ## Related packages

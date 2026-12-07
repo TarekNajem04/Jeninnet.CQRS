@@ -65,3 +65,7 @@ with `CQRS-53` (RabbitMQ.Client already supports it). Integration tests use Test
 `rabbitmq:4.2-management` and the shared `Jeninnet.CQRS.Transport.Contracts` suite. They skip with
 an inconclusive result when Docker is unavailable; CI runs them against a real broker and also
 restarts the broker application to prove consumption resumes.
+
+## AOT and trimming
+
+- **Documented exception.** The probe reports core default JSON serializer and receive-pipeline type-resolution warnings; use a source-generated serializer and avoid endpoint filters (`scripts/aot/publish-transport-probe.ps1 -Transport RABBITMQ -AllowWarnings`). See the [AOT transport matrix](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/aot.md#transport-and-store-matrix).

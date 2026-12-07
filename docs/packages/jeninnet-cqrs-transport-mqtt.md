@@ -124,6 +124,10 @@ with a clean session.
 The package targets `netstandard2.0`, `net10.0`, and `net11.0` on MQTTnet 4.3.7. MQTTnet 5 dropped
 the `netstandard2.0` asset; `ADR-0011` records the dependency decision and revisit trigger.
 
+### AOT and trimming
+
+- **Documented exception.** The probe reports core default JSON serializer, receive-pipeline type-resolution, and MQTT incoming type-resolution warnings; use a source-generated serializer and avoid endpoint filters (`scripts/aot/publish-transport-probe.ps1 -Transport MQTT -AllowWarnings`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

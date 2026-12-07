@@ -89,6 +89,10 @@ relay so a failed POST leaves the row pending and is retried with the relay's po
 
 The package targets `netstandard2.0`, `net10.0`, and `net11.0`.
 
+### AOT and trimming
+
+- **Certified.** Native AOT publish and run are clean (`scripts/aot/publish-transport-probe.ps1 -Transport HTTP -Aot -Run`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

@@ -69,3 +69,7 @@ already supports it). Integration tests use LocalStack `4.14` with the standard 
 (environment test credentials), the shared contract suite, a 300 KB claim-check round trip, a
 visibility-extension test with a one-second timeout and a three-second handler, and FIFO ordering.
 Tests become inconclusive when Docker is unavailable; CI runs them against LocalStack.
+
+## AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; the AWS SDK providers are not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport AWS`). See the [AOT transport matrix](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/aot.md#transport-and-store-matrix).

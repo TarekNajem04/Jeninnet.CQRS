@@ -96,6 +96,10 @@ already supports it). Integration tests use LocalStack `4.14` with the standard 
 visibility-extension test with a one-second timeout and a three-second handler, and FIFO ordering.
 Tests become inconclusive when Docker is unavailable; CI runs them against LocalStack.
 
+### AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; the AWS SDK providers are not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport AWS`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

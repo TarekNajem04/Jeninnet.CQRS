@@ -55,3 +55,7 @@ TLS modes follow the official client: opportunistic by default, required when `U
   topology is managed externally.
 - Not every NATS client/provider feature is wrapped; use `NatsTransportOptions` for the supported
   connection surface.
+
+## AOT and trimming
+
+- **Certified.** Native AOT publish and run are clean (`scripts/aot/publish-transport-probe.ps1 -Transport NATS -Aot -Run`). See the [AOT transport matrix](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/guides/aot.md#transport-and-store-matrix).

@@ -99,8 +99,7 @@ references and serializer-specific headers survive unchanged.
 - Stream trimming is an operator concern. Trimming entries that are still pending removes the data
   needed for recovery; trim only acknowledged history or use a dedicated retention policy.
 - `ScheduledEnqueueTimeUtc` is ignored; use the scheduling package for deferred delivery.
-- StackExchange.Redis is not yet part of the NativeAOT smoke. The transport itself is
-  reflection-free.
+- **Trim-clean.** `PublishTrimmed` is clean; StackExchange.Redis is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport REDIS`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
 
 ## Related packages
 

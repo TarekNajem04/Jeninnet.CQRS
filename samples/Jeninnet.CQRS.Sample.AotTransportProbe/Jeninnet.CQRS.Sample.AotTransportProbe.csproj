@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <DisableGlobalFramework>true</DisableGlobalFramework>
+        <TargetFrameworks>net11.0</TargetFrameworks>
+        <!-- Default probe: HTTP transport, trim analysis only. Pass -p:Transport=<NAME>
+             and -p:PublishAot=true for a native publish of one provider. -->
+        <Transport Condition="'$(Transport)' == ''">HTTP</Transport>
+        <PublishAot>false</PublishAot>
+        <PublishTrimmed>true</PublishTrimmed>
+        <IsAotCompatible>true</IsAotCompatible>
+        <TrimmerSingleWarn>false</TrimmerSingleWarn>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <DefineConstants>$(DefineConstants);TRANSPORT_$(Transport)</DefineConstants>
+        <Description>Trim/AOT probe for one Jeninnet.CQRS transport package.</Description>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(AotPublish)' == 'true'">
+        <PublishAot>true</PublishAot>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'HTTP'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Http\Jeninnet.CQRS.Transport.Http.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'RABBITMQ'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.RabbitMq\Jeninnet.CQRS.Transport.RabbitMq.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'KAFKA'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Kafka\Jeninnet.CQRS.Transport.Kafka.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'AWS'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Aws\Jeninnet.CQRS.Transport.Aws.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'AZURESERVICEBUS'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.AzureServiceBus\Jeninnet.CQRS.Transport.AzureServiceBus.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'GOOGLEPUBSUB'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.GooglePubSub\Jeninnet.CQRS.Transport.GooglePubSub.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'GRPC'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Grpc\Jeninnet.CQRS.Transport.Grpc.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'MQTT'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Mqtt\Jeninnet.CQRS.Transport.Mqtt.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'NATS'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Nats\Jeninnet.CQRS.Transport.Nats.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'REDIS'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Redis\Jeninnet.CQRS.Transport.Redis.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Transport)' == 'SIGNALR'">
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.SignalR\Jeninnet.CQRS.Transport.SignalR.csproj" />
+    </ItemGroup>
+
+</Project>

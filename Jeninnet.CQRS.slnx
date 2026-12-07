@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Samples/CQRS/">
     <Project Path="samples/Jeninnet.CQRS.Sample.AotSmoke/Jeninnet.CQRS.Sample.AotSmoke.csproj" />
+    <Project Path="samples/Jeninnet.CQRS.Sample.AotTransportProbe/Jeninnet.CQRS.Sample.AotTransportProbe.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.CliDiagnostics/Jeninnet.CQRS.Sample.CliDiagnostics.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.Console/Jeninnet.CQRS.Sample.Console.csproj" Id="ee0cbc58-0b54-4ce7-8ab2-5c1913210e11" />
     <Project Path="samples/Jeninnet.CQRS.Sample.Family/Jeninnet.CQRS.Sample.Family.csproj" />

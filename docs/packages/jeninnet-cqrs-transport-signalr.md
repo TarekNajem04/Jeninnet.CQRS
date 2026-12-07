@@ -89,6 +89,10 @@ The package targets `net10.0` and `net11.0` because the server-side relay hub us
 shared framework. The client package it depends on also supports `netstandard2.0`; a standalone
 client-only package can be split later if a `netstandard2.0` producer needs it.
 
+### AOT and trimming
+
+- **Trim-clean.** `PublishTrimmed` is clean; the SignalR client/ASP.NET Core stack is not claimed as NativeAOT-certified (`scripts/aot/publish-transport-probe.ps1 -Transport SIGNALR`). See the [AOT transport matrix](../guides/aot.md#transport-and-store-matrix).
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
