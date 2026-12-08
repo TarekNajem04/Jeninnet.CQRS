@@ -316,14 +316,23 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
             } else {
                 await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
-
-            await message.AckAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
         }
         catch(Exception error) {
             await HandleFailureAsync(jetStream, message, envelope, error).ConfigureAwait(false);
+
+            return;
+        }
+
+        // The ack is not part of the handler transaction: a failed ack redelivers an already
+        // handled message (at-least-once), never a handler failure or a dead-letter decision.
+        try {
+            await message.AckAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        }
+        catch {
+            // Redelivery on the broker side remains the contract.
         }
     }
 

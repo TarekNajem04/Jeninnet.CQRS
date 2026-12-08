@@ -342,8 +342,6 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             } else {
                 await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
-
-            await CompleteAsync(connection, message, cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
@@ -376,6 +374,24 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             }
 
             await AbandonAsync(connection, message, now + _settings.RetryDelay, CancellationToken.None).ConfigureAwait(false);
+
+            return;
+        }
+
+        // Completion is not part of the handler transaction: a failed delete/complete means the
+        // row is redelivered (at-least-once), never that the handler failed or that the message
+        // should be dead-lettered.
+        try {
+            await CompleteAsync(connection, message, cancellationToken).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
+        catch(DbException) {
+            // The lease expires and the row is redelivered; the handler already ran.
+        }
+        catch(InvalidOperationException) {
+            // Same as above for providers that reject the command on a closed connection.
         }
     }
 

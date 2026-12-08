@@ -122,6 +122,8 @@ recorded for this development line.
 | 2026-12-08 | post-`1.0.0-preview.2` | Kafka consumer groups are now always `{ConsumerGroup}.{handlerIndex}` and poison records are dead-lettered to `{topic}.dlq` after `MaxHandlerAttempts`. | **Action required:** a single-handler deployment that used the bare `{ConsumerGroup}` starts a new group and replays the topic from the earliest offset. Set `ConsumerGroup` so the new id matches the old one if replay is unacceptable, or accept the replay. Consume `{topic}.dlq` for poison records. |
 | 2026-12-08 | post-`1.0.0-preview.2` | Azure Service Bus abandons a failed delivery until `MaxDeliveryCount` before recording and dead-lettering it, instead of dead-lettering the first failure. | No code change; tune `MaxDeliveryCount` (default 10) if the entity cap differs. Expect up to that many redeliveries for a persistent failure. |
 
+| 2026-12-08 | post-`1.0.0-preview.2` | SQL queue completion and NATS ack failures are no longer treated as handler failures. | No API change. A failed completion/ack now redelivers an already-handled message (at-least-once) instead of retrying the handler or counting toward the dead-letter cap. Consumers must stay idempotent, as before. |
+
 ## Durable EF schema versioning (CQRS-155)
 
 - Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).
