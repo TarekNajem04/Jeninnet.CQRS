@@ -14,6 +14,18 @@ namespace Jeninnet.CQRS.Transport.Contracts;
 /// Windows-container daemon reports <c>docker info</c> as healthy but cannot start them.
 /// </summary>
 public static class DockerAvailability {
+    /// <summary>
+    /// Environment variable that turns a missing Docker engine into a test failure instead of an
+    /// inconclusive result. CI sets it on Linux runners so a broker suite cannot be skipped
+    /// silently; local runs leave it unset.
+    /// </summary>
+    public const string RequireEnvironmentVariable = "CQRS_REQUIRE_DOCKER";
+
+    /// <summary>Gets a value indicating whether Docker is required for this test run.</summary>
+    public static bool IsRequired =>
+        string.Equals(Environment.GetEnvironmentVariable(RequireEnvironmentVariable), "1", StringComparison.Ordinal) ||
+        string.Equals(Environment.GetEnvironmentVariable(RequireEnvironmentVariable), "true", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Returns true when Docker reports a running Linux-container engine.</summary>
     /// <param name="cancellationToken">Cancels the probe.</param>
     public static async Task<bool> IsAvailableAsync(CancellationToken cancellationToken) {
@@ -62,6 +74,12 @@ public static class DockerAvailability {
             if(attempt < 2) {
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        if(IsRequired) {
+            Assert.Fail(
+                $"Docker is required ({RequireEnvironmentVariable}=1) but no running Linux-container engine was found. " +
+                "Start Docker or unset the variable to skip broker suites.");
         }
 
         return false;

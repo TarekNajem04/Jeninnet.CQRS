@@ -258,6 +258,9 @@ jobs:
         run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test
+        env:
+          # Linux runners must run the broker suites; a missing engine fails instead of skipping.
+          CQRS_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '0' }}
         run: >
           dotnet test Jeninnet.CQRS.slnx
           --configuration Release
@@ -409,6 +412,8 @@ jobs:
         run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test with coverage
+        env:
+          CQRS_REQUIRE_DOCKER: "1"
         run: >
           dotnet test Jeninnet.CQRS.slnx
           --configuration Release

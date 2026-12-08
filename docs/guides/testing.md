@@ -128,7 +128,9 @@ broker.ShouldHaveDispatched<CreateOrder>(c => c.Id == "O-1");
 ## Limits and notes
 
 - Test broker assertions do not replace integration tests for transports/stores.
-- Docker-backed integration tests may be inconclusive when Docker is unavailable.
+- Docker-backed integration tests are inconclusive when Docker is unavailable and
+  `CQRS_REQUIRE_DOCKER` is unset. Set `CQRS_REQUIRE_DOCKER=1` to fail instead; CI sets it on Linux
+  runners so a broker suite cannot be skipped silently.
 
 ## Links
 
