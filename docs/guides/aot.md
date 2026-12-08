@@ -89,6 +89,7 @@ Status meanings:
 | SQL Server | `Jeninnet.CQRS.Transport.SqlServer` | Outside claim | Provider SDK (`Microsoft.Data.SqlClient`); no native publish in this gate | `04-Transports` |
 | PostgreSQL | `Jeninnet.CQRS.Transport.PostgreSql` | Outside claim | Provider SDK (`Npgsql`); no native publish in this gate | `04-Transports` |
 | Azure Storage Queues | `Jeninnet.CQRS.Transport.AzureStorageQueues` | Outside claim | Provider SDK (`Azure.Storage.Queues`); no native publish in this gate | `04-Transports` |
+| MCP operations server | `Jeninnet.CQRS.Mcp` | Outside claim | MCP SDK and JSON schema generation use reflection; local read-only server only | `06-Operations` |
 | EF Core stores | `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | Outside claim | `ADR-0004; use compiled models, no native publish in this gate` | `05-Durability` |
 
 The probe registers one transport and builds the provider; it never connects to a broker. A

@@ -1,6 +1,6 @@
 # Packages
 
-**Current preview:** `1.0.0-preview.2` — 40 packages.
+**Current preview:** `1.0.0-preview.2` — 41 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 
@@ -22,6 +22,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `Jeninnet.CQRS.FluentValidation` | FluentValidation 12 adapter for the Jeninnet CQRS validation pipeline. | [Docs](packages/jeninnet-cqrs-fluentvalidation.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.FluentValidation) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.FluentValidation/) |
 | `Jeninnet.CQRS.Generators` | Compile-time CQRS handler registration source generator for Jeninnet.CQRS. | [Docs](packages/jeninnet-cqrs-generators.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Generators) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Generators/) |
 | `Jeninnet.CQRS.HealthChecks` | CQRS pipeline integration for Microsoft.Extensions.Diagnostics.HealthChecks. | [Docs](packages/jeninnet-cqrs-healthchecks.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.HealthChecks) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.HealthChecks/) |
+| `Jeninnet.CQRS.Mcp` | Optional read-only Model Context Protocol server for CQRS operations. | [Docs](packages/jeninnet-cqrs-mcp.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Mcp) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Mcp/) |
 | `Jeninnet.CQRS.Idempotency` | CQRS pipeline integration for the Jeninnet idempotency engine. | [Docs](packages/jeninnet-cqrs-idempotency.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Idempotency) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Idempotency/) |
 | `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` | Durable Entity Framework Core idempotency store for the Jeninnet CQRS pipeline. | [Docs](packages/jeninnet-cqrs-idempotency-entityframeworkcore.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Idempotency.EntityFrameworkCore/) |
 | `Jeninnet.CQRS.Resilience` | CQRS pipeline integration for the Jeninnet resilience engine. | [Docs](packages/jeninnet-cqrs-resilience.md) · [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Resilience) | [NuGet](https://www.nuget.org/packages/Jeninnet.CQRS.Resilience/) |
@@ -54,10 +55,10 @@ Every package has a dedicated documentation page in this folder and is also docu
 | Reach | Packages | Reason |
 |---|---:|---|
 | `netstandard2.0` | 2 | Analyzer/generator assets loaded by Roslyn hosts. |
-| `netstandard2.0;net10.0;net11.0` | 15 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
+| `netstandard2.0;net10.0;net11.0` | 17 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
 | `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
 | `net10.0` | 1 | Developer CLI tool; not a runtime library. |
-| `net10.0;net11.0` | 11 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, EF Core per ADR-0004, or platform AES-GCM). |
+| `net10.0;net11.0` | 13 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, EF Core per ADR-0004, platform AES-GCM, or the MCP SDK). |
 
 Non-packable source-only projects (for example polyfills) are intentionally excluded.
 

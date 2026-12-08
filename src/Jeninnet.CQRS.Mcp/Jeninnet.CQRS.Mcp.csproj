@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
+        <Description>Optional read-only Model Context Protocol (MCP) server for Jeninnet CQRS operations.</Description>
+        <PackageTags>cqrs;mcp;operations;diagnostics;read-only</PackageTags>
+        <UseCqrsGuard>true</UseCqrsGuard>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ModelContextProtocol" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+        <ProjectReference Include="..\Jeninnet.CQRS.Diagnostics\Jeninnet.CQRS.Diagnostics.csproj" />
+    </ItemGroup>
+
+</Project>

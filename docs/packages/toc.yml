@@ -30,6 +30,8 @@
   href: jeninnet-cqrs-idempotency-entityframeworkcore.md
 - name: Jeninnet.CQRS.Idempotency
   href: jeninnet-cqrs-idempotency.md
+- name: Jeninnet.CQRS.Mcp
+  href: jeninnet-cqrs-mcp.md
 - name: Jeninnet.CQRS.Resilience
   href: jeninnet-cqrs-resilience.md
 - name: Jeninnet.CQRS.Results.CSharpFunctionalExtensions

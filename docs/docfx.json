@@ -9,6 +9,7 @@
             "Jeninnet.CQRS.AspNetCore/Jeninnet.CQRS.AspNetCore.csproj",
             "Jeninnet.CQRS.Caching/Jeninnet.CQRS.Caching.csproj",
             "Jeninnet.CQRS.Diagnostics/Jeninnet.CQRS.Diagnostics.csproj",
+            "Jeninnet.CQRS.Mcp/Jeninnet.CQRS.Mcp.csproj",
             "Jeninnet.CQRS.Encryption/Jeninnet.CQRS.Encryption.csproj",
             "Jeninnet.CQRS.FluentValidation/Jeninnet.CQRS.FluentValidation.csproj",
             "Jeninnet.CQRS.HealthChecks/Jeninnet.CQRS.HealthChecks.csproj",

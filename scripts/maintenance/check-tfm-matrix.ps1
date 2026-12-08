@@ -17,6 +17,7 @@ $expected = @{
   'Jeninnet.CQRS.Generators' = 'netstandard2.0'
   'Jeninnet.CQRS.HealthChecks' = 'net462;netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.Idempotency' = 'net462;netstandard2.0;net10.0;net11.0'
+  'Jeninnet.CQRS.Mcp' = 'net10.0;net11.0'
   'Jeninnet.CQRS.Idempotency.EntityFrameworkCore' = 'net10.0;net11.0'
   'Jeninnet.CQRS.Resilience' = 'net462;netstandard2.0;net10.0;net11.0'
   'Jeninnet.CQRS.Results.CSharpFunctionalExtensions' = 'net10.0;net11.0'

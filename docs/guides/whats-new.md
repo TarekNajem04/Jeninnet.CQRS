@@ -17,6 +17,7 @@ et10.0;net11.0 with framework-specific EF Core versions.
 - Recorded ADR-0013: enterprise transports remain provider integration boundaries in the 1.x line.
 - Recorded ADR-0014: Dapr pub/sub remains a sidecar and application integration boundary in the 1.x line.
 - Recorded ADR-0015: handler authorization, TTL/priority, and multi-region remain host boundaries in the 1.x line.
+- Added the optional read-only `Jeninnet.CQRS.Mcp` operations server for local operator and coding-agent inspection.
 - Added the Jeninnet family sample for Assertions, Validation, Localization, FileQuery, and CQRS.
 
 ## Upgrade notes

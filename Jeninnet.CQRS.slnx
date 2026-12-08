@@ -119,6 +119,7 @@
   <Folder Name="/src/Behaviors/">
     <Project Path="src/Jeninnet.CQRS.Caching/Jeninnet.CQRS.Caching.csproj" Id="0548efc1-f370-4bd3-a366-b87d244c8177" />
     <Project Path="src/Jeninnet.CQRS.Diagnostics/Jeninnet.CQRS.Diagnostics.csproj" />
+    <Project Path="src/Jeninnet.CQRS.Mcp/Jeninnet.CQRS.Mcp.csproj" />
     <Project Path="src/Jeninnet.CQRS.FluentValidation/Jeninnet.CQRS.FluentValidation.csproj" />
     <Project Path="src/Jeninnet.CQRS.HealthChecks/Jeninnet.CQRS.HealthChecks.csproj" />
     <Project Path="src/Jeninnet.CQRS.Idempotency/Jeninnet.CQRS.Idempotency.csproj" />
@@ -174,6 +175,7 @@
     <Project Path="tests/Jeninnet.CQRS.Analyzers.Tests/Jeninnet.CQRS.Analyzers.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.AspNetCore.Tests/Jeninnet.CQRS.AspNetCore.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Cli.Tests/Jeninnet.CQRS.Cli.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Mcp.Tests/Jeninnet.CQRS.Mcp.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Contracts/Jeninnet.CQRS.ClaimCheck.Contracts.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Contracts.Tests/Jeninnet.CQRS.Contracts.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ClaimCheck.Tests/Jeninnet.CQRS.ClaimCheck.Tests.csproj" />

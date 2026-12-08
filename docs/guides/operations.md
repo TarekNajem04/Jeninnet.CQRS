@@ -226,6 +226,20 @@ whose keys contain the saga id. The timeline itself never mutates the saga.
 supplies terminal-state classification. The stuck filter excludes terminal states and scans at
 most the newest 1000 saga rows, then applies the requested page size.
 
+## Read-only MCP server
+
+`Jeninnet.CQRS.Mcp` is an optional local Model Context Protocol server. It exposes the handler and
+route catalog, schema metadata, and capped outbox/dead-letter/saga health without payloads, headers,
+tenant ids, connection strings, or error messages. Register it with
+`AddCqrsMcpServer().WithStdioServerTransport()` and keep it local:
+
+- Prefer **stdio** for operator and coding-agent access.
+- Do not expose it remotely without authentication, authorization, and a network boundary.
+- A missing diagnostics service or admin store fails closed with `available: false`.
+- There are no replay, purge, terminate, compensate, reschedule, or cancel tools.
+
+See the [package page](../packages/jeninnet-cqrs-mcp.md) for the tool list, options, and setup.
+
 ## Limits
 
 - A replay can duplicate side effects; handlers must be idempotent.
