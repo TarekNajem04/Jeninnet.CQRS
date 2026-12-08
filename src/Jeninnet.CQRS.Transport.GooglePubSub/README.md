@@ -31,6 +31,12 @@ builder.Services.AddCqrsGooglePubSub(options => {
 
 - A successful handler acknowledges the message. A failed handler sets the acknowledgement deadline
   to zero, so Pub/Sub redelivers it; delivery is at-least-once.
+- The relay does not extend the acknowledgement deadline while a handler runs. Keep the handler
+  within the subscription's `AckDeadlineSeconds` (10–600 s) or use a subscription with the maximum
+  deadline for long handlers; extending the deadline before a nack prevents the Pub/Sub emulator
+  from redelivering the failed delivery (verified with 60 s and 600 s), so the extension is
+  deliberately absent. Streaming pull with automatic lease management is the follow-up path for
+  workloads that cannot bound their handler duration.
 - `EnableMessageOrdering` enables ordering on the subscription. The envelope partition key becomes
   the Pub/Sub ordering key; messages without a partition key are unordered.
 - When `EnableDeadLetter` is true, the subscription configures a native dead-letter policy that sends
