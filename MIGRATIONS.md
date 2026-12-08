@@ -131,6 +131,8 @@ recorded for this development line.
 
 | 2026-12-08 | post-`1.0.0-preview.2` | SignalR `Publish` now targets tenant/type subscription groups instead of every connected client; clients must declare `SignalRTransportOptions.Subscriptions` and the hub must expose `SubscribeAsync`. | **Breaking for mixed versions:** upgrade the relay hub and every client together. A client with no subscriptions receives no published messages. Override `CqrsTransportHub.CanSubscribe` to bind a requested tenant to the caller's claim. The gRPC relay already routes by message type and subject; use the subject as the tenant partition and enforce it in the host's authorization policy. |
 
+| 2026-12-08 | post-`1.0.0-preview.2` | Added `ITransportFaultInjector` (a test/diagnostic seam) and an optional `faults` constructor parameter on the SQL Server and PostgreSQL transports. | Additive; production hosts pass nothing. The shared contract suite uses the seam to prove completion failure redelivers an already-handled message and a long handler is not duplicated while the SQL lease renewal runs. |
+
 ## Durable EF schema versioning (CQRS-155)
 
 - Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).

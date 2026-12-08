@@ -16,6 +16,48 @@ public sealed class PostgreSqlTransportTests : TransportContractTests {
     /// <inheritdoc />
     protected override bool RedeliversFailedHandlers => true;
 
+    /// <inheritdoc />
+    protected override bool SupportsCompletionFailureInjection => true;
+
+    /// <inheritdoc />
+    protected override bool SupportsLongHandlerLeaseRenewal => true;
+
+    /// <inheritdoc />
+    protected override IMessageTransport CreateCompletionFailureTransport(
+        IMessageSerializer serializer,
+        IMessageTransportHandler[] handlers,
+        ITransportFaultInjector faults) {
+        RequireProvider();
+
+        var options = CreateOptions(UniquePrefix(), maxDeliveryCount: 3);
+        options.VisibilityTimeout = TimeSpan.FromSeconds(1);
+
+        return new PostgreSqlTransport(
+            Options.Create(options),
+            serializer,
+            handlers,
+            new TransportNamingConvention(options.QueuePrefix!),
+            CreateDeadLetters(),
+            faults: faults);
+    }
+
+    /// <inheritdoc />
+    protected override IMessageTransport CreateShortLeaseTransport(
+        IMessageSerializer serializer,
+        IMessageTransportHandler[] handlers) {
+        RequireProvider();
+
+        var options = CreateOptions(UniquePrefix(), maxDeliveryCount: 3);
+        options.VisibilityTimeout = TimeSpan.FromSeconds(1);
+
+        return new PostgreSqlTransport(
+            Options.Create(options),
+            serializer,
+            handlers,
+            new TransportNamingConvention(options.QueuePrefix!),
+            CreateDeadLetters());
+    }
+
     private static string? _connectionString;
     private static string _tableName = string.Empty;
     private static bool _providerAvailable;

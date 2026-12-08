@@ -213,6 +213,97 @@ public abstract class TransportContractTests {
     /// </summary>
     protected virtual bool RedeliversFailedHandlers => false;
 
+    /// <summary>Gets a value indicating whether completion failure can be injected for this transport.</summary>
+    protected virtual bool SupportsCompletionFailureInjection => false;
+
+    /// <summary>Gets a value indicating whether a short-lease transport can be created for this transport.</summary>
+    protected virtual bool SupportsLongHandlerLeaseRenewal => false;
+
+    /// <summary>Creates a transport whose completion is driven by <paramref name="faults"/>.</summary>
+    /// <param name="serializer">The serializer.</param>
+    /// <param name="handlers">The consumer handlers.</param>
+    /// <param name="faults">The completion fault seam.</param>
+    /// <returns>The transport under test.</returns>
+    protected virtual IMessageTransport CreateCompletionFailureTransport(
+        IMessageSerializer serializer,
+        IMessageTransportHandler[] handlers,
+        ITransportFaultInjector faults) =>
+        throw new NotSupportedException("This transport does not expose a completion fault seam.");
+
+    /// <summary>Creates a transport with a lease short enough to expose stale-lease duplicates.</summary>
+    /// <param name="serializer">The serializer.</param>
+    /// <param name="handlers">The consumer handlers.</param>
+    /// <returns>The transport under test.</returns>
+    protected virtual IMessageTransport CreateShortLeaseTransport(
+        IMessageSerializer serializer,
+        IMessageTransportHandler[] handlers) =>
+        throw new NotSupportedException("This transport does not expose a short-lease factory.");
+
+    /// <summary>
+    /// A completion failure must redeliver an already-handled message instead of losing it or
+    /// treating it as a handler failure.
+    /// </summary>
+    [TestMethod]
+    public async Task CompletionFailure_IsRedeliveredAsync() {
+        if(!SupportsCompletionFailureInjection) {
+            Assert.Inconclusive("This transport does not expose a completion fault seam.");
+
+            return;
+        }
+
+        // Arrange
+        var serializer = CreateSerializer();
+        var probe = new CountingProbe(completeAfter: 2);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var transport = CreateCompletionFailureTransport(serializer, [probe], new FailOnceCompletionFaults());
+        await transport.StartAsync(timeout.Token).ConfigureAwait(false);
+
+        try {
+            // Act
+            await transport.PublishAsync(new TransportContractMessage("completion", 1), cancellationToken: timeout.Token).ConfigureAwait(false);
+            await probe.Completed.WaitAsync(timeout.Token).ConfigureAwait(false);
+
+            // Assert
+            MSTestAssertions.That(() => probe.Attempts.Should().BeGreaterThanOrEqualTo(2));
+        }
+        finally {
+            await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// A handler longer than the lease must not be redelivered while the lease-renewal heartbeat
+    /// keeps the row alive.
+    /// </summary>
+    [TestMethod]
+    public async Task LongHandler_IsNotRedeliveredWhileTheLeaseRenewsAsync() {
+        if(!SupportsLongHandlerLeaseRenewal) {
+            Assert.Inconclusive("This transport does not expose a short-lease factory.");
+
+            return;
+        }
+
+        // Arrange
+        var serializer = CreateSerializer();
+        var probe = new LongRunningProbe(TimeSpan.FromSeconds(3));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var transport = CreateShortLeaseTransport(serializer, [probe]);
+        await transport.StartAsync(timeout.Token).ConfigureAwait(false);
+
+        try {
+            // Act
+            await transport.PublishAsync(new TransportContractMessage("long", 1), cancellationToken: timeout.Token).ConfigureAwait(false);
+            await probe.Completed.WaitAsync(timeout.Token).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(4), timeout.Token).ConfigureAwait(false);
+
+            // Assert: the lease was renewed, so the row was not re-leased a second time.
+            MSTestAssertions.That(() => probe.Attempts.Should().Be(1));
+        }
+        finally {
+            await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// A handler failure must not lose the delivery: the transport or broker redelivers it and the
     /// second attempt can succeed.
@@ -262,6 +353,71 @@ public abstract class TransportContractTests {
         }
         finally {
             await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class CountingProbe : IMessageTransportHandler {
+        private readonly Lock _sync = new();
+        private readonly TaskCompletionSource _completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly int _completeAfter;
+        private int _attempts;
+
+        public CountingProbe(int completeAfter) => _completeAfter = completeAfter;
+
+        public int Attempts {
+            get {
+                lock(_sync) {
+                    return _attempts;
+                }
+            }
+        }
+
+        public Task Completed => _completed.Task;
+
+        public Task HandleAsync(TransportEnvelope envelope, CancellationToken cancellationToken = default) {
+            int attempt;
+
+            lock(_sync) {
+                attempt = ++_attempts;
+            }
+
+            if(attempt >= _completeAfter) {
+                _completed.TrySetResult();
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class LongRunningProbe : IMessageTransportHandler {
+        private readonly Lock _sync = new();
+        private readonly TaskCompletionSource _completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TimeSpan _duration;
+        private int _attempts;
+
+        public LongRunningProbe(TimeSpan duration) => _duration = duration;
+
+        public int Attempts {
+            get {
+                lock(_sync) {
+                    return _attempts;
+                }
+            }
+        }
+
+        public Task Completed => _completed.Task;
+
+        public async Task HandleAsync(TransportEnvelope envelope, CancellationToken cancellationToken = default) {
+            int attempt;
+
+            lock(_sync) {
+                attempt = ++_attempts;
+            }
+
+            if(attempt == 1) {
+                await Task.Delay(_duration, cancellationToken).ConfigureAwait(false);
+                _completed.TrySetResult();
+            }
         }
     }
 

@@ -24,6 +24,7 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
     /// <param name="deadLetters">Receives poison envelopes after the delivery limit.</param>
     /// <param name="receivePipeline">Applies endpoint filters, retry, and consumption timeout.</param>
     /// <param name="observers">Send, publish, and consume observers.</param>
+    /// <param name="faults">Optional test seam that forces completion failures; <see langword="null"/> in production.</param>
     public PostgreSqlTransport(
         IOptions<PostgreSqlTransportOptions> options,
         IMessageSerializer serializer,
@@ -31,7 +32,8 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
         TransportNamingConvention namingConvention,
         IDeadLetterStore deadLetters,
         ReceiveFilterPipeline? receivePipeline = null,
-        MessageObserverInvoker? observers = null) {
+        MessageObserverInvoker? observers = null,
+        ITransportFaultInjector? faults = null) {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(namingConvention);
 
@@ -60,7 +62,8 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
             namingConvention,
             deadLetters,
             receivePipeline,
-            observers);
+            observers,
+            faults);
     }
 
     /// <inheritdoc />

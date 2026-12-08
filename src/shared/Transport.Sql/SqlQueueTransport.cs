@@ -30,6 +30,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     private readonly IDeadLetterStore _deadLetters;
     private readonly ReceiveFilterPipeline? _receivePipeline;
     private readonly MessageObserverInvoker? _observers;
+    private readonly ITransportFaultInjector? _faults;
     private readonly TransportEnvelopeBuilder _envelopes;
     private readonly Lock _sync = new();
 
@@ -47,13 +48,15 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
         TransportNamingConvention namingConvention,
         IDeadLetterStore deadLetters,
         ReceiveFilterPipeline? receivePipeline = null,
-        MessageObserverInvoker? observers = null) {
+        MessageObserverInvoker? observers = null,
+        ITransportFaultInjector? faults = null) {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _dialect = dialect ?? throw new ArgumentNullException(nameof(dialect));
         _handlers = handlers?.ToArray() ?? [];
         _deadLetters = deadLetters ?? throw new ArgumentNullException(nameof(deadLetters));
         _receivePipeline = receivePipeline;
         _observers = observers;
+        _faults = faults;
         _envelopes = TransportEnvelopeBuilders.ForBroker(
             serializer ?? throw new ArgumentNullException(nameof(serializer)),
             (namingConvention ?? throw new ArgumentNullException(nameof(namingConvention))).Describe);
@@ -382,6 +385,10 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
         // row is redelivered (at-least-once), never that the handler failed or that the message
         // should be dead-lettered.
         try {
+            if(_faults?.ShouldFailCompletion(message.MessageId) is true) {
+                throw new InvalidOperationException("Injected completion failure.");
+            }
+
             await CompleteAsync(connection, message, cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
