@@ -71,6 +71,14 @@ internal abstract class SqlQueueDialect {
     public string CompleteSql(SqlTransportSettings settings) =>
         $"DELETE FROM {QualifiedTable(settings)} WHERE sequence = @Sequence AND queue_name = @QueueName AND lock_token = @LockToken";
 
+    /// <summary>
+    /// Extends the lease of a row this consumer still owns. Used while a long handler runs so the
+    /// row is not re-leased by another consumer.
+    /// </summary>
+    public string RenewSql(SqlTransportSettings settings) =>
+        $"UPDATE {QualifiedTable(settings)} SET locked_until_utc = @LockedUntilUtc " +
+        "WHERE sequence = @Sequence AND queue_name = @QueueName AND lock_token = @LockToken";
+
     public string AbandonSql(SqlTransportSettings settings) =>
         $"UPDATE {QualifiedTable(settings)} SET locked_until_utc = NULL, lock_token = NULL, available_at_utc = @AvailableAtUtc " +
         "WHERE sequence = @Sequence AND queue_name = @QueueName AND lock_token = @LockToken";

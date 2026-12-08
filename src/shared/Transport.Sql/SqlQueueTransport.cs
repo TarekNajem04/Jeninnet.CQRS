@@ -262,8 +262,30 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
                         continue;
                     }
 
-                    foreach(var message in messages) {
-                        await ProcessAsync(connection, message, handler, cancellationToken).ConfigureAwait(false);
+                    // Keep every leased row alive while the (sequential) handlers run. Without
+                    // this a handler longer than VisibilityTimeout lets another consumer re-lease
+                    // the row and process it twice.
+                    using var renewal = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    var renewals = new Task[messages.Count];
+
+                    for(var index = 0; index < messages.Count; index++) {
+                        renewals[index] = RenewLeaseAsync(messages[index], renewal.Token);
+                    }
+
+                    try {
+                        foreach(var message in messages) {
+                            await ProcessAsync(connection, message, handler, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    finally {
+                        renewal.Cancel();
+
+                        try {
+                            await Task.WhenAll(renewals).ConfigureAwait(false);
+                        }
+                        catch(OperationCanceledException) {
+                            // Expected when the handlers finished before the next renewal tick.
+                        }
                     }
                 }
             }
@@ -275,6 +297,38 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             }
             catch(InvalidOperationException) {
                 await DelayAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task RenewLeaseAsync(SqlLeasedMessage message, CancellationToken cancellationToken) {
+        var interval = _settings.VisibilityTimeout <= TimeSpan.FromSeconds(2)
+            ? TimeSpan.FromSeconds(1)
+            : TimeSpan.FromTicks(_settings.VisibilityTimeout.Ticks / 2);
+
+        while(!cancellationToken.IsCancellationRequested) {
+            try {
+                await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+
+                using var connection = _settings.ConnectionFactory();
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                using var command = connection.CreateCommand();
+                command.CommandText = _dialect.RenewSql(_settings);
+                command.CommandTimeout = _settings.CommandTimeoutSeconds;
+                AddParameter(command, "@LockedUntilUtc", DateTimeOffset.UtcNow + _settings.VisibilityTimeout);
+                AddParameter(command, "@Sequence", message.Sequence);
+                AddParameter(command, "@QueueName", message.QueueName);
+                AddParameter(command, "@LockToken", message.LockToken);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+                return;
+            }
+            catch(DbException) {
+                // The next tick retries; a completed row simply matches nothing.
+            }
+            catch(InvalidOperationException) {
+                // A provider may reject a concurrent update; the next tick retries.
             }
         }
     }
