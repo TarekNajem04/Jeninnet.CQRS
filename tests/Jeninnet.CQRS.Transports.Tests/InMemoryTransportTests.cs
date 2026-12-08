@@ -13,6 +13,11 @@ namespace Jeninnet.CQRS.Transports.Tests;
 [TestClass]
 public sealed class InMemoryTransportTests : TransportContractTests {
     /// <inheritdoc />
+    // In-memory delivery is synchronous: the caller's token is the live token, and StopAsync has
+    // no background consume loop to cancel.
+    protected override bool CancelsInFlightHandlersOnStop => false;
+
+    /// <inheritdoc />
     protected override Task<IMessageTransport> CreateTransportAsync(IMessageSerializer serializer, params IMessageTransportHandler[] handlers) =>
         Task.FromResult<IMessageTransport>(new InMemoryTransport(serializer, handlers, new TransportNamingConvention()));
 }

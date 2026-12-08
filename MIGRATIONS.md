@@ -126,6 +126,9 @@ recorded for this development line.
 
 | 2026-12-08 | post-`1.0.0-preview.2` | All claim-check stores now use the same content-addressed key (64 lowercase hex SHA-256 over content type + payload); the in-memory and EF stores previously used random GUID keys. Outbox delete-mode retention is reference-aware. | No data migration: rows keep their stored key and reads resolve unchanged. New puts of identical content return the same key and share one blob/row. Custom code must not assume keys are random or unique per put. A claim-check blob is deleted only when no outbox, archive, deferred, dead-letter, or idempotency row still references it. |
 
+| 2026-12-08 | post-`1.0.0-preview.2` | Removed the unused `EndpointConfiguration.PrefetchCount`, `ConcurrentLimit`, and `DeadLetterTarget` members and their builder methods (`WithPrefetch`, `WithConcurrency`, `WithDeadLetterTarget`). | **Action required:** delete those calls. Prefetch, concurrency, and dead-letter routing are configured on the transport options that own them (`RabbitMqTransportOptions.PrefetchCount`, `AzureServiceBusTransportOptions.PrefetchCount`, `NatsTransportOptions.PrefetchCount`, broker DLQ settings), not on the shared endpoint policy. |
+| 2026-12-08 | post-`1.0.0-preview.2` | Removed `CqrsTransportOptions` and `CqrsTransportMode`; registration no longer records a transport mode. | **Action required:** delete reads of `IOptions<CqrsTransportOptions>` and `Mode` assertions. `AddCqrsInMemoryTransport()` still replaces the transport; the registered `IMessageTransport` is the source of truth. |
+
 ## Durable EF schema versioning (CQRS-155)
 
 - Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).

@@ -10,7 +10,7 @@ namespace Jeninnet.CQRS.Transport.AzureStorageQueues.Extensions;
 /// <summary>Registration for the Azure Storage Queues transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the Azure Storage Queues transport, selects <see cref="CqrsTransportMode.External"/>,
+    /// Adds the Azure Storage Queues transport and
     /// and wires the hosted service that starts/stops the receive loops with the host.
     /// </summary>
     /// <remarks>
@@ -33,8 +33,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsObservers();
         services.AddCqrsDeadLetters();
         services.AddOptions<AzureStorageQueuesTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.Http.Extensions;
 /// <summary>Registration for the outbound HTTP transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the HTTP transport, selects <see cref="CqrsTransportMode.External"/>, and wires the
+    /// Adds the HTTP transport and wires the
     /// hosted service that starts/stops it with the host.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsMessageSerialization();
         services.AddCqrsObservers();
         services.AddOptions<HttpTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

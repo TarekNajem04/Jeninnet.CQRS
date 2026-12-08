@@ -10,7 +10,7 @@ namespace Jeninnet.CQRS.Transport.SqlServer.Extensions;
 /// <summary>Registration for the SQL Server transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the SQL Server transport, selects <see cref="CqrsTransportMode.External"/>, and wires
+    /// Adds the SQL Server transport and wires
     /// the hosted service that starts/stops the receive loops with the host.
     /// </summary>
     /// <remarks>
@@ -32,8 +32,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsObservers();
         services.AddCqrsDeadLetters();
         services.AddOptions<SqlServerTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

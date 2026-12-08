@@ -8,12 +8,12 @@ the broker transports.
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsPostgreSql(options => {
-    options.ConnectionString = connectionString;
-    options.QueuePrefix = "orders";
+ options.ConnectionString = connectionString;
+ options.QueuePrefix = "orders";
 });
 ```
 
-`AddCqrsPostgreSql` selects `CqrsTransportMode.External`, registers the transport, and adds a hosted
+`AddCqrsPostgreSql` registers the transport, and adds a hosted
 service that owns its lifetime. The application owns the queue table; `EnsureSchema` defaults to
 `false` so production startup never migrates silently.
 
@@ -23,29 +23,29 @@ Run this once per database (or set `EnsureSchema = true` for local development/t
 
 ```sql
 CREATE TABLE IF NOT EXISTS "public"."cqrs_transport_messages" (
-    sequence BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    queue_name VARCHAR(256) NOT NULL,
-    message_id VARCHAR(256) NOT NULL,
-    message_type VARCHAR(1024) NOT NULL,
-    content_type VARCHAR(256) NOT NULL,
-    payload BYTEA NOT NULL,
-    correlation_id VARCHAR(256) NULL,
-    causation_id VARCHAR(256) NULL,
-    tenant_id VARCHAR(256) NULL,
-    partition_key VARCHAR(256) NULL,
-    headers_json TEXT NOT NULL,
-    message_version INTEGER NOT NULL,
-    enqueued_at_utc BIGINT NOT NULL,
-    available_at_utc BIGINT NOT NULL,
-    locked_until_utc BIGINT NULL,
-    lock_token VARCHAR(64) NULL,
-    delivery_count INTEGER NOT NULL DEFAULT 0,
-    delivery_mode INTEGER NOT NULL
+ sequence BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ queue_name VARCHAR(256) NOT NULL,
+ message_id VARCHAR(256) NOT NULL,
+ message_type VARCHAR(1024) NOT NULL,
+ content_type VARCHAR(256) NOT NULL,
+ payload BYTEA NOT NULL,
+ correlation_id VARCHAR(256) NULL,
+ causation_id VARCHAR(256) NULL,
+ tenant_id VARCHAR(256) NULL,
+ partition_key VARCHAR(256) NULL,
+ headers_json TEXT NOT NULL,
+ message_version INTEGER NOT NULL,
+ enqueued_at_utc BIGINT NOT NULL,
+ available_at_utc BIGINT NOT NULL,
+ locked_until_utc BIGINT NULL,
+ lock_token VARCHAR(64) NULL,
+ delivery_count INTEGER NOT NULL DEFAULT 0,
+ delivery_mode INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS "ix_cqrs_transport_messages_queue"
-    ON "public"."cqrs_transport_messages"
-    (queue_name, available_at_utc, locked_until_utc, sequence);
+ ON "public"."cqrs_transport_messages"
+ (queue_name, available_at_utc, locked_until_utc, sequence);
 ```
 
 When `EnsureSchema` is enabled, concurrent application instances serialize creation with a
@@ -56,10 +56,10 @@ transaction-scoped PostgreSQL advisory lock, so a rolling deploy does not race t
 - Each registered `IMessageTransportHandler` owns one queue name (`{QueuePrefix}.{index}`).
 - `SendAsync` inserts one row for the first handler; `PublishAsync` inserts one row per handler.
 - The lease statement selects identity-ordered rows with `FOR UPDATE SKIP LOCKED`, so multiple
-  workers claim different rows without blocking each other.
+ workers claim different rows without blocking each other.
 - A successful handler deletes the row. A failed handler increments `delivery_count` and becomes
-  available again after `RetryDelay`. At `MaxDeliveryCount`, the envelope is recorded in
-  `IDeadLetterStore` and the row is removed.
+ available again after `RetryDelay`. At `MaxDeliveryCount`, the envelope is recorded in
+ `IDeadLetterStore` and the row is removed.
 - Delivery is **at-least-once**, never exactly-once. Keep handlers idempotent.
 - Ordering is the identity sequence per queue; it is not a global order across queues.
 

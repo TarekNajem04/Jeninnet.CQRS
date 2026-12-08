@@ -117,11 +117,9 @@ public sealed class SignalRTransportTests : TransportContractTests {
         services.AddCqrsSignalR(options => options.HubUrl = "http://localhost/cqrs");
         using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
-        var mode = provider.GetRequiredService<IOptions<CqrsTransportOptions>>().Value.Mode;
 
         // Assert
         MSTestAssertions.That(() => transport.Should().BeOfType<SignalRTransport>());
-        MSTestAssertions.That(() => mode.Should().Be(CqrsTransportMode.External));
     }
 
     private static SignalRTransportOptions CreateOptions(string hubUrl) {

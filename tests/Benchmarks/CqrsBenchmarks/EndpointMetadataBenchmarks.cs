@@ -19,13 +19,10 @@ public class EndpointMetadataBenchmarks {
     [GlobalSetup]
     public void Setup() {
         var services = new ServiceCollection();
-        services.ConfigureEndpoint<Ping>(static builder => builder
-            .Named("ping")
-            .WithPrefetch(32)
-            .WithConcurrency(4));
+        services.ConfigureEndpoint<Ping>(static builder => builder.Named("ping"));
         services.ConfigureEndpoint<Pong>(static builder => builder
             .Named("pong")
-            .WithPrefetch(16));
+            .WithRetry(2, TimeSpan.FromMilliseconds(10)));
 
         _provider = services.BuildServiceProvider();
         _registry = _provider.GetRequiredService<EndpointConfigurationRegistry>();

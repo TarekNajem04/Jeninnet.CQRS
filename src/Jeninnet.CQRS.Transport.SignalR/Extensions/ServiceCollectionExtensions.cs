@@ -17,7 +17,7 @@ namespace Jeninnet.CQRS.Transport.SignalR.Extensions;
 /// <summary>Registration for the SignalR client transport and relay hub.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the SignalR client transport, selects <see cref="CqrsTransportMode.External"/>, and
+    /// Adds the SignalR client transport and
     /// wires the hosted service that starts/stops the connection with the host.
     /// </summary>
     /// <remarks>
@@ -36,8 +36,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<SignalRTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

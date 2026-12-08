@@ -201,12 +201,10 @@ public sealed class AwsTransportTests : TransportContractTests {
         services.AddCqrsAws(static options => options.Subscriptions.Add(new AwsSubscription { MessageType = typeof(TransportContractMessage) }));
         using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
-        var mode = provider.GetRequiredService<IOptions<CqrsTransportOptions>>().Value.Mode;
         var hostedServices = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>().ToList();
 
         // Assert
         MSTestAssertions.That(() => transport.Should().BeOfType<AwsTransport>());
-        MSTestAssertions.That(() => mode.Should().Be(CqrsTransportMode.External));
         MSTestAssertions.That(() => hostedServices.Should().NotBeEmpty("the transport must start and stop with the host"));
     }
 

@@ -6,22 +6,22 @@ QoS 0/1/2, retained-message support, clean-session control, and an owned reconne
 ```csharp
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddCqrsMqtt(options => {
-    options.HostName = "broker.example.com";
-    options.Port = 8883;
-    options.UseTls = true;
-    options.UserName = configuration["Mqtt:User"];
-    options.Password = configuration["Mqtt:Password"];
-    options.QualityOfService = MqttQualityOfService.AtLeastOnce;
-    options.Subscriptions.Add(new MqttSubscription { MessageType = typeof(OrderCreated) });
+ options.HostName = "broker.example.com";
+ options.Port = 8883;
+ options.UseTls = true;
+ options.UserName = configuration["Mqtt:User"];
+ options.Password = configuration["Mqtt:Password"];
+ options.QualityOfService = MqttQualityOfService.AtLeastOnce;
+ options.Subscriptions.Add(new MqttSubscription { MessageType = typeof(OrderCreated) });
 });
 
 await transport.PublishAsync(new OrderCreated(id), new TransportMessageOptions {
-    TenantId = tenantId,
-    CorrelationId = correlationId,
+ TenantId = tenantId,
+ CorrelationId = correlationId,
 });
 ```
 
-`AddCqrsMqtt` selects `CqrsTransportMode.External`, registers the transport, and adds a hosted
+`AddCqrsMqtt` registers the transport, and adds a hosted
 service that starts/stops the client with the host. User registrations made before it win
 (`TryAdd`).
 
@@ -32,11 +32,11 @@ The single `MqttTopicConvention` formatter owns every topic:
 - `cqrs/{message-type}` for tenant-less messages.
 - `cqrs/{message-type}/{tenant}` when `TenantId` is set.
 - Topic levels are sanitized: `/`, `+`, `#`, whitespace, and other unsafe characters become `-`,
-  so caller data cannot create wildcards or extra levels.
+ so caller data cannot create wildcards or extra levels.
 - A subscription listens on the exact topic and `{topic}/+`, covering tenant-less and
-  tenant-specific messages. An explicit `MqttSubscription.TopicFilter` replaces this pair.
+ tenant-specific messages. An explicit `MqttSubscription.TopicFilter` replaces this pair.
 - The prefix is configurable through `new MqttTopicConvention("edge/cqrs")`; the package registers
-  `cqrs` by default.
+ `cqrs` by default.
 
 The topic is the routing key; the assembly-qualified message type, schema version, content type,
 correlation/causation, partition key, delivery mode, timestamp, tenant, and custom headers travel

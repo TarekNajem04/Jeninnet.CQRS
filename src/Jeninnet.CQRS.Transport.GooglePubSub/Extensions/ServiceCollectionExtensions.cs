@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.GooglePubSub.Extensions;
 /// <summary>Registration for the Google Cloud Pub/Sub transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the Google Cloud Pub/Sub transport, selects <see cref="CqrsTransportMode.External"/>,
+    /// Adds the Google Cloud Pub/Sub transport and
     /// and wires the hosted service that starts and stops the clients with the host.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<GooglePubSubTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

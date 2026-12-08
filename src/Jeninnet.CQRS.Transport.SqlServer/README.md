@@ -7,12 +7,12 @@ poison/dead-letter handling, and the same envelope/handler contract as the broke
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsSqlServer(options => {
-    options.ConnectionString = connectionString;
-    options.QueuePrefix = "orders";
+ options.ConnectionString = connectionString;
+ options.QueuePrefix = "orders";
 });
 ```
 
-`AddCqrsSqlServer` selects `CqrsTransportMode.External`, registers the transport, and adds a hosted
+`AddCqrsSqlServer` registers the transport, and adds a hosted
 service that owns its lifetime. The application owns the queue table; `EnsureSchema` defaults to
 `false` so production startup never migrates silently.
 
@@ -23,36 +23,36 @@ Run this once per database (or set `EnsureSchema = true` for local development/t
 ```sql
 IF OBJECT_ID(N'[dbo].[CqrsTransportMessages]', N'U') IS NULL
 BEGIN
-    CREATE TABLE [dbo].[CqrsTransportMessages] (
-        sequence BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-        queue_name NVARCHAR(256) NOT NULL,
-        message_id NVARCHAR(256) NOT NULL,
-        message_type NVARCHAR(1024) NOT NULL,
-        content_type NVARCHAR(256) NOT NULL,
-        payload VARBINARY(MAX) NOT NULL,
-        correlation_id NVARCHAR(256) NULL,
-        causation_id NVARCHAR(256) NULL,
-        tenant_id NVARCHAR(256) NULL,
-        partition_key NVARCHAR(256) NULL,
-        headers_json NVARCHAR(MAX) NOT NULL,
-        message_version INT NOT NULL,
-        enqueued_at_utc BIGINT NOT NULL,
-        available_at_utc BIGINT NOT NULL,
-        locked_until_utc BIGINT NULL,
-        lock_token NVARCHAR(64) NULL,
-        delivery_count INT NOT NULL DEFAULT(0),
-        delivery_mode INT NOT NULL
-    );
+ CREATE TABLE [dbo].[CqrsTransportMessages] (
+ sequence BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+ queue_name NVARCHAR(256) NOT NULL,
+ message_id NVARCHAR(256) NOT NULL,
+ message_type NVARCHAR(1024) NOT NULL,
+ content_type NVARCHAR(256) NOT NULL,
+ payload VARBINARY(MAX) NOT NULL,
+ correlation_id NVARCHAR(256) NULL,
+ causation_id NVARCHAR(256) NULL,
+ tenant_id NVARCHAR(256) NULL,
+ partition_key NVARCHAR(256) NULL,
+ headers_json NVARCHAR(MAX) NOT NULL,
+ message_version INT NOT NULL,
+ enqueued_at_utc BIGINT NOT NULL,
+ available_at_utc BIGINT NOT NULL,
+ locked_until_utc BIGINT NULL,
+ lock_token NVARCHAR(64) NULL,
+ delivery_count INT NOT NULL DEFAULT(0),
+ delivery_mode INT NOT NULL
+ );
 END;
 
 IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_CqrsTransportMessages_queue'
-      AND object_id = OBJECT_ID(N'[dbo].[CqrsTransportMessages]'))
+ SELECT 1 FROM sys.indexes
+ WHERE name = N'IX_CqrsTransportMessages_queue'
+ AND object_id = OBJECT_ID(N'[dbo].[CqrsTransportMessages]'))
 BEGIN
-    CREATE INDEX [IX_CqrsTransportMessages_queue]
-        ON [dbo].[CqrsTransportMessages]
-        (queue_name, available_at_utc, locked_until_utc, sequence);
+ CREATE INDEX [IX_CqrsTransportMessages_queue]
+ ON [dbo].[CqrsTransportMessages]
+ (queue_name, available_at_utc, locked_until_utc, sequence);
 END;
 ```
 
@@ -64,10 +64,10 @@ When `EnsureSchema` is enabled, concurrent application instances serialize creat
 - Each registered `IMessageTransportHandler` owns one queue name (`{QueuePrefix}.{index}`).
 - `SendAsync` inserts one row for the first handler; `PublishAsync` inserts one row per handler.
 - `LeaseAsync` uses `READPAST`/`UPDLOCK` and an identity-ordered `TOP` claim, so one row is owned by
-  one worker until the visibility timeout expires.
+ one worker until the visibility timeout expires.
 - A successful handler deletes the row. A failed handler increments `delivery_count` and becomes
-  available again after `RetryDelay`. At `MaxDeliveryCount`, the envelope is recorded in
-  `IDeadLetterStore` and the row is removed.
+ available again after `RetryDelay`. At `MaxDeliveryCount`, the envelope is recorded in
+ `IDeadLetterStore` and the row is removed.
 - Delivery is **at-least-once**, never exactly-once. Keep handlers idempotent.
 - Ordering is the identity sequence per queue; it is not a global order across queues.
 

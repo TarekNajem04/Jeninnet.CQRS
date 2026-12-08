@@ -144,11 +144,9 @@ public sealed class HttpTransportTests : TransportContractTests {
         services.AddCqrsHttpTransport(options => options.Endpoint = "http://localhost/messages");
         using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
-        var mode = provider.GetRequiredService<IOptions<CqrsTransportOptions>>().Value.Mode;
 
         // Assert
         MSTestAssertions.That(() => transport.Should().BeOfType<HttpTransport>());
-        MSTestAssertions.That(() => mode.Should().Be(CqrsTransportMode.External));
     }
 
     [TestMethod]

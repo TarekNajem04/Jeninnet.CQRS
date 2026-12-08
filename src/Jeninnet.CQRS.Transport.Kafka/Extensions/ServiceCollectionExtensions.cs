@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Transport.Kafka.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the Kafka transport, selects <see cref="CqrsTransportMode.External"/>, and wires the
+    /// Adds the Kafka transport and wires the
     /// hosted service that starts/stops producers and consumers with the host.
     /// </summary>
     /// <remarks>
@@ -32,8 +32,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<KafkaTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

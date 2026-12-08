@@ -37,14 +37,14 @@ app.MapCqrsSignalRHub("/cqrs");
 // Client
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddCqrsSignalR(options => {
-    options.HubUrl = "https://orders.example.com/cqrs";
-    options.ConfigureConnection = connection => {
-        connection.AccessTokenProvider = () => tokenProvider.GetTokenAsync();
-    };
+ options.HubUrl = "https://orders.example.com/cqrs";
+ options.ConfigureConnection = connection => {
+ connection.AccessTokenProvider = () => tokenProvider.GetTokenAsync();
+ };
 });
 ```
 
-`AddCqrsSignalR` selects `CqrsTransportMode.External`, registers the transport and a hosted
+`AddCqrsSignalR` registers the transport and a hosted
 service, and wires the shared receive pipeline. User registrations made before it win (`TryAdd`).
 
 ## Delivery model
@@ -54,13 +54,13 @@ trusted relay. Every connected client receives every published envelope, so run 
 when tenants must not share a relay.
 
 - **Publish** invokes the hub's `Publish` method; the relay hub fans the envelope out to every
-  connected client, including the sender. Each client transport dispatches to all registered
-  handlers.
+ connected client, including the sender. Each client transport dispatches to all registered
+ handlers.
 - **Send** invokes the hub's `Send` method; the relay returns the envelope to the calling
-  connection, whose transport dispatches to the first handler. SignalR has no broker-side
-  point-to-point queue; use hub groups or a broker when another consumer must receive it.
+ connection, whose transport dispatches to the first handler. SignalR has no broker-side
+ point-to-point queue; use hub groups or a broker when another consumer must receive it.
 - Inbound envelopes are rebuilt with `TransportEnvelope` and pass through the core receive
-  pipeline (filters, middleware, retry, consumption timeout).
+ pipeline (filters, middleware, retry, consumption timeout).
 
 SignalR delivery is ephemeral and at-most-once across live connections: a disconnected client
 misses messages, and there is no acknowledgement or redelivery. Pair the transport with the

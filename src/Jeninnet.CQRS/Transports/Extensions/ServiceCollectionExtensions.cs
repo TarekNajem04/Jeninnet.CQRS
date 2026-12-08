@@ -16,10 +16,8 @@ public static partial class ServiceCollectionExtensions {
     /// registered <see cref="IMessageTransportHandler"/>; no broker is involved.
     /// </summary>
     /// <remarks>
-    /// This selects <see cref="CqrsTransportMode.InMemory"/> in <see cref="CqrsTransportOptions"/>.
-    /// Without this call the default remains <see cref="CqrsTransportMode.InProcess"/>, which keeps
-    /// the existing in-process relay and outbox behavior. User registrations of
-    /// <see cref="IMessageTransport"/>, <see cref="TransportNamingConvention"/>, or
+    /// Without this call the in-process relay and outbox behavior stays unchanged. User
+    /// registrations of <see cref="IMessageTransport"/>, <see cref="TransportNamingConvention"/>, or
     /// <see cref="IMessageSerializer"/> made before this call win.
     /// </remarks>
     /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
@@ -31,8 +29,6 @@ public static partial class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.InMemory);
         services.TryAddSingleton(new TransportNamingConvention());
         services.TryAddSingleton<IMessageTransport, InMemoryTransport>();
 

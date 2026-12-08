@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.Nats.Extensions;
 /// <summary>Registration for the NATS JetStream transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the NATS JetStream transport, selects <see cref="CqrsTransportMode.External"/>, and
+    /// Adds the NATS JetStream transport and
     /// wires the hosted service that starts and stops the connection with the host.
     /// </summary>
     /// <remarks>
@@ -31,8 +31,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<NatsTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

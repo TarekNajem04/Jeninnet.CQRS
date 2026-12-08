@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.Grpc.Extensions;
 /// <summary>Registration for the gRPC client transport and server service.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the gRPC client transport, selects <see cref="CqrsTransportMode.External"/>, and wires
+    /// Adds the gRPC client transport and wires
     /// the hosted service that starts and stops the channel with the host.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<GrpcTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

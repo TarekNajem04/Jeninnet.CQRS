@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.Mqtt.Extensions;
 /// <summary>Registration for the MQTT transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the MQTT transport, selects <see cref="CqrsTransportMode.External"/>, and wires the
+    /// Adds the MQTT transport and wires the
     /// hosted service that starts/stops the client with the host.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<MqttTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new MqttTopicConvention());
 
         if(configure is not null) {

@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Transport.Aws.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the AWS transport, selects <see cref="CqrsTransportMode.External"/>, wires the claim
+    /// Adds the AWS transport and wires the claim
     /// check and hosted lifecycle. Credentials come from the standard AWS SDK chain.
     /// </summary>
     /// <remarks>
@@ -32,8 +32,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsObservers();
         services.AddCqrsClaimCheck();
         services.AddOptions<AwsTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

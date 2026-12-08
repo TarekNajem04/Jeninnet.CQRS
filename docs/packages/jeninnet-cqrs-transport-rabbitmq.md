@@ -32,24 +32,24 @@ while the broker-free path stays intact.
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsRabbitMq(options => {
-    options.HostName = "rabbitmq";
-    options.UserName = "app";
-    options.Password = "secret";
-    options.Subscriptions.Add(new RabbitMqSubscription { MessageType = typeof(OrderCreated) });
+ options.HostName = "rabbitmq";
+ options.UserName = "app";
+ options.Password = "secret";
+ options.Subscriptions.Add(new RabbitMqSubscription { MessageType = typeof(OrderCreated) });
 });
 ```
 
-`AddCqrsRabbitMq` selects `CqrsTransportMode.External`, registers the transport, and adds a hosted
+`AddCqrsRabbitMq` registers the transport, and adds a hosted
 service that owns its lifetime. User registrations made before it win (`TryAdd`).
 
 ## Topology
 
 - One **fan-out exchange per message type**, named by `TransportNamingConvention`
-  (`cqrs.{full-name}`).
+ (`cqrs.{full-name}`).
 - One **durable queue per consumer endpoint**; with multiple handlers, the first uses the base
-  queue and the rest use `{base}.{index}` so `Send` remains point-to-point and `Publish` fans out.
+ queue and the rest use `{base}.{index}` so `Send` remains point-to-point and `Publish` fans out.
 - A **direct dead-letter exchange** `{exchange}.dlx` and queue `{queue}.dlq` per queue. A handler
-  failure rejects without requeue, so the poison message lands in the DLQ.
+ failure rejects without requeue, so the poison message lands in the DLQ.
 - `UseQuorumQueues = true` adds `x-queue-type=quorum`; queues stay durable and non-exclusive.
 
 `SendAsync` publishes through the default exchange to the queue; `PublishAsync` goes through the

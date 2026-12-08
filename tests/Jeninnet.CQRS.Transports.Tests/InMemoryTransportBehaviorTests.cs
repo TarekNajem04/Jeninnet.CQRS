@@ -7,23 +7,13 @@
 namespace Jeninnet.CQRS.Transports.Tests;
 
 /// <summary>
-/// In-memory-specific behavior and the transport-selection contract: default remains
-/// in-process, registration selects in-memory, naming is stable, and the core assembly stays
-/// broker-free.
+/// In-memory-specific behavior: registration selects the in-memory transport, naming is stable,
+/// and the core assembly stays broker-free.
 /// </summary>
 [TestClass]
 public class InMemoryTransportBehaviorTests {
     [TestMethod]
-    public void DefaultTransportMode_IsInProcess() {
-        // Arrange / Act
-        var options = new CqrsTransportOptions();
-
-        // Assert
-        MSTestAssertions.That(() => options.Mode.Should().Be(CqrsTransportMode.InProcess));
-    }
-
-    [TestMethod]
-    public void AddCqrsInMemoryTransport_RegistersTheTransportAndSelectsInMemory() {
+    public void AddCqrsInMemoryTransport_RegistersTheTransport() {
         // Arrange
         var services = new ServiceCollection();
 
@@ -31,11 +21,9 @@ public class InMemoryTransportBehaviorTests {
         services.AddCqrsInMemoryTransport();
         using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
-        var options = provider.GetRequiredService<IOptions<CqrsTransportOptions>>().Value;
 
         // Assert
         MSTestAssertions.That(() => transport.Should().BeOfType<InMemoryTransport>());
-        MSTestAssertions.That(() => options.Mode.Should().Be(CqrsTransportMode.InMemory));
     }
 
     [TestMethod]

@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Transport.AzureServiceBus.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the Azure Service Bus transport, selects <see cref="CqrsTransportMode.External"/>, and
+    /// Adds the Azure Service Bus transport and
     /// wires the hosted service that starts/stops senders and receivers with the host.
     /// </summary>
     /// <remarks>
@@ -33,8 +33,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsObservers();
         services.AddCqrsDeadLetters();
         services.AddOptions<AzureServiceBusTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

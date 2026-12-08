@@ -7,9 +7,9 @@
 namespace Jeninnet.CQRS.Transports;
 
 /// <summary>
-/// Immutable policy for one receive endpoint: prefetch, concurrency, retry, dead-letter routing,
-/// consumption timeout, and endpoint-scoped receive filters. Every transport adapter consumes the
-/// same object; broker-specific escape hatches stay in the package options.
+/// Immutable policy for one receive endpoint: retry, consumption timeout, and endpoint-scoped
+/// receive filters. Every transport adapter consumes the same object; broker-specific prefetch,
+/// concurrency, and dead-letter routing stay in the package options.
 /// </summary>
 /// <remarks>
 /// The configuration is a value type on purpose: create it with
@@ -21,23 +21,8 @@ public sealed record EndpointConfiguration {
     /// <summary>Gets the unique endpoint name used by filters and dead-letter routing.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>
-    /// Gets the maximum number of unacknowledged deliveries the broker may hand this endpoint.
-    /// Zero means the transport default. Defaults to 16.
-    /// </summary>
-    public int PrefetchCount { get; init; } = 16;
-
-    /// <summary>Gets the maximum number of concurrent handler invocations for this endpoint.</summary>
-    public int ConcurrentLimit { get; init; } = 1;
-
     /// <summary>Gets the retry policy applied before the delivery is acknowledged or rejected.</summary>
     public EndpointRetryPolicy Retry { get; init; } = EndpointRetryPolicy.None;
-
-    /// <summary>
-    /// Gets the queue or endpoint that receives rejected deliveries, or <see langword="null"/>
-    /// when the broker's convention (for example <c>{queue}.dlq</c>) is used.
-    /// </summary>
-    public string? DeadLetterTarget { get; init; }
 
     /// <summary>
     /// Gets the per-delivery handler budget. Defaults to
@@ -66,36 +51,10 @@ public sealed record EndpointConfiguration {
                 "Receive endpoint configuration requires a non-empty name.");
         }
 
-        if(PrefetchCount < 0) {
-            throw new EndpointConfigurationException(
-                name,
-                $"Endpoint '{name}' has invalid prefetch count {PrefetchCount}; prefetch must be zero or greater.");
-        }
-
-        if(ConcurrentLimit < 1) {
-            throw new EndpointConfigurationException(
-                name,
-                $"Endpoint '{name}' has invalid concurrent limit {ConcurrentLimit}; the limit must be at least 1.");
-        }
-
         if(ConsumptionTimeout != Timeout.InfiniteTimeSpan && ConsumptionTimeout <= TimeSpan.Zero) {
             throw new EndpointConfigurationException(
                 name,
                 $"Endpoint '{name}' has invalid consumption timeout {ConsumptionTimeout}; use Timeout.InfiniteTimeSpan or a positive duration.");
-        }
-
-        if(DeadLetterTarget is not null) {
-            if(StringCompat.IsNullOrWhiteSpace(DeadLetterTarget)) {
-                throw new EndpointConfigurationException(
-                    name,
-                    $"Endpoint '{name}' declares an empty dead-letter target.");
-            }
-
-            if(string.Equals(DeadLetterTarget, name, StringComparison.Ordinal)) {
-                throw new EndpointConfigurationException(
-                    name,
-                    $"Endpoint '{name}' cannot use itself as its dead-letter target.");
-            }
         }
 
         Retry.Validate(name);

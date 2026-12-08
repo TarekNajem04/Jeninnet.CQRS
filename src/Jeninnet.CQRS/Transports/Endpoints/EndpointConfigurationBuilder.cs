@@ -15,10 +15,7 @@ namespace Jeninnet.CQRS.Transports;
 public sealed class EndpointConfigurationBuilder<TMessage> {
     private readonly List<Type> _filters = [];
     private string? _name;
-    private int _prefetchCount = 16;
-    private int _concurrentLimit = 1;
     private EndpointRetryPolicy _retry = EndpointRetryPolicy.None;
-    private string? _deadLetterTarget;
     private TimeSpan _consumptionTimeout = Timeout.InfiniteTimeSpan;
 
     /// <summary>Sets the unique endpoint name. Defaults to the message type's simple name.</summary>
@@ -26,24 +23,6 @@ public sealed class EndpointConfigurationBuilder<TMessage> {
     /// <returns>This builder.</returns>
     public EndpointConfigurationBuilder<TMessage> Named(string name) {
         _name = name;
-
-        return this;
-    }
-
-    /// <summary>Sets the broker prefetch count. Zero means the transport default.</summary>
-    /// <param name="prefetchCount">The maximum unacknowledged delivery count.</param>
-    /// <returns>This builder.</returns>
-    public EndpointConfigurationBuilder<TMessage> WithPrefetch(int prefetchCount) {
-        _prefetchCount = prefetchCount;
-
-        return this;
-    }
-
-    /// <summary>Sets the maximum number of concurrent handler invocations.</summary>
-    /// <param name="concurrentLimit">The concurrency limit; at least 1.</param>
-    /// <returns>This builder.</returns>
-    public EndpointConfigurationBuilder<TMessage> WithConcurrency(int concurrentLimit) {
-        _concurrentLimit = concurrentLimit;
 
         return this;
     }
@@ -69,15 +48,6 @@ public sealed class EndpointConfigurationBuilder<TMessage> {
             BackoffMultiplier = backoffMultiplier,
         });
 
-    /// <summary>Sets the dead-letter target; <see langword="null"/> keeps the broker convention.</summary>
-    /// <param name="target">The dead-letter queue or endpoint name.</param>
-    /// <returns>This builder.</returns>
-    public EndpointConfigurationBuilder<TMessage> WithDeadLetterTarget(string? target) {
-        _deadLetterTarget = target;
-
-        return this;
-    }
-
     /// <summary>Sets the per-delivery handler budget.</summary>
     /// <param name="timeout">The timeout, or <see cref="Timeout.InfiniteTimeSpan"/> for none.</param>
     /// <returns>This builder.</returns>
@@ -100,10 +70,7 @@ public sealed class EndpointConfigurationBuilder<TMessage> {
     internal EndpointConfiguration Build() =>
         new() {
             Name = _name ?? typeof(TMessage).Name,
-            PrefetchCount = _prefetchCount,
-            ConcurrentLimit = _concurrentLimit,
             Retry = _retry,
-            DeadLetterTarget = _deadLetterTarget,
             ConsumptionTimeout = _consumptionTimeout,
             Filters = [.. _filters],
         };

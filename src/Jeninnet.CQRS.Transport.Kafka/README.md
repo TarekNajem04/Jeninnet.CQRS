@@ -7,17 +7,17 @@ and manual offset commits after handler success.
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsKafka(options => {
-    options.BootstrapServers = "kafka:9092";
-    options.ConsumerGroup = "orders";
-    options.Subscriptions.Add(new KafkaSubscription { MessageType = typeof(OrderCreated) });
+ options.BootstrapServers = "kafka:9092";
+ options.ConsumerGroup = "orders";
+ options.Subscriptions.Add(new KafkaSubscription { MessageType = typeof(OrderCreated) });
 });
 
 await transport.PublishAsync(new OrderCreated(id), new TransportMessageOptions {
-    PartitionKey = orderId, // same key => same partition => ordered
+ PartitionKey = orderId, // same key => same partition => ordered
 });
 ```
 
-`AddCqrsKafka` selects `CqrsTransportMode.External`, registers the transport, and adds a hosted
+`AddCqrsKafka` registers the transport, and adds a hosted
 service that owns producer/consumer lifetime. User registrations made before it win (`TryAdd`).
 
 ## Topics and partitioning
@@ -50,20 +50,20 @@ waits `BatchTimeout`, whichever comes first, then calls the handler once:
 
 ```csharp
 public sealed class OrderBatchHandler : IMessageBatchTransportHandler {
-    public BatchReceiveOptions BatchOptions { get; } = new() {
-        MaxBatchSize = 64,
-        BatchTimeout = TimeSpan.FromMilliseconds(250),
-    };
+ public BatchReceiveOptions BatchOptions { get; } = new() {
+ MaxBatchSize = 64,
+ BatchTimeout = TimeSpan.FromMilliseconds(250),
+ };
 
-    public Task<TransportBatchResult> HandleBatchAsync(TransportBatch batch, CancellationToken ct) {
-        // Handle batch.Envelopes in order and return one result per envelope.
-        return Task.FromResult(TransportBatchResult.AllSucceeded(batch.Count));
-    }
+ public Task<TransportBatchResult> HandleBatchAsync(TransportBatch batch, CancellationToken ct) {
+ // Handle batch.Envelopes in order and return one result per envelope.
+ return Task.FromResult(TransportBatchResult.AllSucceeded(batch.Count));
+ }
 }
 
 services.AddCqrsBatchConsumer<OrderBatchHandler>();
 services.AddCqrsKafka(options => options.Subscriptions.Add(
-    new KafkaSubscription { MessageType = typeof(OrderCreated) }));
+ new KafkaSubscription { MessageType = typeof(OrderCreated) }));
 ```
 
 Kafka commits only the contiguous successful prefix per partition, then seeks to the first failed

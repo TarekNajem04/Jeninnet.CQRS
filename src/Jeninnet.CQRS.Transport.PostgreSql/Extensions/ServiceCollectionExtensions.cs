@@ -10,7 +10,7 @@ namespace Jeninnet.CQRS.Transport.PostgreSql.Extensions;
 /// <summary>Registration for the PostgreSQL transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the PostgreSQL transport, selects <see cref="CqrsTransportMode.External"/>, and wires
+    /// Adds the PostgreSQL transport and wires
     /// the hosted service that starts/stops the receive loops with the host.
     /// </summary>
     /// <remarks>
@@ -32,8 +32,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsObservers();
         services.AddCqrsDeadLetters();
         services.AddOptions<PostgreSqlTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

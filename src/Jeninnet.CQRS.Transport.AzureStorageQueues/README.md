@@ -8,20 +8,20 @@ envelope/handler contract.
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsAzureStorageQueues(options => {
-    options.ConnectionString = connectionString;
-    options.QueuePrefix = "orders";
+ options.ConnectionString = connectionString;
+ options.QueuePrefix = "orders";
 });
 ```
 
-`AddCqrsAzureStorageQueues` selects `CqrsTransportMode.External`, registers the transport, and adds
+`AddCqrsAzureStorageQueues` registers the transport, and adds
 a hosted service that owns its lifetime. The application owns the storage account and queue
 creation; `EnsureQueues` defaults to `false`.
 
 ## Queues and naming
 
 - Each registered `IMessageTransportHandler` owns one queue. The queue name is
-  `{QueuePrefix}-{handlerIndex}`, lowercased, stripped to ASCII letters/digits/hyphens, and limited
-  to Azure's 63-character rule.
+ `{QueuePrefix}-{handlerIndex}`, lowercased, stripped to ASCII letters/digits/hyphens, and limited
+ to Azure's 63-character rule.
 - `SendAsync` writes to the first handler queue; `PublishAsync` writes one message per handler.
 - Set `QueuePrefix` per application. The default comes from `TransportNamingConvention.Prefix`.
 
@@ -36,14 +36,14 @@ messages. Azure also limits the encoded message to 64 KiB and queue names to 63 
 ## Delivery model
 
 - Receive uses `VisibilityTimeout`; the message is invisible to other consumers while the handler
-  runs.
+ runs.
 - A successful handler deletes the message. A failed handler calls `UpdateMessageAsync` with
-  `RetryDelay` visibility; Azure increments `DequeueCount` on each receive.
+ `RetryDelay` visibility; Azure increments `DequeueCount` on each receive.
 - At `MaxDeliveryCount`, the envelope is recorded in `IDeadLetterStore` and the message is deleted.
-  An envelope that cannot be deserialized is deleted only after the same dequeue limit.
+ An envelope that cannot be deserialized is deleted only after the same dequeue limit.
 - Delivery is **at-least-once**, never exactly-once. Keep handlers idempotent.
 - Azure Storage Queues has no native publish/subscribe fan-out; the CQRS transport creates one
-  queue per handler for publish.
+ queue per handler for publish.
 
 ## Options
 

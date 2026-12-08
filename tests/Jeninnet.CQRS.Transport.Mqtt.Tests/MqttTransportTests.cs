@@ -242,11 +242,9 @@ public sealed class MqttTransportTests : TransportContractTests {
         services.AddCqrsMqtt(static options => options.Subscriptions.Add(new MqttSubscription { MessageType = typeof(TransportContractMessage) }));
         using var provider = services.BuildServiceProvider();
         var transport = provider.GetRequiredService<IMessageTransport>();
-        var mode = provider.GetRequiredService<IOptions<CqrsTransportOptions>>().Value.Mode;
 
         // Assert
         MSTestAssertions.That(() => transport.Should().BeOfType<MqttTransport>());
-        MSTestAssertions.That(() => mode.Should().Be(CqrsTransportMode.External));
     }
 
     [TestMethod]

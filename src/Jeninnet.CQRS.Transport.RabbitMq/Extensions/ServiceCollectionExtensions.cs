@@ -11,7 +11,7 @@ namespace Jeninnet.CQRS.Transport.RabbitMq.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the RabbitMQ transport, selects <see cref="CqrsTransportMode.External"/>, and wires
+    /// Adds the RabbitMQ transport and wires
     /// the hosted service that starts/stops the connection with the host.
     /// </summary>
     /// <remarks>
@@ -34,8 +34,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<RabbitMqTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

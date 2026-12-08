@@ -7,18 +7,18 @@ SQS subscriptions for fan-out publishes. Credentials come from the standard AWS 
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsAws(options => {
-    options.Region = "eu-west-1";
-    // options.ServiceUrl = "http://localhost:4566"; // LocalStack
-    options.UseFifo = true; // optional; PartitionKey becomes MessageGroupId
-    options.Subscriptions.Add(new AwsSubscription { MessageType = typeof(OrderCreated) });
+ options.Region = "eu-west-1";
+ // options.ServiceUrl = "http://localhost:4566"; // LocalStack
+ options.UseFifo = true; // optional; PartitionKey becomes MessageGroupId
+ options.Subscriptions.Add(new AwsSubscription { MessageType = typeof(OrderCreated) });
 });
 
 await transport.PublishAsync(new OrderCreated(id), new TransportMessageOptions {
-    PartitionKey = orderId,
+ PartitionKey = orderId,
 });
 ```
 
-`AddCqrsAws` selects `CqrsTransportMode.External`, registers the transport, the claim-check seam,
+`AddCqrsAws` registers the transport, the claim-check seam,
 and a hosted service that owns the clients. User registrations made before it win (`TryAdd`).
 
 Register a durable `IClaimCheckStore` (file system, S3, Azure Blob, or EF Core) before
@@ -30,12 +30,12 @@ exists only for local tests.
 
 - **Send** uses one SQS queue per message type; the first handler consumes it.
 - **Publish** uses one SNS topic per message type. Each handler gets its own SQS subscriber queue
-  (`{queue}.sub.{index}`) subscribed with `RawMessageDelivery=true` and a queue policy allowing
-  SNS to send to it. This gives fan-out independent of SQS competing consumers.
+ (`{queue}.sub.{index}`) subscribed with `RawMessageDelivery=true` and a queue policy allowing
+ SNS to send to it. This gives fan-out independent of SQS competing consumers.
 - `UseFifo = true` suffixes queue/topic names with `.fifo`, enables FIFO attributes, and maps the
-  envelope `PartitionKey` to `MessageGroupId` (message id to `MessageDeduplicationId`).
+ envelope `PartitionKey` to `MessageGroupId` (message id to `MessageDeduplicationId`).
 - Queue names are fitted to the 80-character SQS limit with a stable hash suffix; topic names
-  respect the SNS limit.
+ respect the SNS limit.
 - `EnsureTopology = false` expects pre-provisioned entities and resolves them by name.
 
 ## Delivery, visibility, and claim-check

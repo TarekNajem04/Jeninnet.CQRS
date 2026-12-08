@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Transport.Redis.Extensions;
 /// <summary>Registration for the Redis Streams transport.</summary>
 public static class ServiceCollectionExtensions {
     /// <summary>
-    /// Adds the Redis Streams transport, selects <see cref="CqrsTransportMode.External"/>, and
+    /// Adds the Redis Streams transport and
     /// wires the hosted service that starts and stops the multiplexer with the host.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,6 @@ public static class ServiceCollectionExtensions {
         services.AddCqrsReceivePipeline();
         services.AddCqrsObservers();
         services.AddOptions<RedisTransportOptions>();
-        services.AddOptions<CqrsTransportOptions>();
-        services.Configure<CqrsTransportOptions>(static options => options.Mode = CqrsTransportMode.External);
         services.TryAddSingleton(new TransportNamingConvention());
 
         if(configure is not null) {

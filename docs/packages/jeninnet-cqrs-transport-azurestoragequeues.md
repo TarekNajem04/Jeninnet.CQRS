@@ -5,9 +5,9 @@ Azure Storage Queues transport for the Jeninnet CQRS pipeline.
 ## When to use
 
 - Use this package for low-cost Azure queue delivery when the storage account is already part of
-  the application.
+ the application.
 - Do not use it for high-throughput or ordered broker workflows; use Azure Service Bus or another
-  broker transport when those semantics are required.
+ broker transport when those semantics are required.
 
 ## Install
 
@@ -34,20 +34,20 @@ handling, base64 payloads, trace/tenant headers, and the shared envelope/handler
 builder.Services.AddCqrsMessageSerialization();
 builder.Services.AddSingleton<IMessageTransportHandler, OrderMessageHandler>();
 builder.Services.AddCqrsAzureStorageQueues(options => {
-    options.ConnectionString = connectionString;
-    options.QueuePrefix = "orders";
+ options.ConnectionString = connectionString;
+ options.QueuePrefix = "orders";
 });
 ```
 
-`AddCqrsAzureStorageQueues` selects `CqrsTransportMode.External`, registers the transport, and adds
+`AddCqrsAzureStorageQueues` registers the transport, and adds
 a hosted service that owns its lifetime. The application owns the storage account and queue
 creation; `EnsureQueues` defaults to `false`.
 
 ### Queues and naming
 
 - Each registered `IMessageTransportHandler` owns one queue. The queue name is
-  `{QueuePrefix}-{handlerIndex}`, lowercased, stripped to ASCII letters/digits/hyphens, and limited
-  to Azure's 63-character rule.
+ `{QueuePrefix}-{handlerIndex}`, lowercased, stripped to ASCII letters/digits/hyphens, and limited
+ to Azure's 63-character rule.
 - `SendAsync` writes to the first handler queue; `PublishAsync` writes one message per handler.
 - Set `QueuePrefix` per application. The default comes from `TransportNamingConvention.Prefix`.
 
@@ -62,13 +62,13 @@ messages. Azure also limits queue names to 63 characters.
 ### Delivery model
 
 - Receive uses `VisibilityTimeout`; the message is invisible to other consumers while the handler
-  runs.
+ runs.
 - A successful handler deletes the message. A failed handler calls `UpdateMessageAsync` with
-  `RetryDelay` visibility; Azure increments `DequeueCount` on each receive.
+ `RetryDelay` visibility; Azure increments `DequeueCount` on each receive.
 - At `MaxDeliveryCount`, the envelope is recorded in `IDeadLetterStore` and the message is deleted.
 - Delivery is at-least-once, never exactly-once. Keep handlers idempotent.
 - Azure Storage Queues has no native publish/subscribe fan-out; the transport creates one queue per
-  handler for publish.
+ handler for publish.
 
 ### Options
 

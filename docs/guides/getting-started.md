@@ -168,10 +168,7 @@ in the package that owns them:
 ```csharp
 builder.Services.ConfigureEndpoint<OrderPlaced>(endpoint => endpoint
     .Named("orders")
-    .WithPrefetch(32)
-    .WithConcurrency(4)
     .WithRetry(3, TimeSpan.FromSeconds(1))
-    .WithDeadLetterTarget("orders.dlq")
     .WithConsumptionTimeout(TimeSpan.FromSeconds(30))
     .WithFilter<AuditFilter>());
 
