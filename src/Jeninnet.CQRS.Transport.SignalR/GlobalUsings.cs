@@ -21,3 +21,6 @@ global using Microsoft.Extensions.DependencyInjection.Extensions;
 global using Microsoft.Extensions.Hosting;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
+#if !NETSTANDARD2_0
+global using Microsoft.AspNetCore.Authorization;
+#endif

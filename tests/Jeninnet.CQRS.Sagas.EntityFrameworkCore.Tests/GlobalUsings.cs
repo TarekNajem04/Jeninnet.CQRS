@@ -4,6 +4,7 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+global using System.Text.RegularExpressions;
 global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
 global using Jeninnet.CQRS;
@@ -22,6 +23,7 @@ global using Jeninnet.CQRS.Sagas.Extensions;
 global using Jeninnet.CQRS.Serialization;
 global using Jeninnet.CQRS.Tenancy;
 global using Jeninnet.CQRS.Testing.Schema;
+global using Microsoft.Data.SqlClient;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Hosting;
