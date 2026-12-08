@@ -171,6 +171,42 @@ public abstract class TransportContractTests {
         }
     }
 
+    /// <summary>
+    /// Stopping the transport cancels an in-flight consume handler. Outbound-only transports opt
+    /// out through <see cref="CancelsInFlightHandlersOnStop"/>.
+    /// </summary>
+    [TestMethod]
+    public async Task Stop_CancelsTheInFlightHandlerAsync() {
+        if(!CancelsInFlightHandlersOnStop) {
+            Assert.Inconclusive("This transport has no consume loop to cancel.");
+
+            return;
+        }
+
+        // Arrange
+        var serializer = CreateSerializer();
+        var probe = new CancellingTransportProbe();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var transport = await CreateTransportAsync(serializer, probe).ConfigureAwait(false);
+        await transport.StartAsync(timeout.Token).ConfigureAwait(false);
+
+        try {
+            // Act: deliver a message whose handler blocks until cancellation.
+            await transport.PublishAsync(new TransportContractMessage("slow", 1), cancellationToken: timeout.Token).ConfigureAwait(false);
+            await probe.Started.WaitAsync(timeout.Token).ConfigureAwait(false);
+            await transport.StopAsync(timeout.Token).ConfigureAwait(false);
+
+            // Assert
+            await probe.Cancelled.WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        finally {
+            await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the transport cancels handlers on stop.</summary>
+    protected virtual bool CancelsInFlightHandlersOnStop => true;
+
     /// <summary>Lifecycle calls are idempotent.</summary>
     [TestMethod]
     public async Task StartAndStop_AreIdempotentAsync() {
@@ -194,6 +230,28 @@ public abstract class TransportContractTests {
         }
         finally {
             await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class CancellingTransportProbe : IMessageTransportHandler {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+
+        public Task Cancelled => _cancelled.Task;
+
+        public async Task HandleAsync(TransportEnvelope envelope, CancellationToken cancellationToken = default) {
+            _started.TrySetResult();
+
+            try {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) {
+                _cancelled.TrySetResult();
+
+                throw;
+            }
         }
     }
 

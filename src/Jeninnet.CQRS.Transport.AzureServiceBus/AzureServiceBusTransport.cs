@@ -376,6 +376,19 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
             throw;
         }
         catch(Exception exception) {
+            // Retryable by default: abandon until the broker delivery cap, then record the failure
+            // and dead-letter. A transient failure must not lose the message on the first attempt.
+            if(message.DeliveryCount < _options.MaxDeliveryCount) {
+                try {
+                    await receiver.AbandonMessageAsync(message, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                }
+                catch {
+                    // Lock expiry redelivers; at-least-once remains.
+                }
+
+                return;
+            }
+
             try {
                 await _deadLetters.RecordAsync(new TransportEnvelopeDeferred(envelope), exception, DateTimeOffset.UtcNow, CancellationToken.None).ConfigureAwait(false);
             }
@@ -479,7 +492,7 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
             await admin.CreateQueueAsync(new CreateQueueOptions(queue) {
                 RequiresSession = _options.SessionsEnabled,
                 LockDuration = _options.LockDuration,
-                MaxDeliveryCount = 10,
+                MaxDeliveryCount = _options.MaxDeliveryCount,
             }, cancellationToken).ConfigureAwait(false);
         }
         catch(ServiceBusException exception) when(exception.Reason is ServiceBusFailureReason.MessagingEntityAlreadyExists) {
@@ -501,7 +514,7 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
             await admin.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription) {
                 RequiresSession = _options.SessionsEnabled,
                 LockDuration = _options.LockDuration,
-                MaxDeliveryCount = 10,
+                MaxDeliveryCount = _options.MaxDeliveryCount,
             }, cancellationToken).ConfigureAwait(false);
         }
         catch(ServiceBusException exception) when(exception.Reason is ServiceBusFailureReason.MessagingEntityAlreadyExists) {

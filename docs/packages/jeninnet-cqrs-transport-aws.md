@@ -44,9 +44,13 @@ await transport.PublishAsync(new OrderCreated(id), new TransportMessageOptions {
 });
 ```
 
-`AddCqrsAws` selects `CqrsTransportMode.External`, registers the transport, the core in-memory
-claim-check store (replace it with the EF store for durability), and a hosted service that owns
-the clients. User registrations made before it win (`TryAdd`).
+`AddCqrsAws` selects `CqrsTransportMode.External`, registers the transport, the claim-check seam,
+and a hosted service that owns the clients. User registrations made before it win (`TryAdd`).
+
+Register a durable `IClaimCheckStore` (file system, S3, Azure Blob, or EF Core) before
+`AddCqrsAws`. Startup fails when the resolved store is the in-memory default, because a consumer
+process cannot resolve a producer-local reference; `AwsTransportOptions.AllowInMemoryClaimCheck`
+exists only for local tests.
 
 ## Topology
 
@@ -71,8 +75,9 @@ The SQS/SNS 256 KB cap is enforced through the existing claim-check seam. Payloa
 configured claim-check threshold are staged in `IClaimCheckStore` and the broker body carries only
 the reference; `AwsMessageCodec` throws a clear error if the final body is still over
 `PayloadLimitBytes` instead of truncating or losing the message. A 300 KB payload test proves the
-handoff end to end. The in-memory claim-check default is per-process; use the EF Core store for
-restart-safe large messages.
+handoff end to end. The producer and consumer must share the durable store; a test stages a payload
+with one store instance and resolves it with an independent consumer instance over the same
+directory.
 
 ## Options
 

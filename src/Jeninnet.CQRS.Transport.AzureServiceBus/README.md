@@ -41,10 +41,12 @@ dead-letter store, and a hosted service that owns the SDK client lifetime.
 
 ## Delivery and dead letters
 
-Receivers use PeekLock and `CompleteMessageAsync` only after the handler succeeds. On failure the
-transport records a copy (original headers and payload) in `IDeadLetterStore` and calls
-`DeadLetterMessageAsync` on the broker, so the message is inspectable in both places. Delivery is
-at-least-once; duplicate detection is **not** relied on because idempotency is owned by CQRS.
+Receivers use PeekLock and `CompleteMessageAsync` only after the handler succeeds. A failed
+delivery is abandoned until `MaxDeliveryCount` (default 10) so a transient failure can succeed on
+retry; at the cap the transport records a copy (original headers and payload) in
+`IDeadLetterStore` and calls `DeadLetterMessageAsync` on the broker, so the message is inspectable
+in both places. Delivery is at-least-once; duplicate detection is **not** relied on because
+idempotency is owned by CQRS.
 Scheduled messages use native `ScheduledEnqueueTime` and do not occupy a receiver until due.
 
 ## Options
@@ -58,6 +60,7 @@ Scheduled messages use native `ScheduledEnqueueTime` and do not occupy a receive
 | `PrefetchCount` | `0` | Receiver prefetch |
 | `ReceiveWaitTime` | `1s` | Poll wait per receive |
 | `LockDuration` | `5m` | Entity lock duration |
+| `MaxDeliveryCount` | `10` | Deliveries before a handler failure is dead-lettered |
 
 ## Tests and frameworks
 

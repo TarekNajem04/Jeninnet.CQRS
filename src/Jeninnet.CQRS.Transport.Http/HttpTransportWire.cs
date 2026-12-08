@@ -138,59 +138,168 @@ public static class HttpTransportWire {
         };
     }
 
+    /// <summary>The default allowed difference between the signed timestamp and the receiver clock.</summary>
+    public static readonly TimeSpan DefaultMaxClockSkew = TimeSpan.FromMinutes(5);
+
     /// <summary>
-    /// Verifies the HMAC-SHA256 signature of a received body. The comparison accepts either case.
+    /// Verifies the HMAC-SHA256 signature of a received message. The signature covers the message id,
+    /// type, tenant, timestamp, and a SHA-256 hash of the body, so metadata cannot be altered or
+    /// replayed outside the allowed clock skew.
     /// </summary>
     /// <param name="headers">The request headers.</param>
     /// <param name="payload">The raw request body.</param>
     /// <param name="secret">The shared secret.</param>
     /// <param name="headerName">The signature header name; defaults to <see cref="HttpTransportHeaders.Signature"/>.</param>
-    /// <returns><see langword="true"/> when the header matches the computed signature.</returns>
+    /// <param name="maxClockSkew">The allowed timestamp difference; defaults to <see cref="DefaultMaxClockSkew"/>.</param>
+    /// <param name="clock">The clock used for the skew check; defaults to <see cref="TimeProvider.System"/>.</param>
+    /// <returns><see langword="true"/> when the message is authentic, unmodified, and fresh.</returns>
     public static bool VerifySignature(
         IReadOnlyDictionary<string, string> headers,
         byte[] payload,
         string secret,
-        string headerName = HttpTransportHeaders.Signature) {
+        string headerName = HttpTransportHeaders.Signature,
+        TimeSpan? maxClockSkew = null,
+        TimeProvider? clock = null) {
         Guard.NotNull(headers);
         Guard.NotNull(payload);
         Guard.NotNullOrWhiteSpace(secret);
         Guard.NotNullOrWhiteSpace(headerName);
 
+        var skew = maxClockSkew ?? DefaultMaxClockSkew;
+        if(skew < TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(nameof(maxClockSkew), skew, "The allowed clock skew must not be negative.");
+        }
+
         if(!TryRead(headers, headerName, out var provided) || StringCompat.IsNullOrWhiteSpace(provided)) {
             return false;
         }
 
-        var expected = ComputeSignature(payload, secret);
+        // A missing or malformed timestamp is a failed verification, never a pass.
+        if(!TryRead(headers, HttpTransportHeaders.Timestamp, out var timestampText) ||
+           !DateTimeOffset.TryParse(
+               timestampText,
+               System.Globalization.CultureInfo.InvariantCulture,
+               System.Globalization.DateTimeStyles.RoundtripKind,
+               out var timestamp)) {
+            return false;
+        }
+
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        if((now - timestamp).Duration() > skew) {
+            return false;
+        }
+
+        var expected = ComputeSignature(headers, payload, secret);
 
         return FixedTimeEquals(provided, expected);
     }
 
+    /// <summary>
+    /// Computes the HMAC-SHA256 signature for an envelope's headers and body. Call it after all
+    /// metadata headers are set and before adding the signature header itself.
+    /// </summary>
+    /// <param name="headers">The metadata headers.</param>
+    /// <param name="payload">The serialized body.</param>
+    /// <param name="secret">The shared secret.</param>
+    /// <returns>A <c>sha256=&lt;hex&gt;</c> signature.</returns>
+    public static string ComputeSignature(
+        IReadOnlyDictionary<string, string> headers,
+        byte[] payload,
+        string secret) {
+        Guard.NotNull(headers);
+        Guard.NotNull(payload);
+        Guard.NotNullOrWhiteSpace(secret);
+
+        var canonical = BuildCanonicalMessage(headers, payload);
+        using var hmac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(secret));
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+
+        return "sha256=" + ToHex(hash);
+    }
+
+    /// <summary>
+    /// Builds the canonical string that the signature covers. The version prefix keeps the scheme
+    /// evolvable without silently accepting a weaker signature.
+    /// </summary>
+    private static string BuildCanonicalMessage(IReadOnlyDictionary<string, string> headers, byte[] payload) {
+        var payloadHash = ComputePayloadHash(payload);
+
+        return string.Join(
+            "\n",
+            "v1",
+            ReadHeader(headers, HttpTransportHeaders.MessageId),
+            ReadHeader(headers, TransportHeaders.MessageType) ?? ReadHeader(headers, TransportHeaders.LegacyMessageType),
+            ReadHeader(headers, TransportHeaders.Tenant),
+            ReadHeader(headers, HttpTransportHeaders.Timestamp),
+            payloadHash);
+    }
+
+    private static string ReadHeader(IReadOnlyDictionary<string, string> headers, string name) =>
+        TryRead(headers, name, out var value) ? value ?? string.Empty : string.Empty;
+
+    private static string ComputePayloadHash(byte[] payload) {
+#if NETSTANDARD2_0
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        return ToHex(sha.ComputeHash(payload));
+#else
+        return ToHex(System.Security.Cryptography.SHA256.HashData(payload));
+#endif
+    }
+
+    private static string ToHex(byte[] bytes) {
+#if NETSTANDARD2_0
+        return BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
+#else
+        return Convert.ToHexStringLower(bytes);
+#endif
+    }
+
     private static bool FixedTimeEquals(string left, string right) {
-        if(left.Length != right.Length) {
+        // Compare the decoded signature bytes in constant time; the length is not secret.
+        var leftBytes = ParseSignatureHex(left);
+        var rightBytes = ParseSignatureHex(right);
+
+        if(leftBytes is null || rightBytes is null || leftBytes.Length != rightBytes.Length) {
             return false;
         }
 
         var difference = 0;
 
-        for(var index = 0; index < left.Length; index++) {
-            difference |= char.ToUpperInvariant(left[index]) ^ char.ToUpperInvariant(right[index]);
+        for(var index = 0; index < leftBytes.Length; index++) {
+            difference |= leftBytes[index] ^ rightBytes[index];
         }
 
         return difference is 0;
     }
 
-    internal static string ComputeSignature(byte[] payload, string secret) {
-        Guard.NotNull(payload);
-        Guard.NotNullOrWhiteSpace(secret);
+    private static byte[]? ParseSignatureHex(string value) {
+        var hex = value.StartsWith("sha256=", StringComparison.OrdinalIgnoreCase)
+            ? value.Substring("sha256=".Length)
+            : value;
 
-        using var hmac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(secret));
-        var hash = hmac.ComputeHash(payload);
+        if(hex.Length == 0 || hex.Length % 2 != 0) {
+            return null;
+        }
 
+        var bytes = new byte[hex.Length / 2];
+
+        for(var index = 0; index < bytes.Length; index++) {
 #if NETSTANDARD2_0
-        return "sha256=" + BitConverter.ToString(hash).Replace("-", string.Empty).ToLowerInvariant();
+            var pair = hex.Substring(index * 2, 2);
 #else
-        return "sha256=" + Convert.ToHexStringLower(hash);
+            var pair = hex.AsSpan(index * 2, 2);
 #endif
+
+            if(!byte.TryParse(
+                   pair,
+                   System.Globalization.NumberStyles.HexNumber,
+                   System.Globalization.CultureInfo.InvariantCulture,
+                   out bytes[index])) {
+                return null;
+            }
+        }
+
+        return bytes;
     }
 
     private static string? ReadOptional(IReadOnlyDictionary<string, string> headers, string name) =>

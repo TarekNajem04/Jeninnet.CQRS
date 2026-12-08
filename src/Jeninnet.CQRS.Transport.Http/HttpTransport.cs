@@ -145,7 +145,9 @@ public sealed class HttpTransport : IMessageTransport {
 
         request.Content.Headers.TryAddWithoutValidation("Content-Type", envelope.ContentType);
 
-        foreach(var pair in HttpTransportWire.CreateHeaders(envelope)) {
+        var headers = HttpTransportWire.CreateHeaders(envelope);
+
+        foreach(var pair in headers) {
             if(string.Equals(pair.Key, "content-type", StringComparison.OrdinalIgnoreCase)) {
                 continue;
             }
@@ -158,7 +160,11 @@ public sealed class HttpTransport : IMessageTransport {
         }
 
         if(!StringCompat.IsNullOrWhiteSpace(_options.HmacSecret)) {
-            request.Headers.TryAddWithoutValidation(_options.HmacHeader, HttpTransportWire.ComputeSignature(payload, _options.HmacSecret));
+            // The signature covers the metadata headers plus a hash of the body, so a proxy cannot
+            // alter the message id, type, tenant, or timestamp without failing verification.
+            request.Headers.TryAddWithoutValidation(
+                _options.HmacHeader,
+                HttpTransportWire.ComputeSignature(headers, payload, _options.HmacSecret));
         }
 
         return request;

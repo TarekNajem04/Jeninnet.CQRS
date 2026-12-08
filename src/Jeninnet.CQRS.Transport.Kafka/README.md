@@ -26,16 +26,19 @@ The topic name comes from `TransportNamingConvention` (`cqrs.{full-name}`) and c
 per subscription. Topics are created on start when missing (`EnsureTopics`, partitions
 `NumPartitions`, replication factor). The producer key is `PartitionKey`, falling back to the
 tenant id and then the message id; a stable key keeps one aggregate's messages on one partition,
-and one consumer per group processes them in order. Consumer groups are named
-`{ConsumerGroup}` for one handler and `{ConsumerGroup}.{index}` for additional handlers, so
-`Publish` fans out and `Send` is handled by the first group only.
+and one consumer per group processes them in order. Consumer groups are always named
+`{ConsumerGroup}.{index}`; the index is stable when handlers are added or removed, so the group
+never replays the topic from the earliest offset because of a deployment. `Publish` fans out and
+`Send` is handled by the first group only.
 
 ## Delivery semantics
 
 `EnableAutoCommit` and `EnableAutoOffsetStore` are off. The consumer commits only after the
 handler returns; a failed handler seeks back to the same offset and retries after
-`HandlerFailureDelay`, leaving the offset uncommitted so a restart also redelivers it. This is
-at-least-once. **Exactly-once transactions and Kafka Streams are out of scope** (revisit when a
+`HandlerFailureDelay`, leaving the offset uncommitted so a restart also redelivers it. After
+`MaxHandlerAttempts` (default 10) the record is produced to `{topic}.dlq`
+(`DeadLetterTopicSuffix`) with an `x-cqrs-dead-letter-reason` header and its offset is committed,
+so a poison record cannot block the partition forever. This is at-least-once. **Exactly-once transactions and Kafka Streams are out of scope** (revisit when a
 transactional outbox/handler resource can join the Kafka transaction). Producer idempotence is on
 by default to avoid duplicate retries per partition, not to promise exactly-once handler effects.
 
@@ -83,6 +86,8 @@ latency or independent retry matters more than throughput.
 | `ReplicationFactor` | `1` | Topic replication factor |
 | `EnableIdempotence` | `true` | Producer idempotence |
 | `HandlerFailureDelay` | `500ms` | Retry pacing after a handler failure |
+| `MaxHandlerAttempts` | `10` | Attempts before a record is dead-lettered |
+| `DeadLetterTopicSuffix` | `.dlq` | Suffix for the dead-letter topic |
 
 ## Tests and frameworks
 

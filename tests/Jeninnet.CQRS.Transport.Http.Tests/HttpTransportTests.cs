@@ -52,6 +52,9 @@ public sealed class HttpTransportTests : TransportContractTests {
     }
 
     /// <inheritdoc />
+    protected override bool CancelsInFlightHandlersOnStop => false;
+
+    /// <inheritdoc />
     protected override Task<IMessageTransport> CreateTransportAsync(IMessageSerializer serializer, params IMessageTransportHandler[] handlers) {
         var id = Interlocked.Increment(ref _counter).ToString(System.Globalization.CultureInfo.InvariantCulture);
         _handlers[$"/messages/{id}"] = handlers;
@@ -181,6 +184,73 @@ public sealed class HttpTransportTests : TransportContractTests {
         MSTestAssertions.That(() => restored.Headers[TransportHeaders.TraceParent].Should().Be("00-11111111111111111111111111111111-2222222222222222-01"));
         MSTestAssertions.That(() => restored.Headers[TransportHeaders.Baggage].Should().Be("note=http"));
     }
+
+    [TestMethod]
+    public void HttpWire_SignatureCoversTheMetadataHeaders() {
+        // Arrange
+        var payload = new byte[] { 1, 2, 3 };
+        var headers = new Dictionary<string, string>(
+            HttpTransportWire.CreateHeaders(CreateEnvelope(DateTimeOffset.UtcNow)),
+            StringComparer.OrdinalIgnoreCase);
+        headers[HttpTransportHeaders.Signature] = HttpTransportWire.ComputeSignature(headers, payload, HmacSecret);
+
+        // Act / Assert: the untouched message verifies.
+        MSTestAssertions.That(() => HttpTransportWire.VerifySignature(headers, payload, HmacSecret).Should().BeTrue());
+
+        // Altering the tenant (or any signed metadata) must fail even though the body is unchanged.
+        var tampered = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase) {
+            [TransportHeaders.Tenant] = "another-tenant",
+        };
+        MSTestAssertions.That(() => HttpTransportWire.VerifySignature(tampered, payload, HmacSecret).Should().BeFalse());
+    }
+
+    [TestMethod]
+    public void HttpWire_SignatureRejectsAStaleTimestamp() {
+        // Arrange
+        var payload = new byte[] { 4, 5, 6 };
+        var headers = new Dictionary<string, string>(
+            HttpTransportWire.CreateHeaders(CreateEnvelope(DateTimeOffset.UtcNow.AddMinutes(-10))),
+            StringComparer.OrdinalIgnoreCase);
+        headers[HttpTransportHeaders.Signature] = HttpTransportWire.ComputeSignature(headers, payload, HmacSecret);
+
+        // Act / Assert: outside the default five-minute skew the replay is rejected.
+        MSTestAssertions.That(() => HttpTransportWire.VerifySignature(headers, payload, HmacSecret).Should().BeFalse());
+
+        // A receiver that explicitly allows a larger window still verifies the signature itself.
+        MSTestAssertions.That(() => HttpTransportWire
+            .VerifySignature(headers, payload, HmacSecret, maxClockSkew: TimeSpan.FromMinutes(30))
+            .Should()
+            .BeTrue());
+    }
+
+    [TestMethod]
+    public void HttpWire_SignatureAcceptsEitherHexCase() {
+        // Arrange
+        var payload = new byte[] { 7, 8, 9 };
+        var headers = new Dictionary<string, string>(
+            HttpTransportWire.CreateHeaders(CreateEnvelope(DateTimeOffset.UtcNow)),
+            StringComparer.OrdinalIgnoreCase);
+        var signature = HttpTransportWire.ComputeSignature(headers, payload, HmacSecret);
+        headers[HttpTransportHeaders.Signature] = signature.ToUpperInvariant();
+
+        // Act / Assert
+        MSTestAssertions.That(() => HttpTransportWire.VerifySignature(headers, payload, HmacSecret).Should().BeTrue());
+    }
+
+    private static TransportEnvelope CreateEnvelope(DateTimeOffset timestamp) =>
+        new(
+            "message-1",
+            typeof(TracePayload).AssemblyQualifiedName!,
+            "application/json",
+            new byte[] { 1, 2, 3 },
+            null,
+            null,
+            "tenant-a",
+            null,
+            timestamp,
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new TransportTopology("orders", "orders", "orders", "orders"),
+            TransportDeliveryMode.Publish);
 
     private sealed record TracePayload(int Value);
 

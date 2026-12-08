@@ -41,10 +41,35 @@ public static class ServiceCollectionExtensions {
         }
 
         services.TryAddSingleton<IMessageTransport, AwsTransport>();
+        // Runs before the transport: an oversize payload must never land in a producer-local store.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AwsDurableClaimCheckGuard>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AwsTransportHostedService>());
 
         return services;
     }
+}
+
+/// <summary>
+/// Fails startup when the AWS transport would stage oversize payloads in the in-memory claim-check
+/// store, because a consumer process cannot resolve that reference.
+/// </summary>
+internal sealed class AwsDurableClaimCheckGuard(
+    IClaimCheckStore store,
+    IOptions<AwsTransportOptions> options) : IHostedService {
+    /// <inheritdoc />
+    public Task StartAsync(CancellationToken cancellationToken) {
+        if(options.Value.AllowInMemoryClaimCheck || store is not InMemoryClaimCheckStore) {
+            return Task.CompletedTask;
+        }
+
+        throw new InvalidOperationException(
+            "The AWS transport requires a durable IClaimCheckStore. Register a durable store " +
+            "(AddCqrsFileSystemClaimCheck, S3, Azure Blob, or the EF Core store) before AddCqrsAws, " +
+            "or set AwsTransportOptions.AllowInMemoryClaimCheck for local tests only.");
+    }
+
+    /// <inheritdoc />
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 /// <summary>Starts and stops the registered transport with the host lifetime.</summary>

@@ -272,6 +272,12 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
 
                 connection.ConnectionShutdownAsync += OnConnectionShutdownAsync;
 
+                if(consume is not null) {
+                    // A broker-side channel failure (404/406) closes only the channel; rebuild the
+                    // consumers instead of waiting for the connection to drop.
+                    consume.ChannelShutdownAsync += OnChannelShutdownAsync;
+                }
+
                 if(_stopping) {
                     throw new OperationCanceledException("The RabbitMQ transport stopped while connecting.");
                 }
@@ -404,12 +410,14 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
 
     private async Task HandleDeliveryAsync(IChannel channel, IMessageTransportHandler handler, BasicDeliverEventArgs args, TransportTopology topology) {
         var envelope = CreateIncomingEnvelope(args, topology);
+        // The lifetime token cancels in-flight handlers when the transport stops.
+        var cancellationToken = _lifetime?.Token ?? CancellationToken.None;
 
         try {
             if(_receivePipeline is null) {
-                await handler.HandleAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+                await handler.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
             } else {
-                await _receivePipeline.HandleAsync(handler, envelope, CancellationToken.None).ConfigureAwait(false);
+                await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
         }
         catch {
@@ -515,6 +523,16 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
         return channel;
     }
 
+    private Task OnChannelShutdownAsync(object sender, ShutdownEventArgs args) {
+        if(_stopping || args.Initiator is ShutdownInitiator.Application) {
+            return Task.CompletedTask;
+        }
+
+        ScheduleReconnect();
+
+        return Task.CompletedTask;
+    }
+
     private Task OnConnectionShutdownAsync(object sender, ShutdownEventArgs args) {
         if(_stopping) {
             return Task.CompletedTask;
@@ -552,6 +570,10 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
             _connection = null;
             _publishChannel = null;
             _consumeChannel = null;
+        }
+
+        if(consume is not null) {
+            consume.ChannelShutdownAsync -= OnChannelShutdownAsync;
         }
 
         if(connection is not null) {

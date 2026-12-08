@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <Description>SQS/SNS transport for the Jeninnet CQRS pipeline.</Description>
@@ -10,6 +10,10 @@
         <UseCqrsTaskWait>true</UseCqrsTaskWait>
         <UseCqrsCryptoCompat>true</UseCqrsCryptoCompat>
     </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Jeninnet.CQRS.Transport.Aws.Tests" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="AWSSDK.SimpleNotificationService" />

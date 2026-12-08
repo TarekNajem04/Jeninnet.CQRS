@@ -51,6 +51,13 @@ public sealed class AzureServiceBusTransportOptions {
     /// <summary>Gets or sets the entity lock duration. Defaults to five minutes.</summary>
     public TimeSpan LockDuration { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Gets or sets how many times a message may be delivered before a handler failure is
+    /// dead-lettered. Defaults to 10 and is applied to created queues/subscriptions. Failed
+    /// deliveries are abandoned until this cap so transient failures can succeed on retry.
+    /// </summary>
+    public int MaxDeliveryCount { get; set; } = 10;
+
     /// <summary>Gets the message types this transport consumes.</summary>
     public IList<AzureServiceBusSubscription> Subscriptions { get; } = [];
 }

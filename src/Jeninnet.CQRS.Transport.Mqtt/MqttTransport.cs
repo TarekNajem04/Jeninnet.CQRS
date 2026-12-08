@@ -407,9 +407,9 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
 
     private async Task DeliverAsync(IMessageTransportHandler handler, TransportEnvelope envelope) {
         if(_receivePipeline is null) {
-            await handler.HandleAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+            await handler.HandleAsync(envelope, _lifetime?.Token ?? CancellationToken.None).ConfigureAwait(false);
         } else {
-            await _receivePipeline.HandleAsync(handler, envelope, CancellationToken.None).ConfigureAwait(false);
+            await _receivePipeline.HandleAsync(handler, envelope, _lifetime?.Token ?? CancellationToken.None).ConfigureAwait(false);
         }
     }
 

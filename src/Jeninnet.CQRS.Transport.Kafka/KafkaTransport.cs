@@ -267,6 +267,8 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     private async Task ConsumeLoopAsync(IConsumer<string, byte[]> consumer, int handlerIndex, IMessageTransportHandler handler, CancellationToken cancellationToken) { // NOSONAR: Complexity is inherent to this state machine/pipeline and is covered by tests.
+        var handlerAttempts = new Dictionary<TopicPartitionOffset, int>();
+
         try {
             while(!cancellationToken.IsCancellationRequested) {
                 ConsumeResult<string, byte[]>? result;
@@ -311,7 +313,27 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
                 catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                     return;
                 }
-                catch(Exception) {
+                catch(Exception exception) {
+                    var attempt = handlerAttempts.TryGetValue(result.TopicPartitionOffset, out var previous)
+                        ? previous + 1
+                        : 1;
+
+                    // Bound poison retries: after the cap the record is produced to the dead-letter
+                    // topic and its offset is committed, so one bad record cannot block the partition.
+                    if(attempt >= _options.MaxHandlerAttempts) {
+                        handlerAttempts.Remove(result.TopicPartitionOffset);
+
+                        if(await TryDeadLetterAsync(result, exception, cancellationToken).ConfigureAwait(false)) {
+                            await CommitAsync(consumer, result, cancellationToken).ConfigureAwait(false);
+
+                            continue;
+                        }
+
+                        // The dead-letter produce failed; keep the offset uncommitted and retry.
+                    } else {
+                        handlerAttempts[result.TopicPartitionOffset] = attempt;
+                    }
+
                     // Keep the offset uncommitted and replay the same record. A restart also
                     // redelivers it because the group's committed offset stays behind.
                     try {
@@ -326,6 +348,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
                     continue;
                 }
 
+                handlerAttempts.Remove(result.TopicPartitionOffset);
                 await CommitAsync(consumer, result, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -650,10 +673,49 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         Acks = Acks.All,
     };
 
+    private async Task<bool> TryDeadLetterAsync(
+        ConsumeResult<string, byte[]> result,
+        Exception exception,
+        CancellationToken cancellationToken) {
+        var producer = _producer;
+
+        if(producer is null) {
+            return false;
+        }
+
+        var headers = new Headers();
+
+        if(result.Message.Headers is not null) {
+            foreach(var header in result.Message.Headers) {
+                headers.Add(header);
+            }
+        }
+
+        headers.Add("x-cqrs-dead-letter-reason", Encoding.UTF8.GetBytes(exception.GetType().Name));
+
+        try {
+            await producer.ProduceAsync(
+                result.Topic + _options.DeadLetterTopicSuffix,
+                new Message<string, byte[]> {
+                    Key = result.Message.Key,
+                    Value = result.Message.Value,
+                    Headers = headers,
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            return true;
+        }
+        catch(KafkaException) {
+            return false;
+        }
+    }
+
     private ConsumerConfig CreateConsumerConfig(int handlerIndex) => new() {
         BootstrapServers = _options.BootstrapServers,
         ClientId = _options.ClientId,
-        GroupId = _handlers.Length > 1 ? $"{_options.ConsumerGroup}.{handlerIndex}" : _options.ConsumerGroup,
+        // Stable per handler index: adding or removing a handler must not change an existing
+        // group's id, which would replay the whole topic from the earliest offset.
+        GroupId = $"{_options.ConsumerGroup}.{handlerIndex}",
         EnableAutoCommit = false,
         EnableAutoOffsetStore = false,
         AutoOffsetReset = AutoOffsetReset.Earliest,
@@ -762,6 +824,14 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
 
         if(options.HandlerFailureDelay < TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), options.HandlerFailureDelay, "HandlerFailureDelay must not be negative.");
+        }
+
+        if(options.MaxHandlerAttempts < 1) {
+            throw new ArgumentOutOfRangeException(nameof(options), options.MaxHandlerAttempts, "MaxHandlerAttempts must be at least 1.");
+        }
+
+        if(StringCompat.IsNullOrWhiteSpace(options.DeadLetterTopicSuffix)) {
+            throw new ArgumentException("DeadLetterTopicSuffix must not be empty.", nameof(options));
         }
 
         foreach(var subscription in options.Subscriptions) { // NOSONAR: Explicit loop is clearer and faster than a LINQ pipeline here.

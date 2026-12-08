@@ -42,7 +42,11 @@ handler-to-HTTP mapping is the separate `CQRS-32` feature in `Jeninnet.CQRS.AspN
 ## Authentication and failures
 
 - `ApiKey` writes `x-api-key` (configurable through `ApiKeyHeader`).
-- `HmacSecret` writes `sha256=<hex>` over the raw body (configurable through `HmacHeader`).
+- `HmacSecret` writes `sha256=<hex>` over a canonical message: scheme version, message id,
+  message type, tenant, timestamp, and a SHA-256 hash of the raw body (configurable through
+  `HmacHeader`). Receivers verify with `HttpTransportWire.VerifySignature(...)`, which also rejects
+  messages outside `HttpTransportWire.DefaultMaxClockSkew` (five minutes). The signature therefore
+  protects the metadata as well as the body.
 - 401 and 403 responses throw `HttpTransportException` with an explicit authentication message and
   the bounded response body; any other non-success status throws the same exception with the
   status and body. Network exceptions propagate unchanged.
@@ -58,7 +62,7 @@ relay so a failed POST leaves the row pending and is retried with the relay's po
 | `HttpClientName` | `Jeninnet.CQRS.Transport.Http` | Named `IHttpClientFactory` client |
 | `ApiKey` | `null` | API key sent on every request |
 | `ApiKeyHeader` | `x-api-key` | API-key header name |
-| `HmacSecret` | `null` | HMAC-SHA256 secret for body signatures |
+| `HmacSecret` | `null` | HMAC-SHA256 secret for metadata + body signatures |
 | `HmacHeader` | `x-cqrs-signature` | Signature header name |
 | `Timeout` | 30 s | Per-request timeout |
 

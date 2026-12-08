@@ -54,6 +54,7 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
     private HubConnection? _connection;
     private bool _started;
     private bool _disposed;
+    private CancellationTokenSource? _lifetime;
 
     /// <summary>Initializes the transport.</summary>
     /// <param name="options">Hub URL, reconnection, and connection customization options.</param>
@@ -116,6 +117,8 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
 
                 connection = _connection ??= BuildConnection();
                 _started = true;
+                _lifetime?.Dispose();
+                _lifetime = new CancellationTokenSource();
             }
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -146,6 +149,7 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
 
         try {
             HubConnection? connection;
+            CancellationTokenSource? lifetime;
 
             lock(_sync) {
                 if(!_started && _connection is null) {
@@ -154,7 +158,11 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
 
                 _started = false;
                 connection = _connection;
+                lifetime = _lifetime;
             }
+
+            // Cancel in-flight handlers; the source is disposed on start/dispose.
+            lifetime?.Cancel();
 
             if(connection is not null && connection.State is not HubConnectionState.Disconnected) {
                 await connection.StopAsync(cancellationToken).ConfigureAwait(false);
@@ -213,6 +221,9 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
                 _started = false;
                 connection = _connection;
                 _connection = null;
+                _lifetime?.Cancel();
+                _lifetime?.Dispose();
+                _lifetime = null;
             }
 
             if(connection is not null) {
@@ -300,11 +311,14 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
     }
 
     private async Task DeliverAsync(IMessageTransportHandler handler, TransportEnvelope envelope) {
+        // The lifetime token cancels in-flight handlers when the transport stops.
+        var cancellationToken = _lifetime?.Token ?? CancellationToken.None;
+
         try {
             if(_receivePipeline is null) {
-                await handler.HandleAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+                await handler.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
             } else {
-                await _receivePipeline.HandleAsync(handler, envelope, CancellationToken.None).ConfigureAwait(false);
+                await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
         }
         catch(Exception error) {

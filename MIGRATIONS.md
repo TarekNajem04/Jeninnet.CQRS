@@ -115,6 +115,13 @@ var store = new EfDeferredStore(
 The removed options type and parameter had no runtime effect. No other public API removal is
 recorded for this development line.
 
+| 2026-12-08 | post-`1.0.0-preview.2` | The HTTP transport HMAC now signs canonical metadata (message id, type, tenant, timestamp) plus a SHA-256 hash of the body, and receivers enforce a clock-skew window. | **Breaking for custom receivers:** replace body-only verification with `HttpTransportWire.VerifySignature(headers, payload, secret)`, which rejects replayed or metadata-altered messages outside `DefaultMaxClockSkew` (five minutes). Senders using `HmacSecret` need no change; update the receiver at the same time as the package. |
+
+| 2026-12-08 | post-`1.0.0-preview.2` | The AWS transport now refuses to start when oversize payloads would be staged in the in-memory claim-check store. | **Action required:** register a durable `IClaimCheckStore` (`AddCqrsFileSystemClaimCheck`, S3, Azure Blob, or EF Core) before `AddCqrsAws`. Local tests may set `AwsTransportOptions.AllowInMemoryClaimCheck = true`; production must not. |
+
+| 2026-12-08 | post-`1.0.0-preview.2` | Kafka consumer groups are now always `{ConsumerGroup}.{handlerIndex}` and poison records are dead-lettered to `{topic}.dlq` after `MaxHandlerAttempts`. | **Action required:** a single-handler deployment that used the bare `{ConsumerGroup}` starts a new group and replays the topic from the earliest offset. Set `ConsumerGroup` so the new id matches the old one if replay is unacceptable, or accept the replay. Consume `{topic}.dlq` for poison records. |
+| 2026-12-08 | post-`1.0.0-preview.2` | Azure Service Bus abandons a failed delivery until `MaxDeliveryCount` before recording and dead-lettering it, instead of dead-lettering the first failure. | No code change; tune `MaxDeliveryCount` (default 10) if the entity cap differs. Expect up to that many redeliveries for a persistent failure. |
+
 ## Durable EF schema versioning (CQRS-155)
 
 - Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).

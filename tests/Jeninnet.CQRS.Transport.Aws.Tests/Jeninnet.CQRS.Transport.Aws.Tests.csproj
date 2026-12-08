@@ -23,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Jeninnet.CQRS.Transport.Aws\Jeninnet.CQRS.Transport.Aws.csproj" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.ClaimCheck.FileSystem\Jeninnet.CQRS.ClaimCheck.FileSystem.csproj" />
         <ProjectReference Include="..\shared\Jeninnet.CQRS.Transport.Contracts\Jeninnet.CQRS.Transport.Contracts.csproj" />
     </ItemGroup>
 

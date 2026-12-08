@@ -39,7 +39,8 @@ pending and retries.
 
 The transport owns reconnection: `AutomaticRecoveryEnabled` is disabled and an exponential
 backoff loop (`ReconnectDelay`, `MaxReconnectDelay`) rebuilds the connection, topology, and
-consumers after a broker restart, without restarting the host. Publishes during the outage throw
+consumers after a broker restart or a broker-side channel failure (404/406), without restarting
+the host. Publishes during the outage throw
 `InvalidOperationException`; the relay decides when to retry. Delivery is at-least-once: the
 consumer acks only after the handler succeeds, and an unacked message is redelivered.
 

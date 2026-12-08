@@ -51,6 +51,15 @@ public sealed class AwsTransportOptions {
     /// </summary>
     public int PayloadLimitBytes { get; set; } = 240 * 1024;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the in-memory claim-check store may be used.
+    /// Defaults to <see langword="false"/>: a real deployment must register a durable
+    /// <see cref="ClaimCheck.IClaimCheckStore"/> (S3, Azure Blob, file system, or EF Core) because an
+    /// oversize payload staged in process memory cannot be resolved by the consumer. Enable this
+    /// only for local tests that never cross a process boundary.
+    /// </summary>
+    public bool AllowInMemoryClaimCheck { get; set; }
+
     /// <summary>Gets the message types this transport consumes.</summary>
     public IList<AwsSubscription> Subscriptions { get; } = [];
 }

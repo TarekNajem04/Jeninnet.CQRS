@@ -41,6 +41,18 @@ public sealed class KafkaTransportOptions {
     /// </summary>
     public TimeSpan HandlerFailureDelay { get; set; } = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>
+    /// Gets or sets how many times a record may fail before it is produced to the dead-letter topic
+    /// and its offset is committed. Defaults to 10; a poison record is never retried forever.
+    /// </summary>
+    public int MaxHandlerAttempts { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets the suffix appended to the source topic for dead-lettered records.
+    /// Defaults to <c>.dlq</c>.
+    /// </summary>
+    public string DeadLetterTopicSuffix { get; set; } = ".dlq";
+
     /// <summary>Gets the message types this transport consumes.</summary>
     public IList<KafkaSubscription> Subscriptions { get; } = [];
 }
