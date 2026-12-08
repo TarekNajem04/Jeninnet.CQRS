@@ -30,5 +30,7 @@
   href: ADR-0014-dapr-sidecar-boundary.md
 - name: ADR-0015 Host boundaries
   href: ADR-0015-host-boundaries.md
+- name: ADR-0016 Community support boundary
+  href: ADR-0016-community-support-boundary.md
 - name: ADR template
   href: TEMPLATE.md

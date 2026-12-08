@@ -65,6 +65,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Added ADR-0014: Dapr pub/sub stays a sidecar and application integration boundary; no first-party Dapr transport or state/workflow bridge is added in the 1.x line.
 - Added ADR-0015: handler-level authorization, TTL/priority, and multi-region/geo-replication remain host, broker, and deployment boundaries in the 1.x line.
 - Added the optional `Jeninnet.CQRS.Mcp` read-only MCP operations server with handler/route/schema tools, capped outbox/dead-letter/saga health, redaction, and stdio-first setup.
+- Added ADR-0016: support stays community-only through GitHub issues and feature requests under MIT; no paid support or SLA is offered.
 
 ### Fixed
 

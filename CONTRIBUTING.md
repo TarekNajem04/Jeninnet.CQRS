@@ -32,9 +32,10 @@ contributor guide, review process, and required checks when the window opens.
 ## How You Can Help Today
 
 Bug reports, feature requests, design and API feedback, real-world usage reports, and security
-observations are genuinely valuable and remain welcome. Please use GitHub Issues or Discussions,
-and report security issues through [`SECURITY.md`](.github/SECURITY.md) rather than a public issue.
-That feedback helps us stabilize the project without adding unreviewed code.
+observations are genuinely valuable and remain welcome. Please use GitHub Issues for bugs, usage
+questions, and feature requests; Discussions, if enabled, is community conversation only. Report
+security issues through [`SECURITY.md`](.github/SECURITY.md) rather than a public issue. That
+feedback helps us stabilize the project without adding unreviewed code.
 
 ## Pull Requests
 

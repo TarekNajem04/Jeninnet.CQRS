@@ -242,6 +242,9 @@ See the [package page](../packages/jeninnet-cqrs-mcp.md) for the tool list, opti
 
 ## Limits
 
+- Support is community-only through GitHub issues and feature requests under MIT. There is no paid
+  support, SLA, or guaranteed response time; teams that need an SLA should contract a third-party
+  provider. See [ADR-0016](../adr/ADR-0016-community-support-boundary.md).
 - A replay can duplicate side effects; handlers must be idempotent.
 - EF admin stores write an `AdminAuditRecord` with actor, store, operation, target key, timestamp,
   filter, counts, and result. The record has no payload or headers; redaction applies to detail

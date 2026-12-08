@@ -140,4 +140,6 @@ gates run in CI. Release history is in
 [CHANGELOG](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md); delivery
 direction is in [ROADMAP](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/ROADMAP.md).
 
-Support policy: security fixes cover the current and previous major versions.
+Support policy: community support is provided through GitHub issues and feature requests only; there
+is no paid support, SLA, or guaranteed response time. Security fixes cover the current and previous
+major versions. See [ADR-0016](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/adr/ADR-0016-community-support-boundary.md).

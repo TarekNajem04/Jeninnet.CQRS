@@ -26,6 +26,7 @@ dates current, and add the row to this registry in the same commit.
 | [ADR-0013](ADR-0013-enterprise-transport-boundary.md) | ActiveMQ/Artemis, Pulsar, IBM MQ, Solace, and MSMQ stay provider integration boundaries | Accepted | 2026-12-07 | 2027-06-30 |
 | [ADR-0014](ADR-0014-dapr-sidecar-boundary.md) | Dapr pub/sub stays a sidecar and application integration boundary | Accepted | 2026-12-07 | 2027-06-30 |
 | [ADR-0015](ADR-0015-host-boundaries.md) | Handler authorization, TTL/priority, and multi-region stay host boundaries | Accepted | 2026-12-07 | 2027-06-30 |
+| [ADR-0016](ADR-0016-community-support-boundary.md) | Support stays community-only through GitHub under MIT | Accepted | 2026-12-08 | 2027-06-30 |
 
 ## Quarterly review
 
