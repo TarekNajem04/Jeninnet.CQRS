@@ -13,6 +13,9 @@ namespace Jeninnet.CQRS.Transport.SqlServer.Tests;
 /// </summary>
 [TestClass]
 public sealed class SqlServerTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private static string? _connectionString;
     private static string _tableName = string.Empty;
     private static bool _providerAvailable;

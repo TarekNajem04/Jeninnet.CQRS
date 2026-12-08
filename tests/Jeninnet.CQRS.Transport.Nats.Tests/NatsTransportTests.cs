@@ -14,6 +14,9 @@ namespace Jeninnet.CQRS.Transport.Nats.Tests;
 /// </summary>
 [TestClass]
 public sealed class NatsTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private static NatsContainer? _container;
     private static string? _url;
     private static bool _brokerAvailable;

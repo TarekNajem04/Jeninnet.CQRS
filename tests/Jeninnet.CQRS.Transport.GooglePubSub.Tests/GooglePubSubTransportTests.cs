@@ -13,6 +13,9 @@ namespace Jeninnet.CQRS.Transport.GooglePubSub.Tests;
 /// </summary>
 [TestClass]
 public sealed class GooglePubSubTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private const string ProjectId = "jeninnet-cqrs-tests";
     private const int EmulatorPort = 8085;
     private static IContainer? _container;

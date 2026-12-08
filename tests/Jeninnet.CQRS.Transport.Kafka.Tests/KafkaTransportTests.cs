@@ -13,6 +13,9 @@ namespace Jeninnet.CQRS.Transport.Kafka.Tests;
 /// </summary>
 [TestClass]
 public sealed class KafkaTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private static KafkaContainer? _container;
     private static string? _bootstrapServers;
     private static bool _dockerAvailable;

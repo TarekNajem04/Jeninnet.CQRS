@@ -16,6 +16,9 @@ namespace Jeninnet.CQRS.Transport.AzureServiceBus.Tests;
 /// </summary>
 [TestClass]
 public sealed class AzureServiceBusTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private const string FallbackPrefix = "t99";
     private const string SessionPrefix = "s01";
     private static readonly JsonSerializerOptions _configJson = new() { WriteIndented = true };

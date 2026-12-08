@@ -13,6 +13,9 @@ namespace Jeninnet.CQRS.Transport.AzureStorageQueues.Tests;
 /// </summary>
 [TestClass]
 public sealed class AzureStorageQueuesTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private static string? _connectionString;
     private static string? _providerError;
     private static bool _providerAvailable;

@@ -13,6 +13,9 @@ namespace Jeninnet.CQRS.Transport.PostgreSql.Tests;
 /// </summary>
 [TestClass]
 public sealed class PostgreSqlTransportTests : TransportContractTests {
+    /// <inheritdoc />
+    protected override bool RedeliversFailedHandlers => true;
+
     private static string? _connectionString;
     private static string _tableName = string.Empty;
     private static bool _providerAvailable;

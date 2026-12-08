@@ -207,6 +207,38 @@ public abstract class TransportContractTests {
     /// <summary>Gets a value indicating whether the transport cancels handlers on stop.</summary>
     protected virtual bool CancelsInFlightHandlersOnStop => true;
 
+    /// <summary>
+    /// Gets a value indicating whether a failed handler is redelivered by the transport or broker.
+    /// Outbound-only and ephemeral transports opt out; broker-backed adapters enable this test.
+    /// </summary>
+    protected virtual bool RedeliversFailedHandlers => false;
+
+    /// <summary>
+    /// A handler failure must not lose the delivery: the transport or broker redelivers it and the
+    /// second attempt can succeed.
+    /// </summary>
+    [TestMethod]
+    public async Task HandlerFailure_IsRedeliveredAsync() {
+        if(!RedeliversFailedHandlers) {
+            Assert.Inconclusive("This transport does not redeliver failed handlers.");
+
+            return;
+        }
+
+        // Arrange
+        var serializer = CreateSerializer();
+        var probe = new FailOnceProbe();
+
+        // Act
+        await RunAsync(serializer, [probe], async (transport, cancellationToken) => {
+            await transport.PublishAsync(new TransportContractMessage("retry-me", 1), cancellationToken: cancellationToken).ConfigureAwait(false);
+            await probe.Redelivered.WaitAsync(TimeSpan.FromSeconds(90), cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => probe.Attempts.Should().BeGreaterThanOrEqualTo(2));
+    }
+
     /// <summary>Lifecycle calls are idempotent.</summary>
     [TestMethod]
     public async Task StartAndStop_AreIdempotentAsync() {
@@ -230,6 +262,38 @@ public abstract class TransportContractTests {
         }
         finally {
             await DisposeTransportAsync(transport).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class FailOnceProbe : IMessageTransportHandler {
+        private readonly Lock _sync = new();
+        private readonly TaskCompletionSource _redelivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _attempts;
+
+        public int Attempts {
+            get {
+                lock(_sync) {
+                    return _attempts;
+                }
+            }
+        }
+
+        public Task Redelivered => _redelivered.Task;
+
+        public Task HandleAsync(TransportEnvelope envelope, CancellationToken cancellationToken = default) {
+            int attempt;
+
+            lock(_sync) {
+                attempt = ++_attempts;
+            }
+
+            if(attempt == 1) {
+                throw new InvalidOperationException("The first delivery always fails.");
+            }
+
+            _redelivered.TrySetResult();
+
+            return Task.CompletedTask;
         }
     }
 
