@@ -130,7 +130,7 @@ builder.Services.AddCqrsAdminDashboard(options => {
 
 - `TenantId` and `MessageType` are applied in SQL for the EF admin stores. Saga rows carry
   `TenantId` in their key; an ambient tenant always wins over an explicit filter, so an admin
-  request cannot cross tenants. Apply `Schema/saga-tenant-key-v1.sql` to a pre-CQRS-154 database.
+  request cannot cross tenants. Apply `Schema/0001.upgrade.tenant-key.sql` to a pre-CQRS-154 database.
 - Date and time-derived status filters run in memory on SQLite because the provider cannot translate
   `DateTimeOffset` comparisons; SQL Server can push them down later without changing the contract.
 - Header values are redacted by `AdminHeaderRedaction`: authorization, cookies, tokens, secrets,

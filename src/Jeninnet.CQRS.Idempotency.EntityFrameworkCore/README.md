@@ -1,4 +1,4 @@
-﻿# Jeninnet.CQRS.Idempotency.EntityFrameworkCore
+# Jeninnet.CQRS.Idempotency.EntityFrameworkCore
 
 Durable `IIdempotencyStore` on Entity Framework Core for the Jeninnet CQRS pipeline.
 
@@ -164,7 +164,7 @@ CREATE TABLE SchedulerLeaders (
 CREATE INDEX IX_SchedulerLeaders_ExpiresAtTicks ON SchedulerLeaders (ExpiresAtTicks);
 ```
 
-The table is additive; existing databases need the migration or `EnsureCreatedAsync`.
+The table is additive; existing databases need the versioned migration/schema script (`MigrateAsync()` or `Schema/` SQL).
 
 ## Retention and archives
 
@@ -185,7 +185,7 @@ builder.Services.AddCqrsEfRetention(configure: options => {
 ```
 
 `InboxArchive`, `DeadLetterArchive`, `JobArchive`, and `OutboxArchive` keep the source schema plus
-`ArchivedAtUtc`; `EnsureCreated` creates them. Completed outbox rows keep a `CompletedAtUtc` until
+`ArchivedAtUtc`; `EnsureCreated` creates them for tests/samples only. Production should use the versioned schema scripts/manager. Completed outbox rows keep a `CompletedAtUtc` until
 they are archived, but only when this extension is registered. Existing databases need a
 migration/`ALTER TABLE` for `OutboxNotifications.CompletedAtUtc` and the archive tables. A dry run
 returns the same candidate/archived counts without writing. Stores without a policy are never
@@ -301,9 +301,36 @@ because their keys are caller- or broker-supplied. Other tables keep generated k
 tenant column only for filtering. No ambient tenant means the global/empty partition; that is the
 backward-compatible single-tenant mode and the mode used by unscoped maintenance scans.
 
-## Schema
+## Schema and migrations
 
-`EnsureCreatedAsync` is enough for SQLite/single-node deployments:
+`EnsureCreated` is for tests/samples only. Production hosts should apply versioned SQL scripts from
+`Schema/` (shipped in the package and embedded as resources) or call:
+
+```csharp
+await serviceProvider.GetRequiredService<IdempotencySchemaManager>()
+    .MigrateAsync(cancellationToken: ct);
+```
+
+Register startup validation/migration (opt-in) with:
+
+```csharp
+builder.Services.AddCqrsEfDurabilitySchema(options => {
+    options.ValidateSchemaOnStartup = true;
+    // options.AutoMigrateOnStartup = true; // explicit opt-in only
+});
+```
+
+`ValidateSchemaOnStartup` fails fast when `__CqrsSchemaVersions` is missing or does not match
+`DurabilitySchema.CurrentVersion`. `AutoMigrateOnStartup` applies pending SQL migrations at startup.
+
+For manual SQL Server/Azure SQL setup, use `Schema/0001.baseline.sql` (current schema) and any
+future `*.upgrade.*.sql` scripts in order.
+
+`EfIdempotencySchemaScriptTests` compares `Schema/0001.baseline.sql` with the EF model (tables,
+column types/lengths, and indexes) so the managed script cannot drift; run it with the package
+tests.
+
+For local tests/samples only, `EnsureCreatedAsync` can create a fresh database:
 
 ```csharp
 await using var db = await factory.CreateDbContextAsync();

@@ -144,6 +144,10 @@ jobs:
         shell: pwsh
         run: ./scripts/maintenance/Move-UsingsToGlobalUsings.ps1 -Check
 
+      - name: Check schema migrations
+        shell: pwsh
+        run: ./scripts/check-schema-migrations.ps1
+
       - name: Restore
         run: dotnet restore Jeninnet.CQRS.slnx
 

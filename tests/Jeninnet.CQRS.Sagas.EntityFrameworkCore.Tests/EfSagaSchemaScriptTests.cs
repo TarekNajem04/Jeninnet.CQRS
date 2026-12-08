@@ -1,0 +1,53 @@
+﻿//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Tests;
+
+/// <summary>
+/// Guards the hand-maintained SQL Server baseline against drift from the EF Core model. The gate
+/// compares identifiers only; provider-specific type spellings are allowed to differ.
+/// </summary>
+[TestClass]
+public sealed class EfSagaSchemaScriptTests {
+    [TestMethod]
+    public void BaselineScript_MatchesEfModelShape() {
+        // Arrange: the SQL Server provider generates the production create script without opening a
+        // connection, so the gate stays offline while checking types, lengths, and nullability.
+        var options = new DbContextOptionsBuilder<SagaDbContext>()
+            .UseSqlServer("Server=localhost;Database=jeninnet_schema_gate;Trusted_Connection=False")
+            .Options;
+        using var db = new SagaDbContext(options);
+
+        // Act
+        var model = SchemaScriptComparer.Parse(db.Database.GenerateCreateScript());
+        var baseline = SchemaScriptComparer.Parse(ReadBaseline());
+
+        // Assert: a parser regression must not make the gate pass vacuously.
+        Assert.IsNotEmpty(model, "The EF create script produced no tables.");
+        Assert.IsNotEmpty(baseline, "The baseline script produced no tables.");
+
+        var differences = SchemaScriptComparer.Compare(model, baseline);
+        Assert.IsEmpty(differences, string.Join(Environment.NewLine, differences));
+    }
+
+    [TestMethod]
+    public void BaselineScript_StampsCurrentSchemaVersion() {
+        var baseline = ReadBaseline();
+
+        Assert.Contains(DurabilitySchema.TableName, baseline);
+        Assert.Contains(DurabilitySchema.Component, baseline);
+        Assert.Contains($"VALUES (N'{DurabilitySchema.Component}', {DurabilitySchema.CurrentVersion}", baseline);
+    }
+
+    private static string ReadBaseline() {
+        var assembly = typeof(SagaDbContext).Assembly;
+        var name = $"{typeof(SagaDbContext).Namespace}.Schema.0001.baseline.sql";
+        var stream = assembly.GetManifestResourceStream(name)
+            ?? throw new AssertFailedException($"Missing embedded schema script '{name}'.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

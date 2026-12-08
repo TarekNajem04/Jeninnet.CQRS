@@ -8,12 +8,38 @@ version token and surface `SagaConcurrencyException`.
 builder.Services.AddCqrs();
 builder.Services.AddCqrsEfSagas<OrderSaga>(
     db => db.UseSqlite("Data Source=sagas.db"));
+
+// Production: validate schema version at startup (or run migrations during deployment).
+builder.Services.AddCqrsEfSagaSchema(options => options.ValidateSchemaOnStartup = true);
 ```
 
 `AddCqrsEfSagas<T>()` calls `AddCqrsSagas<T>()` and replaces the in-memory store with
 `EfSagaStore` (last registration wins). Without `configureDb`, register
 `IDbContextFactory<SagaDbContext>` yourself first. The package targets `net10.0;net11.0`; EF Core
 ships no `netstandard2.0` leg.
+
+## Schema and migrations
+
+`EnsureCreated` is for tests/samples only. Production hosts should apply versioned SQL scripts from
+`Schema/` (shipped in the package and embedded as resources) or call:
+
+```csharp
+await serviceProvider.GetRequiredService<SagaSchemaManager>()
+    .MigrateAsync(cancellationToken: ct);
+```
+
+`AddCqrsEfSagaSchema(...)` can optionally validate/migrate at startup:
+
+- `ValidateSchemaOnStartup`: fail fast when `__CqrsSchemaVersions` is missing or does not match
+  `DurabilitySchema.CurrentVersion`.
+- `AutoMigrateOnStartup`: opt-in only; applies pending SQL migrations during startup.
+
+The schema version is stored in `__CqrsSchemaVersions` (`Component`, `Version`, `AppliedAtUtc`). A
+newer database version fails startup with a clear upgrade/rollback message.
+
+`Schema/0001.baseline.sql` is the reviewable SQL Server/Azure SQL equivalent of the EF model.
+`EfSagaSchemaScriptTests` compares the two (tables, column types/lengths, and indexes) so the managed script
+cannot drift; run it with the package tests.
 
 ## Admin operations
 
@@ -42,7 +68,7 @@ builder.Services.AddCqrsEfSagaTimeline();
 ```
 
 The table is append-only and trimmed to `SagaTimelineOptions.MaxEntriesPerSaga` per saga after each
-append (500 by default). `EnsureCreatedAsync` creates it; existing databases need the additive
+append (500 by default). `EnsureCreated`/schema creation creates it for tests/samples; production databases need the additive
 table and tenant-key upgrade below. The archive table keeps the tenant id with the state columns.
 
 ```sql
@@ -73,7 +99,7 @@ The foreign key cascades deletes, so removing or archiving a saga removes its ti
 
 ## Schema
 
-Use `EnsureCreatedAsync` for SQLite/single-node deployments, or apply the managed-migration
+Use `SagaSchemaManager.MigrateAsync()` (or the versioned SQL scripts in `Schema/`) for production. `EnsureCreated` is for tests/samples only; for manual SQL Server setup use
 equivalent:
 
 ```sql
@@ -142,10 +168,10 @@ ALTER TABLE Sagas ADD Progress NVARCHAR(MAX) NOT NULL DEFAULT '{}';
 ### Upgrading the tenant key (CQRS-154)
 
 A database created before the tenant-key change has `Sagas` keyed by `(StateType, SagaId)`. Run
-`Schema/saga-tenant-key-v1.sql` (SQL Server/Azure SQL) to add `TenantId`, swap the primary keys, and
+`Schema/0001.upgrade.tenant-key.sql` (SQL Server/Azure SQL) to add `TenantId`, swap the primary keys, and
 rebuild the timeline/effect foreign keys. Existing rows receive the empty tenant (`N''`), so a
 single-tenant deployment keeps its data; assign real tenant ids before enabling multi-tenancy.
-SQLite cannot drop a primary key in place: recreate the saga database with `EnsureCreated` (or
+SQLite cannot drop a primary key in place: rebuild/recreate the local test/sample database (or
 rebuild the tables) and migrate rows explicitly. The script is idempotent for the column additions
 and constraint swap; back up the database first.
 
@@ -161,7 +187,7 @@ builder.Services.AddCqrsEfSagaRetention(configure: options =>
     }));
 ```
 
-The `SagaArchive` table keeps the source columns plus `ArchivedAtUtc`; `EnsureCreated` creates it.
+The `SagaArchive` table keeps the source columns plus `ArchivedAtUtc`; `EnsureCreated` creates it for tests/samples only; production should use the versioned schema scripts/manager.
 Dry-run is the core default. A saga state type without a registered machine is never archived
 because the store cannot prove it is terminal.
 

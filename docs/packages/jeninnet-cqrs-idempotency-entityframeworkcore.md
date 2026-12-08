@@ -191,7 +191,7 @@ CREATE TABLE SchedulerLeaders (
 CREATE INDEX IX_SchedulerLeaders_ExpiresAtTicks ON SchedulerLeaders (ExpiresAtTicks);
 ```
 
-The table is additive; existing databases need the migration or `EnsureCreatedAsync`.
+The table is additive; existing databases need the versioned migration/schema script (`MigrateAsync()` or `Schema/` SQL).
 
 ## Retention and archives
 
@@ -212,7 +212,7 @@ builder.Services.AddCqrsEfRetention(configure: options => {
 ```
 
 `InboxArchive`, `DeadLetterArchive`, `JobArchive`, and `OutboxArchive` keep the source schema plus
-`ArchivedAtUtc`; `EnsureCreated` creates them. Completed outbox rows keep a `CompletedAtUtc` until
+`ArchivedAtUtc`; `EnsureCreated` creates them for tests/samples only. Production should use the versioned schema scripts/manager. Completed outbox rows keep a `CompletedAtUtc` until
 they are archived, but only when this extension is registered. Existing databases need a
 migration/`ALTER TABLE` for `OutboxNotifications.CompletedAtUtc` and the archive tables. A dry run
 returns the same candidate/archived counts without writing. Stores without a policy are never
@@ -328,16 +328,23 @@ because their keys are caller- or broker-supplied. Other tables keep generated k
 tenant column only for filtering. No ambient tenant means the global/empty partition; that is the
 backward-compatible single-tenant mode and the mode used by unscoped maintenance scans.
 
-## Schema
+## Schema and migrations
 
-`EnsureCreatedAsync` is enough for SQLite/single-node deployments:
+`EnsureCreatedAsync` is enough for SQLite/single-node tests/samples only:
 
 ```csharp
 await using var db = await factory.CreateDbContextAsync();
 await db.Database.EnsureCreatedAsync();
 ```
 
-Managed-migration equivalent (SQL Server shown; adjust types per provider):
+Production hosts should use `IdempotencySchemaManager.MigrateAsync()` or the versioned scripts in
+`Schema/`; `AddCqrsEfDurabilitySchema(...)` enables opt-in startup validation
+(`ValidateSchemaOnStartup`) and/or explicit startup migration (`AutoMigrateOnStartup`). The
+schema version is stored in `__CqrsSchemaVersions`. `EfIdempotencySchemaScriptTests` compares
+`Schema/0001.baseline.sql` with the EF model (tables, column types/lengths, and indexes) so the managed script
+cannot drift.
+
+The shipped `Schema/0001.baseline.sql` is authoritative. The snippets below illustrate the table shape (SQL Server shown; adjust types per provider):
 
 ```sql
 CREATE TABLE Records (
@@ -367,7 +374,7 @@ CREATE TABLE DeferredCommands (
     CommandType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
-    TraceContext NVARCHAR(8192) NULL,
+    TraceContext NVARCHAR(MAX) NULL,
     MessageVersion INT NULL,
     RecurringKey NVARCHAR(256) NULL,
     CronExpression NVARCHAR(128) NULL,
@@ -392,7 +399,7 @@ CREATE TABLE DeadLetters (
     CommandType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
-    TraceContext NVARCHAR(8192) NULL,
+    TraceContext NVARCHAR(MAX) NULL,
     DueUtc DATETIMEOFFSET NOT NULL,
     ExpiresAtUtc DATETIMEOFFSET NULL,
     Attempts INT NOT NULL,
@@ -413,7 +420,7 @@ CREATE TABLE OutboxNotifications (
     NotificationType NVARCHAR(1024) NOT NULL,
     Payload NVARCHAR(MAX) NOT NULL,
     ClaimCheckKey NVARCHAR(256) NULL,
-    TraceContext NVARCHAR(8192) NULL,
+    TraceContext NVARCHAR(MAX) NULL,
     DeliveryMode INT NULL,
     MessageVersion INT NULL,
     StagedAtUtc DATETIMEOFFSET NOT NULL,
@@ -468,7 +475,7 @@ CREATE TABLE ScheduledMessages (
     MessageType NVARCHAR(1024) NOT NULL,
     ContentType NVARCHAR(256) NOT NULL,
     Payload VARBINARY(MAX) NOT NULL,
-    TraceContext NVARCHAR(8192) NULL,
+    TraceContext NVARCHAR(MAX) NULL,
     Kind INT NOT NULL,
     NextRunUtc DATETIMEOFFSET NOT NULL,
     NextRunTicks BIGINT NOT NULL,
@@ -550,10 +557,10 @@ ALTER TABLE DeferredCommands ADD ClaimCheckKey NVARCHAR(256) NULL;
 ALTER TABLE DeadLetters ADD ClaimCheckKey NVARCHAR(256) NULL;
 ALTER TABLE OutboxNotifications ADD ClaimCheckKey NVARCHAR(256) NULL;
 -- W3C trace context for outbox, deferred, dead-letter, and scheduler rows:
-ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(MAX) NULL;
 -- Command outbox: null DeliveryMode means publish; 0=send, 1=publish.
 ALTER TABLE OutboxNotifications ADD DeliveryMode INT NULL;
 ALTER TABLE OutboxNotifications ADD MessageVersion INT NULL;

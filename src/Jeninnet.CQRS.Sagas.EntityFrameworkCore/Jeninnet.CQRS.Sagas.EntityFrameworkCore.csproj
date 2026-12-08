@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <Description>Entity Framework Core persistence for Jeninnet CQRS sagas.</Description>
@@ -7,6 +7,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>
@@ -14,6 +16,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Schema\*.sql" />
         <None Include="Schema\*.sql" Pack="true" PackagePath="content\Schema" />
     </ItemGroup>
 

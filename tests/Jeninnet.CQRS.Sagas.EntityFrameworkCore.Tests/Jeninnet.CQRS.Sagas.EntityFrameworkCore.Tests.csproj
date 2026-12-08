@@ -9,7 +9,15 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <!-- Shared identifier-level schema drift gate (tables/columns/indexes). -->
+        <Compile Include="..\shared\Schema\SchemaScriptComparer.cs" Link="SchemaScriptComparer.cs" />
+        <Compile Include="..\shared\Schema\SqlServerSchemaTestDatabase.cs" Link="SqlServerSchemaTestDatabase.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+        <!-- Offline create-script generation for the baseline drift gate. -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="MSTest" />
         <PackageReference Include="MSTest.TestAdapter" />

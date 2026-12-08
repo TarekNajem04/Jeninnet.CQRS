@@ -45,14 +45,14 @@ one compatibility-only removal:
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `Jeninnet.CQRS.Transport.GooglePubSub`. | Add the new package when Google Cloud Pub/Sub is required; no change to existing transports. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Added `CqrsEndpointAttribute` and the source-generated endpoint mapper. | Add the attribute to an empty `static partial` endpoint class and reference `Jeninnet.CQRS.Generators` as an analyzer. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Removed `EfDeferredStoreOptions` and the unused `configureStore` parameter from `AddCqrsEfDeferredDelivery`. The option's `MaxAttempts` value was never read. | Remove the second delegate and the `EfDeferredStoreOptions` configuration. If constructing `EfDeferredStore` directly, remove the `IOptions<EfDeferredStoreOptions>` argument. |
-| 2026-12-06 | post-`1.0.0-preview.2` | Added W3C trace-context propagation across transports, the receive pipeline, outbox, deferred delivery, dead letters, recurring dispatch, and the scheduler. EF message tables gained a nullable `TraceContext` column. | New databases created with `EnsureCreated` need no action. For an existing schema, add `TraceContext NVARCHAR(8192) NULL` to `DeferredCommands`, `DeadLetters`, `OutboxNotifications`, and `ScheduledMessages`; legacy rows read as no trace. The new `TransportMessageOptions.TraceContext`, `ITraceContextCarrier`, `ITransportTracing`, and `TransportTraceContext` members are additive. |
+| 2026-12-06 | post-`1.0.0-preview.2` | Added W3C trace-context propagation across transports, the receive pipeline, outbox, deferred delivery, dead letters, recurring dispatch, and the scheduler. EF message tables gained a nullable `TraceContext` column. | New databases created with `EnsureCreated` need no action. For an existing schema, add `TraceContext NVARCHAR(MAX) NULL` to `DeferredCommands`, `DeadLetters`, `OutboxNotifications`, and `ScheduledMessages`; legacy rows read as no trace. The new `TransportMessageOptions.TraceContext`, `ITraceContextCarrier`, `ITransportTracing`, and `TransportTraceContext` members are additive. |
 | 2026-12-06 | post-`1.0.0-preview.2` | Added the transactional command outbox (`ICommandOutbox`, `OutboxCommand<T>`, `OutboxCommandOptions`, `IOutboxDelivery`). `OutboxNotifications` gained nullable `DeliveryMode` and `MessageVersion` columns. | New databases created with `EnsureCreated` need no action. For an existing schema, add `DeliveryMode INT NULL` and `MessageVersion INT NULL` to `OutboxNotifications`; legacy rows keep notification publish semantics and read as version 1. `AddCqrsNotificationOutbox()`/`AddCqrsOutboxRelay<T>()` now also register `ICommandOutbox`; no extra registration call is required. |
 | 2026-12-07 | post-`1.0.0-preview.2` | Hardened the admin dashboard: `AllowRemote=true` now requires `CqrsAdminOptions.AuthorizationPolicy` or `RequiredRoles`; added antiforgery opt-in and `AdminAuditRecord.Target`. | Configure a named authorization policy or roles for remote access, add `UseAuthentication`/`UseAuthorization`, and register the policy. Set `RequireAntiforgeryToken` for cookie authentication. Audit targets are additive; existing sinks keep working. |
 | 2026-12-07 | post-`1.0.0-preview.2` | Added optional payload encryption (`Jeninnet.CQRS.Encryption`). Enabling it replaces the default `IMessageSerializer` and changes the durable/claim-check payload format to an AES-GCM envelope. | Drain or migrate existing plaintext rows before enabling encryption; old plaintext rows are not readable by the encrypted serializer. Keep old keys in `IEncryptionKeyProvider` until rotated rows are drained, and back up keys before enabling. This is payload protection, not a replacement for TLS or a secret manager. |
 | 2026-12-08 | post-`1.0.0-preview.2` | SignalR and gRPC server mappings now require authorization by default. `MapCqrsSignalRHub` and `MapCqrsGrpc` call `RequireAuthorization()`, and the SignalR hub also carries `[Authorize]`. | Configure the host's authentication and authorization policy, or pass `allowAnonymous: true` only for a local, trusted relay. Every connected client receives every published envelope, so separate hosts remain the tenant-isolation boundary. |
 | 2026-12-08 | post-`1.0.0-preview.2` | Core dispatchers/broker are scoped; the in-process outbox dispatcher uses leases, backoff, and dead-lettering; EF outbox ghost rows move to dead letters; a post-commit participant failure no longer fails the request. | No source change for normal DI/handler code. If you constructed `OutboxDispatcher` or `TransactionBehavior` manually, the new constructor parameters are optional. Monitor the Critical `TransactionParticipantCommitFailed` log: a post-commit participant failure means the business write is durable but its staged effects may be missing. |
 | 2026-12-08 | post-`1.0.0-preview.2` | Saga transitions now persist outgoing commands, notifications, and schedules in `SagaEffects` in the same transaction as the state. The hosted effect pump retries them with backoff; follow-up failures no longer fail the event publisher. | New databases created with `EnsureCreated` need no action. For an existing database, add the `SagaEffects` table using the SQL in the `Jeninnet.CQRS.Sagas.EntityFrameworkCore` README. A custom `ISagaStore` keeps the historical immediate-dispatch behavior unless it also implements `ISagaEffectStore`. Tune `SagaOptions` effect settings as needed. |
-| 2026-12-08 | post-`1.0.0-preview.2` | Saga identity now includes `TenantId`: the saga, archive, timeline, effect, and admin queries are tenant-scoped, so tenants can share a correlation id. | New databases created with `EnsureCreated` need no action. For SQL Server/Azure SQL, run `Schema/saga-tenant-key-v1.sql`; existing rows receive the empty tenant. SQLite must recreate or rebuild the tables. Set `ITenantContext.BeginScope` before dispatching when tenancy is enabled. |
+| 2026-12-08 | post-`1.0.0-preview.2` | Saga identity now includes `TenantId`: the saga, archive, timeline, effect, and admin queries are tenant-scoped, so tenants can share a correlation id. | New databases created with `EnsureCreated` need no action. For SQL Server/Azure SQL, run `Schema/0001.upgrade.tenant-key.sql`; existing rows receive the empty tenant. SQLite must recreate or rebuild the tables. Set `ITenantContext.BeginScope` before dispatching when tenancy is enabled. |
 | 2026-12-08 | post-`1.0.0-preview.2` | File-system claim-check keys must be 64 lowercase hex characters; Azure Storage Queues records undecodable poison bodies as unresolved dead letters; Redis consumer groups start at `StreamBeginning`. | No key migration is required for keys written by the shipped content-addressed store (they are already SHA-256 hex). Custom stores that use arbitrary keys must keep them inside the root directory or switch to the shipped key policy. |
 
 
@@ -64,10 +64,10 @@ dead-letter replay, or scheduler fire keeps the producer trace. New databases ge
 `EnsureCreated`; existing databases need:
 
 ```sql
-ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(8192) NULL;
-ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(8192) NULL;
+ALTER TABLE DeferredCommands ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE DeadLetters ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE OutboxNotifications ADD TraceContext NVARCHAR(MAX) NULL;
+ALTER TABLE ScheduledMessages ADD TraceContext NVARCHAR(MAX) NULL;
 ```
 
 Rows written before the change have `NULL` and start a new trace on delivery. No application code
@@ -114,6 +114,15 @@ var store = new EfDeferredStore(
 
 The removed options type and parameter had no runtime effect. No other public API removal is
 recorded for this development line.
+
+## Durable EF schema versioning (CQRS-155)
+
+- Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).
+- `EnsureCreated` is for tests/samples only. Production hosts should run `IdempotencySchemaManager.MigrateAsync()` / `SagaSchemaManager.MigrateAsync()` during deployment, or explicitly opt into startup migration.
+- `AddCqrsEfDurabilitySchema(...)` / `AddCqrsEfSagaSchema(...)` enable opt-in startup validation (`ValidateSchemaOnStartup`) and optional startup migration (`AutoMigrateOnStartup`).
+- SQL Server/Azure SQL scripts live under each package `Schema/` folder (`0001.baseline.sql` plus versioned `*.upgrade.*.sql` scripts). Pre-versioned SQL Server/Azure SQL databases can be upgraded in place via `MigrateAsync()` (applies idempotent upgrade scripts and stamps the version) or by applying the package scripts manually before validation.
+- SQLite/local dev may use `EnsureCreated` for fresh test/sample databases and then stamp/migrate through the schema manager; SQLite cannot perform in-place primary-key rebuilds required by some historical saga upgrades.
+- Versioned migration supports SQL Server/Azure SQL and SQLite. Other relational providers must apply the SQL Server scripts manually or use `EnsureCreated` for development; `MigrateAsync()` throws `NotSupportedException` for them instead of guessing.
 
 ## Compatibility suppressions
 

@@ -104,6 +104,31 @@ public static class ServiceCollectionExtensions {
     }
 
     /// <summary>
+    /// Registers schema management for the saga EF database and optionally validates or migrates
+    /// the schema at host startup.
+    /// </summary>
+    /// <remarks>
+    /// <c>EnsureCreated</c> is for tests/samples. Production hosts should run
+    /// <see cref="SagaSchemaManager.MigrateAsync"/> during deployment, or enable
+    /// <see cref="DurabilitySchemaOptions.AutoMigrateOnStartup"/> only when that operational model
+    /// is explicitly chosen.
+    /// </remarks>
+    public static IServiceCollection AddCqrsEfSagaSchema(
+        this IServiceCollection services,
+        Action<DurabilitySchemaOptions>? configure = null) {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<DurabilitySchemaOptions>();
+        if(configure is not null) {
+            services.Configure(configure);
+        }
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<SagaSchemaManager>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, DurabilitySchemaStartupHostedService>());
+        return services;
+    }
+
+    /// <summary>
     /// Replaces the in-memory routing-slip store with <see cref="EfRoutingSlipStore"/>. Register
     /// definitions with <c>AddRoutingSlip&lt;TArguments&gt;(...)</c>; this call can come before or
     /// after them because the durable store is the last registration.

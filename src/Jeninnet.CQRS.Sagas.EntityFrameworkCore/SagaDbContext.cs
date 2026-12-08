@@ -28,8 +28,17 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
     /// <summary>Gets the durable outbound saga effects.</summary>
     public DbSet<SagaEffectRecord> SagaEffects => Set<SagaEffectRecord>();
 
+    /// <summary>Gets the schema version rows used by the startup schema check.</summary>
+    public DbSet<SchemaVersionRecord> SchemaVersions => Set<SchemaVersionRecord>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<SchemaVersionRecord>(static entity => {
+            entity.ToTable(DurabilitySchema.TableName);
+            entity.HasKey(static record => record.Component);
+            entity.Property(static record => record.Component).HasMaxLength(256);
+        });
+
         modelBuilder.Entity<SagaRecordEntity>(static entity => {
             entity.HasKey(static record => new { record.TenantId, record.StateType, record.SagaId });
             entity.Property(static record => record.TenantId).HasMaxLength(128);
@@ -52,6 +61,7 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.Property(static record => record.ResultType).HasMaxLength(1024);
             entity.Property(static record => record.LastErrorType).HasMaxLength(1024);
             entity.Property(static record => record.LastErrorMessage).HasMaxLength(2048);
+            entity.Property(static record => record.LeaseOwner).HasMaxLength(256);
             entity.Property(static record => record.Payload).IsRequired();
             entity.HasIndex(static record => new { record.NextAttemptUtc, record.LeaseExpiresAtUtc });
             entity.HasIndex(static record => record.Key).IsUnique();

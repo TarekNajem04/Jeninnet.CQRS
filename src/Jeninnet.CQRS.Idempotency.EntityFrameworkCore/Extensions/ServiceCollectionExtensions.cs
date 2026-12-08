@@ -381,6 +381,31 @@ public static class ServiceCollectionExtensions {
         return services;
     }
 
+    /// <summary>
+    /// Registers schema management for the EF durability database and optionally validates or
+    /// migrates the schema at host startup.
+    /// </summary>
+    /// <remarks>
+    /// <c>EnsureCreated</c> is for tests/samples. Production hosts should run
+    /// <see cref="IdempotencySchemaManager.MigrateAsync"/> during deployment, or enable
+    /// <see cref="DurabilitySchemaOptions.AutoMigrateOnStartup"/> only when that operational model
+    /// is explicitly chosen.
+    /// </remarks>
+    public static IServiceCollection AddCqrsEfDurabilitySchema(
+        this IServiceCollection services,
+        Action<DurabilitySchemaOptions>? configure = null) {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<DurabilitySchemaOptions>();
+        if(configure is not null) {
+            services.Configure(configure);
+        }
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IdempotencySchemaManager>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Hosting.IHostedService, DurabilitySchemaStartupHostedService>());
+        return services;
+    }
+
     private static void AddMessagingSupport(IServiceCollection services) {
         services.AddCqrsMessageSerialization();
         services.AddCqrsMessageUpgrading();

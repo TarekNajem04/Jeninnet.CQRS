@@ -59,9 +59,18 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
     /// <summary>Gets the archived completed outbox rows.</summary>
     public DbSet<OutboxArchiveRecord> OutboxArchive => Set<OutboxArchiveRecord>();
 
+    /// <summary>Gets the schema version rows used by the startup schema check.</summary>
+    public DbSet<SchemaVersionRecord> SchemaVersions => Set<SchemaVersionRecord>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.Entity<SchemaVersionRecord>(static entity => {
+            entity.ToTable(DurabilitySchema.TableName);
+            entity.HasKey(static record => record.Component);
+            entity.Property(static record => record.Component).HasMaxLength(256);
+        });
 
         modelBuilder.Entity<IdempotencyRecord>(static entity => {
             entity.HasKey(static record => new { record.TenantId, record.Key });
@@ -81,6 +90,8 @@ public class IdempotencyDbContext(DbContextOptions<IdempotencyDbContext> options
             entity.Property(static record => record.Key).HasMaxLength(256);
             entity.Property(static record => record.CommandType).HasMaxLength(1024);
             entity.Property(static record => record.ClaimCheckKey).HasMaxLength(256);
+            // SQL Server caps nvarchar at 4000 characters and maps larger limits to nvarchar(max);
+            // the 8192-character cap still applies on other providers and in the transport contract.
             entity.Property(static record => record.TraceContext).HasMaxLength(8192);
             entity.Property(static record => record.RecurringKey).HasMaxLength(256);
             entity.Property(static record => record.CronExpression).HasMaxLength(128);

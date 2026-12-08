@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <Description>Durable Entity Framework Core idempotency store for the Jeninnet CQRS pipeline.</Description>
@@ -9,10 +9,16 @@
         <!-- Microsoft.Extensions.* ships in the net11.0 framework (NU1510);
              only EntityFrameworkCore needs an explicit reference. -->
         <PackageReference Include="Microsoft.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Jeninnet.CQRS.Idempotency\Jeninnet.CQRS.Idempotency.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Schema\*.sql" />
+        <None Include="Schema\*.sql" Pack="true" PackagePath="content\Schema" />
     </ItemGroup>
 
 </Project>

@@ -35,6 +35,7 @@ global using Jeninnet.CQRS.Scheduling;
 global using Jeninnet.CQRS.Serialization;
 global using Jeninnet.CQRS.Tenancy;
 global using Jeninnet.CQRS.Tenancy.Extensions;
+global using Jeninnet.CQRS.Testing.Schema;
 global using Jeninnet.CQRS.Transports;
 global using Jeninnet.CQRS.Versioning;
 global using Microsoft.EntityFrameworkCore;
