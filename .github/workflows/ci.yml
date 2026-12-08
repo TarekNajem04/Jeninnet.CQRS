@@ -174,6 +174,31 @@ jobs:
         shell: pwsh
         run: ./scripts/maintenance/check-analyzer-packages.ps1 -OutputPath artifacts/analyzer-packages
 
+  tfm-matrix:
+
+    name: TFM Matrix
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET SDK (global.json)
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore Jeninnet.CQRS.slnx
+
+      - name: Check resolved target frameworks
+        shell: pwsh
+        run: ./scripts/maintenance/check-tfm-matrix.ps1
+
   parity:
 
     name: Parity Checker
@@ -226,7 +251,7 @@ jobs:
         run: dotnet restore Jeninnet.CQRS.slnx
 
       - name: Build
-        run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore
+        run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test
         run: >
@@ -377,7 +402,7 @@ jobs:
         run: dotnet restore Jeninnet.CQRS.slnx
 
       - name: Build
-        run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore
+        run: dotnet build Jeninnet.CQRS.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test with coverage
         run: >

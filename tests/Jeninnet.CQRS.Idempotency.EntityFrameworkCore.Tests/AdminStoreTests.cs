@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using System.Security.Cryptography;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Tests;
 
 [TestClass]

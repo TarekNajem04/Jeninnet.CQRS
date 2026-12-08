@@ -6,11 +6,14 @@
 //
 global using System.Diagnostics;
 global using System.Diagnostics.Metrics;
+global using System.Globalization;
 global using System.Runtime.CompilerServices;
+global using System.Text;
 global using System.Text.Json;
 global using System.Threading.RateLimiting;
 global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
+global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Batch;
 global using Jeninnet.CQRS.Behaviors;
 global using Jeninnet.CQRS.Caching;

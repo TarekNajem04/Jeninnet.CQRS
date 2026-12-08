@@ -205,7 +205,25 @@ public sealed class FileSystemClaimCheckStore : IClaimCheckStore, IClaimCheckSto
         return Task.FromResult(deleted);
     }
 
-    private string GetPath(string key) => Path.Combine(RootPath, key + FileExtension);
+    private string GetPath(string key) {
+        // Claim keys are SHA-256 hex. Rejecting anything else keeps a key taken from message
+        // metadata from escaping RootPath through directory separators or a rooted path.
+        if(key.Length != 64 || !IsLowerHex(key)) {
+            throw new ArgumentException("Claim-check keys must be 64 lowercase hexadecimal characters.", nameof(key));
+        }
+
+        return Path.Combine(RootPath, key + FileExtension);
+    }
+
+    private static bool IsLowerHex(string value) {
+        foreach(var character in value) {
+            if(!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static async Task<bool> ReadExactlyAsync(Stream stream, byte[] buffer, CancellationToken cancellationToken) {
         var offset = 0;

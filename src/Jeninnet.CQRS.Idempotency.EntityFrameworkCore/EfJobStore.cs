@@ -263,8 +263,8 @@ public sealed class EfJobStore(
 
             entity.Status = (int)status;
             entity.Progress = progress < 0 ? 0 : progress > 100 ? 100 : progress;
-            entity.LastErrorType = error is null ? null : ErrorTypeOf(error);
-            entity.LastErrorMessage = error?.Message;
+            entity.LastErrorType = error is null ? null : EfText.Truncate(ErrorTypeOf(error), EfText.ErrorTypeLength);
+            entity.LastErrorMessage = EfText.Truncate(error?.Message, EfText.ErrorMessageLength);
             entity.CompletedAtUtc = now;
             entity.UpdatedAtUtc = now;
             entity.LeaseOwner = null;
@@ -307,8 +307,8 @@ public sealed class EfJobStore(
 
             entity.Status = (int)JobStatus.Queued;
             entity.NextAttemptUtc = nextAttemptUtc;
-            entity.LastErrorType = ErrorTypeOf(error);
-            entity.LastErrorMessage = error.Message;
+            entity.LastErrorType = EfText.Truncate(ErrorTypeOf(error), EfText.ErrorTypeLength);
+            entity.LastErrorMessage = EfText.Truncate(error.Message, EfText.ErrorMessageLength);
             entity.LeaseOwner = null;
             entity.LeaseExpiresAtUtc = null;
             entity.UpdatedAtUtc = _clock.GetUtcNow();

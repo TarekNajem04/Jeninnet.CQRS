@@ -207,6 +207,42 @@ public class EfOutboxStoreTests {
     }
 
     [TestMethod]
+    public async Task UnreadableOutboxRow_IsMovedToDeadLetters_NotDeletedAsync() {
+        // Arrange: a row written by a newer binary whose notification type is not in this build.
+        var file = NewDbFile();
+        await using var host = BuildHost(file, []);
+        var now = DateTimeOffset.UtcNow;
+
+        using(var scope = host.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>().CreateDbContext();
+            db.OutboxNotifications.Add(new OutboxRecord {
+                TenantId = string.Empty,
+                Key = "ghost-row",
+                NotificationType = "Missing.Notifications.Removed, Missing.Assembly",
+                Payload = string.Empty,
+                StagedAtUtc = now,
+                Version = 0,
+            });
+            db.SaveChanges();
+        }
+
+        var store = host.GetRequiredService<IOutboxStore>();
+
+        // Act: the read path classifies the row as a ghost.
+        var listed = await store.ListAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert: no silent loss; the row is gone from the outbox and inspectable as a dead letter.
+        MSTestAssertions.That(() => listed.Should().BeEmpty());
+        using(var scope = host.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>().CreateDbContext();
+            MSTestAssertions.That(() => db.OutboxNotifications.Count().Should().Be(0));
+            var deadLetter = db.DeadLetters.Single();
+            MSTestAssertions.That(() => deadLetter.CommandType.Should().Contain("Missing.Notifications.Removed"));
+            MSTestAssertions.That(() => deadLetter.LastErrorMessage.Should().Contain("could not be rebuilt"));
+        }
+    }
+
+    [TestMethod]
     public async Task Dispatcher_SecondPass_FindsNothingAsync() {
         // Arrange
         await using var provider = BuildHost(NewDbFile(), []);

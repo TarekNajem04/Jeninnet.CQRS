@@ -72,19 +72,23 @@ public static partial class ServiceCollectionExtensions {
 
         Guard.NotNull(services);
         Guard.NotNull(options);
+        Guard.NotNull(assemblies);
 
-        assemblies = assemblies.Where(static x => x.GetName().Name != typeof(ServiceCollectionExtensions).Assembly.GetName().Name);
+        var scanAssemblies = assemblies
+            .Where(static assembly => assembly.GetName().Name != typeof(ServiceCollectionExtensions).Assembly.GetName().Name)
+            .ToArray();
 
-        if(!assemblies.Any()) {
-            assemblies = [Assembly.GetCallingAssembly()];
+        if(scanAssemblies.Length == 0) {
+            scanAssemblies = [Assembly.GetCallingAssembly()];
         }
 
         // 1. Register the mediator itself
         AddCoreDispatchers(services);
 
         // 2. Scan this assembly for handlers & behaviors
-        var types = assemblies.SelectMany(static asmp => asmp.GetTypes())
-                               .Where(static type => type.IsClass && !type.IsAbstract);
+        var types = scanAssemblies.SelectMany(GetLoadableTypes)
+                                  .Where(static type => type.IsClass && !type.IsAbstract)
+                                  .ToArray();
 
         // 3. Register all ICommandHandler
         RegisterOpenGeneric(services, typeof(ICommandHandler<,>), types);
@@ -106,17 +110,14 @@ public static partial class ServiceCollectionExtensions {
         // Register any custom behaviors found during reflection scan
         var customBehaviors = types.Where(
             type =>
-            type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IPipelineBehavior<,>)) &&
-            !type.Name.Contains("LoggingBehavior") &&
-            !type.Name.Contains("ErrorHandlingBehavior") &&
-            !type.Name.Contains("MetricsBehavior") &&
-            !type.Name.Contains("TransactionBehavior") &&
-            !type.Name.Contains("ValidationBehavior")
+            type.GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IPipelineBehavior<,>)) &&
+            !IsBuiltInBehavior(type) &&
+            !IsValidationBehavior(type)
         );
 
         foreach(var behavior in customBehaviors) {
             if(behavior.IsGenericTypeDefinition) {
-                services.AddTransient(typeof(IPipelineBehavior<,>), behavior);
+                services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(IPipelineBehavior<,>), behavior));
 
                 continue;
             }
@@ -125,7 +126,7 @@ public static partial class ServiceCollectionExtensions {
             // an open generic service; register its concrete pipeline contract instead.
             foreach(var contract in behavior.GetInterfaces().Where(static type =>
                 type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IPipelineBehavior<,>))) {
-                services.AddTransient(contract, behavior);
+                services.TryAddEnumerable(ServiceDescriptor.Transient(contract, behavior));
             }
         }
 
@@ -154,7 +155,9 @@ public static partial class ServiceCollectionExtensions {
     public static IServiceCollection AddCqrsErrorHandlingBehavior(this IServiceCollection services) {
         Guard.NotNull(services);
 
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ErrorHandlingBehavior<,>));
+        services.TryAddEnumerable(ServiceDescriptor.Transient(
+            typeof(IPipelineBehavior<,>),
+            typeof(ErrorHandlingBehavior<,>)));
 
         return services;
     }
@@ -170,7 +173,9 @@ public static partial class ServiceCollectionExtensions {
     public static IServiceCollection AddCqrsMetricsBehavior(this IServiceCollection services) {
         Guard.NotNull(services);
 
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(MetricsBehavior<,>));
+        services.TryAddEnumerable(ServiceDescriptor.Transient(
+            typeof(IPipelineBehavior<,>),
+            typeof(MetricsBehavior<,>)));
 
         return services;
     }
@@ -370,9 +375,12 @@ public static partial class ServiceCollectionExtensions {
     /// queues notifications and command sends; the participant hook stages and delivers them only
     /// after commit, and a rollback discards them. Outside a transaction they are staged and
     /// delivered immediately. Delivery is at-least-once: a failure or a crash after staging leaves
-    /// the entry for <see cref="OutboxDispatcher"/>, so consumers must be idempotent. Replace the
-    /// store with the EF Core implementation for restart safety. Command rows honor
-    /// <see cref="IOutboxDelivery.DeliveryMode"/>; notifications keep publish semantics.
+    /// the entry for <see cref="OutboxDispatcher"/>, which leases rows, backs off exponentially, and
+    /// moves a poison row to <see cref="IDeadLetterStore"/> at
+    /// <see cref="OutboxRelayOptions.MaxAttempts"/> when a dead-letter store is registered; so
+    /// consumers must be idempotent. Replace the store with the EF Core implementation for restart
+    /// safety. Command rows honor <see cref="IOutboxDelivery.DeliveryMode"/>; notifications keep
+    /// publish semantics.
     /// </remarks>
     /// <param name="services">The <see cref="IServiceCollection"/> to add to.</param>
     /// <param name="configure">Optional configuration of <see cref="NotificationOutboxOptions"/>.</param>
@@ -466,7 +474,9 @@ public static partial class ServiceCollectionExtensions {
         Guard.NotNull(services);
 
         services.TryAddTransient<Behaviors.ITransactionScope, Behaviors.NullTransactionScope>();
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Behaviors.TransactionBehavior<,>));
+        services.TryAddEnumerable(ServiceDescriptor.Transient(
+            typeof(IPipelineBehavior<,>),
+            typeof(Behaviors.TransactionBehavior<,>)));
 
         return services;
     }
@@ -503,9 +513,12 @@ public static partial class ServiceCollectionExtensions {
     /// <summary>Registers the broker and the command/query dispatchers exactly once.</summary>
     /// <param name="services">The service collection.</param>
     private static void AddCoreDispatchers(IServiceCollection services) {
-        services.AddSingleton<ICqrsBroker, CqrsBroker>();
-        services.AddSingleton<ICommandDispatcher, CommandDispatcher>();
-        services.AddSingleton<IQueryDispatcher, QueryDispatcher>();
+        // Dispatchers resolve handlers, behaviors, and processors from their provider. They must
+        // live in the same scope as those dependencies; a singleton would capture scoped state
+        // from the root provider.
+        services.TryAddScoped<ICqrsBroker, CqrsBroker>();
+        services.TryAddScoped<ICommandDispatcher, CommandDispatcher>();
+        services.TryAddScoped<IQueryDispatcher, QueryDispatcher>();
     }
 
     /// <summary>Registers the built-in pipeline behaviors enabled in <paramref name="options"/>.</summary>
@@ -513,15 +526,21 @@ public static partial class ServiceCollectionExtensions {
     /// <param name="options">The CQRS options.</param>
     private static void AddPipelineBehaviors(IServiceCollection services, CqrsOptions options) {
         if(options.PipelineBehaviors.EnableLogging) {
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
+            services.TryAddEnumerable(ServiceDescriptor.Transient(
+                typeof(IPipelineBehavior<,>),
+                typeof(LoggingBehavior<,>)));
         }
 
         if(options.PipelineBehaviors.EnableErrorHandling) {
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ErrorHandlingBehavior<,>));
+            services.TryAddEnumerable(ServiceDescriptor.Transient(
+                typeof(IPipelineBehavior<,>),
+                typeof(ErrorHandlingBehavior<,>)));
         }
 
         if(options.PipelineBehaviors.EnableMetrics) {
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(MetricsBehavior<,>));
+            services.TryAddEnumerable(ServiceDescriptor.Transient(
+                typeof(IPipelineBehavior<,>),
+                typeof(MetricsBehavior<,>)));
         }
 
         if(options.PipelineBehaviors.EnableTransaction) {
@@ -551,8 +570,35 @@ public static partial class ServiceCollectionExtensions {
                     continue;
                 }
 
-                services.AddTransient(iface, implType);
+                services.TryAddEnumerable(ServiceDescriptor.Transient(iface, implType));
             }
         }
     }
+
+    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly) {
+        try {
+            return assembly.GetTypes();
+        }
+        catch(ReflectionTypeLoadException exception) {
+            return exception.Types
+                .Where(static type => type is not null)
+                .Select(static type => type!);
+        }
+    }
+
+    private static bool IsBuiltInBehavior(Type type) {
+        if(!type.IsGenericType) {
+            return false;
+        }
+
+        var definition = type.GetGenericTypeDefinition();
+
+        return definition == typeof(LoggingBehavior<,>)
+            || definition == typeof(ErrorHandlingBehavior<,>)
+            || definition == typeof(MetricsBehavior<,>)
+            || definition == typeof(TransactionBehavior<,>);
+    }
+
+    private static bool IsValidationBehavior(Type type) =>
+        string.Equals(type.Name, "ValidationBehavior`2", StringComparison.Ordinal);
 }

@@ -4,15 +4,7 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Data.Common;
 #pragma warning disable SYSLIB1045 // GeneratedRegex is unavailable on netstandard2.0.
-using System.Text.RegularExpressions;
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transport.Sql;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Options;
 
 namespace Jeninnet.CQRS.Transport.SqlServer;
 

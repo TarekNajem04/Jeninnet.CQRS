@@ -9,8 +9,8 @@ param(
     [string]$Version,
 
     [string]$PackagesDirectory = "artifacts/packages",
-    [int]$ExpectedPackageCount = 36,
-    [int]$ExpectedSymbolCount = 0
+    [int]$ExpectedPackageCount = 41,
+    [int]$ExpectedSymbolCount = 39
 )
 
 $ErrorActionPreference = "Stop"

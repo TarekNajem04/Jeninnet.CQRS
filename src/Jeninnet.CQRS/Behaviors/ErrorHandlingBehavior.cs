@@ -10,6 +10,9 @@ namespace Jeninnet.CQRS.Behaviors;
 /// Catches exceptions from downstream, logs them, then rethrows or wraps.
 /// </summary>
 public sealed class ErrorHandlingBehavior<TRequest, TResponse>(ILogger<ErrorHandlingBehavior<TRequest, TResponse>> logger) : IOrderedPipelineBehavior<TRequest, TResponse> {
+    private static readonly Action<ILogger, string, Exception?> _failed =
+        LoggerMessage.Define<string>(LogLevel.Error, new EventId(0, "ErrorHandling"), "Error handling {Request}");
+
     private readonly ILogger<ErrorHandlingBehavior<TRequest, TResponse>> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <inheritdoc />
@@ -20,8 +23,11 @@ public sealed class ErrorHandlingBehavior<TRequest, TResponse>(ILogger<ErrorHand
         try {
             return await next(request, cancellationToken).ConfigureAwait(false);
         }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
         catch(Exception ex) {
-            LoggerMessage.Define<string>(LogLevel.Error, new EventId(0, "ErrorHandling"), "Error handling {Request}")(_logger, typeof(TRequest).Name, ex);
+            _failed(_logger, typeof(TRequest).Name, ex);
             throw;
         }
     }

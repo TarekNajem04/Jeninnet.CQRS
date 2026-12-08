@@ -28,8 +28,9 @@ services.AddSingleton<IDeferredStore>(provider => new FileDeferredStore(
     provider.GetRequiredService<IMessageSerializer>(),
     provider.GetRequiredService<IDeferredEnvelopeFactory>()));
 await using var provider = services.BuildServiceProvider();
+using var scope = provider.CreateScope();
 
-var broker = provider.GetRequiredService<ICqrsBroker>();
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 if(mode is "stage") {
     var dispatcher = provider.GetRequiredService<IDeferredDispatcher>();

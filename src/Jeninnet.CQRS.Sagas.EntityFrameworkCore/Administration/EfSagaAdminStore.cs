@@ -42,9 +42,10 @@ public sealed class EfSagaAdminStore(
         ArgumentNullException.ThrowIfNull(sagaId);
 
         await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var resolved = _services.GetService<ISagaAdminCatalog>()?.ResolveStateType(stateType) ?? stateType;
         var row = await db.Sagas
             .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.StateType == stateType && row.SagaId == sagaId, cancellationToken)
+            .FirstOrDefaultAsync(row => row.StateType == resolved && row.SagaId == sagaId, cancellationToken)
             .ConfigureAwait(false);
 
         return row is null

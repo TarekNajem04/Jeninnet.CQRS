@@ -16,9 +16,10 @@ builder.Services.AddCqrs()
        ;
 
 using var host = builder.Build();
+using var scope = host.Services.CreateScope();
 
-// 3. Get the Broker (The entry point to the system)
-var broker = host.Services.GetRequiredService<ICqrsBroker>();
+// 3. Get the Broker (The entry point to the system) from the request scope.
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 System.Console.WriteLine("=== Jeninnet CQRS Sample Console ===\n");
 

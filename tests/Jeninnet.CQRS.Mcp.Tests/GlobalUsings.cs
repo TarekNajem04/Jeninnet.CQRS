@@ -5,6 +5,7 @@
 // Licensed under the MIT License.
 //
 global using System.IO.Pipelines;
+global using System.Reflection;
 global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
 global using Jeninnet.CQRS.Administration;

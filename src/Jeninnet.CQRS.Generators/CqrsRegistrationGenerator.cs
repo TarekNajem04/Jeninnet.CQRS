@@ -77,7 +77,7 @@ public sealed class CqrsRegistrationGenerator : IIncrementalGenerator {
             foreach(var iface in typeSymbol.AllInterfaces.Where(iface => interfacesToMatch.Any(name => iface.Name == name))) {
                 var serviceType = iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 var implType = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                registrations.Add($"            services.AddTransient(typeof({serviceType}), typeof({implType}));");
+                registrations.Add($"            services.TryAddEnumerable(ServiceDescriptor.Transient(typeof({serviceType}), typeof({implType})));");
 
                 if(iface.Name is "ICommandHandler" or "IQueryHandler" or "INotificationHandler" && iface.TypeArguments.Length > 0) {
                     explicitMessages.Add(iface.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
@@ -104,8 +104,8 @@ public sealed class CqrsRegistrationGenerator : IIncrementalGenerator {
 
                 var adapterName = $"__CqrsConventionAdapter_{index++}";
                 adapters.Add(BuildAdapter(adapterName, typeSymbol, method, descriptor));
-                conventionRegistrations.Add($"            services.AddTransient(typeof({typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}), typeof({typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}));");
-                conventionRegistrations.Add($"            services.AddTransient(typeof({descriptor.ServiceType}), typeof({adapterName}));");
+                conventionRegistrations.Add($"            services.TryAddTransient(typeof({typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}), typeof({typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}));");
+                conventionRegistrations.Add($"            services.TryAddEnumerable(ServiceDescriptor.Transient(typeof({descriptor.ServiceType}), typeof({adapterName})));");
 
                 // A second convention method for the same message is ignored (explicit, deterministic).
                 explicitMessages.Add(descriptor.MessageType);
@@ -151,10 +151,11 @@ public sealed class CqrsRegistrationGenerator : IIncrementalGenerator {
             public static IServiceCollection AddCqrs(this IServiceCollection services) {
                 ArgumentNullException.ThrowIfNull(services);
 
-                // 1. Register the mediator and dispatchers (The Plumbing)
-                services.AddSingleton<ICqrsBroker, CqrsBroker>();
-                services.AddSingleton<ICommandDispatcher, CommandDispatcher>();
-                services.AddSingleton<IQueryDispatcher, QueryDispatcher>();
+                // 1. Register the mediator and dispatchers (The Plumbing). They are scoped:
+                // handlers and pipeline behaviors resolve from the same request scope.
+                services.TryAddScoped<ICqrsBroker, CqrsBroker>();
+                services.TryAddScoped<ICommandDispatcher, CommandDispatcher>();
+                services.TryAddScoped<IQueryDispatcher, QueryDispatcher>();
 
                 // 2. Register Discovered Handlers (The Discovery - Generated)
                 // This replaces the runtime Assembly scanning logic

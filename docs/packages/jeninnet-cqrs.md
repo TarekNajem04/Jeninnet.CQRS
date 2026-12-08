@@ -55,7 +55,8 @@ using Microsoft.Extensions.DependencyInjection;
 var services = new ServiceCollection();
 services.AddCqrs(); // source-generated registration
 using var provider = services.BuildServiceProvider();
-var broker = provider.GetRequiredService<ICqrsBroker>();
+using var scope = provider.CreateScope();
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 var id = await broker.DispatchAsync<AddProductCommand, int>(new("Gaming Laptop", 1500m));
 var product = await broker.DispatchAsync<GetProductQuery, Product>(new(id));

@@ -35,8 +35,9 @@ headers, payload bytes, message version, and delivery mode are mapped to a gener
 contract, so the serializer and CQRS pipeline stay broker-neutral.
 
 ```csharp
-// Server host
+// Server host (authorized by default)
 builder.Services.AddCqrsGrpcServer();
+builder.Services.AddAuthorization();
 ...
 app.MapCqrsGrpc();
 
@@ -50,6 +51,10 @@ builder.Services.AddCqrsGrpcClient(options => {
 ```
 
 ### Topology and semantics
+
+`MapCqrsGrpc` requires authorization by default; pass `allowAnonymous: true` only for a local,
+trusted relay. Every subscriber receives every published envelope for its key, so run separate
+services when tenants must not share a relay.
 
 - `Send` is point-to-point: the server writes to one connected subscriber for the message type and
   subject. It fails with `FailedPrecondition` when no subscriber is connected.

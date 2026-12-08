@@ -20,6 +20,7 @@
         <LangVersion>15.0</LangVersion>
         <!--<OutputPath>$(SolutionDir)output</OutputPath>-->
 
+        <!-- CI builds Release with -warnaserror; local builds keep warnings visible. -->
         <!--<TreatWarningsAsErrors>true</TreatWarningsAsErrors>-->
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
@@ -29,7 +30,6 @@
 			CS1701 && CS1702: Assuming assembly reference "Assembly Name #1" matches "Assembly Name #2", you may need to supply runtime policy
 			CA1016: Mark assemblies with AssemblyVersionAttribute
             CA2012: Use ValueTasks correctly
-            CA1591: Missing XML comment for publicly visible type or member
 		-->
         <!--
             1591,1701,1702,1016,2012: as before.

@@ -45,6 +45,7 @@ public sealed class CommandOutboxTests {
         MSTestAssertions.That(() => store.ListAsync(TestContext!.CancellationToken).GetAwaiter().GetResult().Should().HaveCount(1));
 
         transport.Fail = false;
+        ((ManualClock)provider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromSeconds(1));
         var dispatcher = provider.GetServices<IHostedService>().OfType<OutboxDispatcher>().Single();
         var delivered = await dispatcher.DispatchPendingAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
@@ -182,6 +183,7 @@ public sealed class CommandOutboxTests {
         var transport = new RecordingTransport(log);
         var services = new ServiceCollection();
         services.AddSingleton(log);
+        services.AddSingleton<TimeProvider>(new ManualClock());
         services.AddSingleton<IMessageTransport>(transport);
         services.AddTransient<ICommandDispatcher, CommandDispatcher>();
         services.AddTransient<IQueryDispatcher, QueryDispatcher>();

@@ -62,7 +62,9 @@ await using(var scope = app.Services.CreateAsyncScope()) {
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
-app.MapCqrsSignalRHub("/cqrs");
+// The sample runs without an authentication scheme; production hosts must keep the default
+// authorized mapping and configure authentication instead of opting out.
+app.MapCqrsSignalRHub("/cqrs", allowAnonymous: true);
 app.MapHealthChecks("/healthz");
 
 await app.RunAsync();

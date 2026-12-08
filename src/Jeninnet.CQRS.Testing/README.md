@@ -4,7 +4,8 @@ Test kit for the Jeninnet CQRS pipeline: a recording broker plus specification-s
 assertions on top of `Jeninnet.Assertions`.
 
 ```csharp
-var broker = new TestCqrsBroker(provider.GetRequiredService<ICqrsBroker>());
+using var scope = provider.CreateScope();
+var broker = new TestCqrsBroker(scope.ServiceProvider.GetRequiredService<ICqrsBroker>());
 
 await broker.DispatchAsync(new CreateOrder("O-1"), TestContext.CancellationToken);
 

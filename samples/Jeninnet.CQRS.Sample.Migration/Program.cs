@@ -26,9 +26,10 @@ var transport = host.Services.GetRequiredService<IMessageTransport>();
 await transport.StartAsync().ConfigureAwait(false);
 
 try {
-    var broker = host.Services.GetRequiredService<ICqrsBroker>();
-    var log = host.Services.GetRequiredService<MigrationLog>();
-    var publisher = host.Services.GetRequiredService<OrderEventPublisher>();
+    using var scope = host.Services.CreateScope();
+    var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
+    var log = scope.ServiceProvider.GetRequiredService<MigrationLog>();
+    var publisher = scope.ServiceProvider.GetRequiredService<OrderEventPublisher>();
 
     var orderId = await broker.DispatchAsync<PlaceOrder, string>(new PlaceOrder("order-1")).ConfigureAwait(false);
     await broker.PublishAsync(new PaymentTaken(orderId, "payment-1")).ConfigureAwait(false);

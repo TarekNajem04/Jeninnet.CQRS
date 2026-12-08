@@ -17,6 +17,14 @@ namespace Jeninnet.CQRS.Behaviors;
 /// <typeparam name="TResponse">The type of the response returned after handling the request.</typeparam>
 /// <param name="logger"> </param>
 public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger) : IOrderedPipelineBehavior<TRequest, TResponse> {
+    private static readonly Action<ILogger, string, Exception?> _handling =
+        LoggerMessage.Define<string>(LogLevel.Information, new EventId(0, "HandlingRequest"), "Handling {Request}");
+
+    private static readonly Action<ILogger, string, Exception?> _handled =
+        LoggerMessage.Define<string>(LogLevel.Information, new EventId(1, "HandledRequest"), "Handled {Request}");
+
+    private readonly ILogger<LoggingBehavior<TRequest, TResponse>> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
     /// <inheritdoc />
     int IOrderedPipelineBehavior<TRequest, TResponse>.Order => PipelineOrder.LOGGING;
 
@@ -27,19 +35,11 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
             CancellationToken, Task<TResponse>> next,
         CancellationToken cancellationToken
     ) {
-        LoggerMessage.Define<string>(
-            LogLevel.Information,
-            new EventId(0, "HandlingRequest"),
-            "Handling {Request}"
-        )(logger, typeof(TRequest).Name, null);
+        _handling(_logger, typeof(TRequest).Name, null);
 
-        var response = await next(request, cancellationToken);
+        var response = await next(request, cancellationToken).ConfigureAwait(false);
 
-        LoggerMessage.Define<string>(
-            LogLevel.Information,
-            new EventId(1, "HandledRequest"),
-            "Handled {Request}"
-        )(logger, typeof(TRequest).Name, null);
+        _handled(_logger, typeof(TRequest).Name, null);
 
         return response;
     }

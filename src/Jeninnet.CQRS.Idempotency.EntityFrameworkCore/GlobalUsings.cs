@@ -13,6 +13,7 @@ global using Jeninnet.CQRS.DeadLetters;
 global using Jeninnet.CQRS.DeferredDelivery;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Idempotency;
+global using Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 global using Jeninnet.CQRS.Inbox;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Jobs;

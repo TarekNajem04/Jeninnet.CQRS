@@ -30,6 +30,11 @@ public sealed class SagaAdminStoreTests {
             MSTestAssertions.That(() => details.Should().NotBeNull());
             MSTestAssertions.That(() => details!.Payload.Should().Contain("AwaitingPayment"));
 
+            // The documented CLI form uses the simple state name; the store resolves it through
+            // ISagaAdminCatalog before querying the assembly-qualified row key.
+            var bySimpleName = await admin.GetAsync(nameof(OrderSagaState), "order-admin", TestContext.CancellationToken).ConfigureAwait(false);
+            MSTestAssertions.That(() => bySimpleName.Should().NotBeNull());
+
             var marked = await admin.MarkTerminalAsync("tester", stateType, "order-admin", TestContext.CancellationToken).ConfigureAwait(false);
             MSTestAssertions.That(() => marked.Success.Should().BeTrue());
 

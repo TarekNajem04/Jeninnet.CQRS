@@ -4,7 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Globalization;
 
 namespace Jeninnet.CQRS.Tests;
 

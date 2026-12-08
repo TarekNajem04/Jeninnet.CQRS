@@ -16,9 +16,11 @@ public class OutboxTests {
     private static (ICqrsBroker Broker, IOutboxStore Store, List<string> Log, NotificationSwitch Switch, IServiceProvider Provider) Build() {
         var log = new List<string>();
         var state = new NotificationSwitch();
+        var clock = new ManualClock();
         var services = new ServiceCollection();
         services.AddSingleton(log);
         services.AddSingleton(state);
+        services.AddSingleton<TimeProvider>(clock);
         services.AddTransient<ICommandDispatcher, CommandDispatcher>();
         services.AddTransient<IQueryDispatcher, QueryDispatcher>();
         services.AddTransient<ICqrsBroker, CqrsBroker>();
@@ -26,7 +28,13 @@ public class OutboxTests {
         services.AddTransient<INotificationHandler<OutboxTemplate>, RecordingNotificationHandler>();
         services.AddCqrsTransactionBehavior();
         services.AddTransient<ITransactionScope, RecordingTransactionScope>();
+        services.AddCqrsDeadLetters();
         services.AddCqrsNotificationOutbox();
+        services.Configure<OutboxRelayOptions>(static options => {
+            options.MaxAttempts = 2;
+            options.InitialRetryDelay = TimeSpan.FromSeconds(1);
+            options.MaxRetryDelay = TimeSpan.FromSeconds(1);
+        });
         var provider = services.BuildServiceProvider();
 
         return (provider.GetRequiredService<ICqrsBroker>(), provider.GetRequiredService<IOutboxStore>(), log, state, provider);
@@ -84,6 +92,7 @@ public class OutboxTests {
         MSTestAssertions.That(() => store.ListAsync(default).GetAwaiter().GetResult().Should().HaveCount(1));
 
         state.Fail = false;
+        ((ManualClock)provider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromSeconds(1));
         var dispatcher = provider.GetServices<IHostedService>().OfType<OutboxDispatcher>().Single();
         var delivered = await dispatcher.DispatchPendingAsync(default);
 
@@ -115,9 +124,10 @@ public class OutboxTests {
         var dispatcher = provider.GetServices<IHostedService>().OfType<OutboxDispatcher>().Single();
         state.Fail = true;
 
-        // Act: first pass fails, second succeeds, third finds nothing.
+        // Act: first pass fails, second succeeds after the backoff, third finds nothing.
         var first = await dispatcher.DispatchPendingAsync(default);
         state.Fail = false;
+        ((ManualClock)provider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromSeconds(1));
         var second = await dispatcher.DispatchPendingAsync(default);
         var third = await dispatcher.DispatchPendingAsync(default);
 
@@ -127,6 +137,32 @@ public class OutboxTests {
         MSTestAssertions.That(() => third.Should().Be(0));
         MSTestAssertions.That(() => log.Should().Equal(["fail:pending", "publish:pending"]));
         MSTestAssertions.That(() => store.ListAsync(default).GetAwaiter().GetResult().Should().BeEmpty());
+    }
+
+    [TestMethod]
+    public async Task Dispatcher_StopsRetryingPoison_AndDeadLettersItAsync() {
+        // Arrange: a permanently failing entry and a two-attempt threshold.
+        var (_, store, log, state, provider) = Build();
+        await store.StageAsync(
+            new OutboxNotification<OutboxTemplate>(new OutboxTemplate("poison"), TimeProvider.System.GetUtcNow()),
+            default);
+        var dispatcher = provider.GetServices<IHostedService>().OfType<OutboxDispatcher>().Single();
+        var clock = (ManualClock)provider.GetRequiredService<TimeProvider>();
+        state.Fail = true;
+
+        // Act: fail once, then exhaust the threshold on the second pass.
+        var first = await dispatcher.DispatchPendingAsync(default);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var second = await dispatcher.DispatchPendingAsync(default);
+        var deadLetters = await provider.GetRequiredService<IDeadLetterStore>().ListAsync(default);
+
+        // Assert: no endless retry, the row is out of the outbox, and the poison is inspectable.
+        MSTestAssertions.That(() => first.Should().Be(0));
+        MSTestAssertions.That(() => second.Should().Be(1));
+        MSTestAssertions.That(() => store.ListAsync(default).GetAwaiter().GetResult().Should().BeEmpty());
+        MSTestAssertions.That(() => deadLetters.Should().HaveCount(1));
+        MSTestAssertions.That(() => deadLetters[0].LastErrorMessage.Should().Be("publish failed"));
+        MSTestAssertions.That(() => log.Should().Equal(["fail:poison", "fail:poison"]));
     }
 
     private sealed class NotificationSwitch {
@@ -181,5 +217,13 @@ public class OutboxTests {
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class ManualClock : TimeProvider {
+        private DateTimeOffset _utcNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        internal void Advance(TimeSpan amount) => _utcNow += amount;
     }
 }

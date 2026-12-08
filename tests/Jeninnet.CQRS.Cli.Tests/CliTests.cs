@@ -29,6 +29,15 @@ public sealed class CliTests {
     }
 
     [TestMethod]
+    public void CommandLine_Confirm_And_DryRun_Are_Mutually_Exclusive_In_Any_Order() {
+        var dryFirst = Capture(() => CommandLine.Parse(["outbox", "purge", "--dry-run", "--confirm"]));
+        var confirmFirst = Capture(() => CommandLine.Parse(["outbox", "purge", "--confirm", "--dry-run"]));
+
+        MSTestAssertions.That(() => dryFirst.Should().BeOfType<CliUsageException>());
+        MSTestAssertions.That(() => confirmFirst.Should().BeOfType<CliUsageException>());
+    }
+
+    [TestMethod]
     public void Inspector_Discovers_Command_And_Notification_Handlers() {
         var inspection = AssemblyInspector.Inspect(typeof(CliTests).Assembly);
 

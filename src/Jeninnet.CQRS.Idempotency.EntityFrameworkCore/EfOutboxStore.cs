@@ -13,8 +13,9 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 /// </summary>
 /// <remarks>
 /// Messages are rebuilt with runtime type resolution, which is why this package is outside
-/// the NativeAOT story. Rows whose message type no longer resolves are removed on listing:
-/// they can never be delivered. Payloads above the claim-check threshold live in the
+/// the NativeAOT story. Rows whose message type no longer resolves are moved to dead letters
+/// on listing so a rolling deployment cannot silently lose a message written by a newer binary.
+/// Payloads above the claim-check threshold live in the
 /// claim-check table; inline rows written before claim-check stay readable. Relay leases use
 /// conditional <c>UPDATE</c> statements, so two workers on one database cannot both own a row.
 /// </remarks>
@@ -69,13 +70,13 @@ public sealed class EfOutboxStore(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var listed = new List<(string Key, IDeferredEnvelope Notification)>(records.Count);
-        var ghosts = new List<string>();
+        var ghosts = new List<OutboxRecord>();
 
         foreach(var record in records) {
             var notification = await RebuildAsync(record, cancellationToken).ConfigureAwait(false);
 
             if(notification is null) {
-                ghosts.Add(record.Key);
+                ghosts.Add(record);
                 continue;
             }
 
@@ -83,13 +84,7 @@ public sealed class EfOutboxStore(
         }
 
         if(ghosts.Count > 0) {
-            var ghostRecords = records.Where(record => ghosts.Contains(record.Key, StringComparer.Ordinal)).ToList();
-            db.OutboxNotifications.RemoveRange(ghostRecords);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            foreach(var record in ghostRecords) {
-                await _claimChecks.DeleteAsync(record.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
-            }
+            await MoveGhostsAsync(db, ghosts, cancellationToken).ConfigureAwait(false);
         }
 
         listed.Sort(static (left, right) => {
@@ -211,12 +206,7 @@ public sealed class EfOutboxStore(
         }
 
         if(ghosts.Count > 0) {
-            db.OutboxNotifications.RemoveRange(ghosts);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            foreach(var record in ghosts) {
-                await _claimChecks.DeleteAsync(record.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
-            }
+            await MoveGhostsAsync(db, ghosts, cancellationToken).ConfigureAwait(false);
         }
 
         return leases;
@@ -295,7 +285,7 @@ public sealed class EfOutboxStore(
             return false;
         }
 
-        var errorType = error.GetType().FullName ?? error.GetType().Name;
+        var errorType = EfText.Truncate(error.GetType().FullName ?? error.GetType().Name, EfText.ErrorTypeLength);
         var version = record.Version;
         var updated = await db.OutboxNotifications
             .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner && record.Version == version)
@@ -306,7 +296,7 @@ public sealed class EfOutboxStore(
                     .SetProperty(static record => record.Attempts, attempts)
                     .SetProperty(static record => record.NextAttemptUtc, nextAttemptUtc)
                     .SetProperty(static record => record.LastErrorType, errorType)
-                    .SetProperty(static record => record.LastErrorMessage, error.Message)
+                    .SetProperty(static record => record.LastErrorMessage, EfText.Truncate(error.Message, EfText.ErrorMessageLength))
                     .SetProperty(static record => record.Version, version + 1),
                 cancellationToken).ConfigureAwait(false);
 
@@ -340,6 +330,35 @@ public sealed class EfOutboxStore(
                 cancellationToken).ConfigureAwait(false);
 
         return updated > 0;
+    }
+
+    private async Task MoveGhostsAsync(IdempotencyDbContext db, List<OutboxRecord> ghosts, CancellationToken cancellationToken) {
+        // A row that cannot be rebuilt cannot be delivered, but deleting it would silently lose
+        // a message written by a newer binary during a rolling deployment. Move it to dead
+        // letters so an operator can inspect or replay it once the type is available again.
+        var now = _clock.GetUtcNow();
+
+        foreach(var record in ghosts) {
+            db.DeadLetters.Add(new DeadLetterRecord {
+                TenantId = record.TenantId,
+                Key = Guid.NewGuid().ToString("N"),
+                CommandType = EfText.Truncate(record.NotificationType, EfText.ErrorTypeLength)!,
+                Payload = record.Payload,
+                TraceContext = record.TraceContext,
+                ClaimCheckKey = record.ClaimCheckKey,
+                DueUtc = record.StagedAtUtc,
+                Attempts = record.Attempts,
+                LastErrorType = nameof(OutboxEnvelopeSerializer),
+                LastErrorMessage = EfText.Truncate(
+                    $"The outbox notification type '{record.NotificationType}' could not be rebuilt; the message was moved to dead letters instead of being deleted.",
+                    EfText.ErrorMessageLength)!,
+                FirstFailedAtUtc = now,
+                LastFailedAtUtc = now,
+            });
+        }
+
+        db.OutboxNotifications.RemoveRange(ghosts);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IDeferredEnvelope?> RebuildAsync(OutboxRecord record, CancellationToken cancellationToken) {

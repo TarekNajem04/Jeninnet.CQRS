@@ -62,8 +62,8 @@ public sealed class EfDeadLetterStore(
             DueUtc = envelope.DueUtc,
             ExpiresAtUtc = envelope.ExpiresAtUtc,
             Attempts = 1,
-            LastErrorType = DeadLetterEntry.ErrorTypeOf(error),
-            LastErrorMessage = error.Message,
+            LastErrorType = EfText.Truncate(DeadLetterEntry.ErrorTypeOf(error), EfText.ErrorTypeLength)!,
+            LastErrorMessage = EfText.Truncate(error.Message, EfText.ErrorMessageLength)!,
             FirstFailedAtUtc = failedAtUtc,
             LastFailedAtUtc = failedAtUtc,
         });
@@ -79,8 +79,8 @@ public sealed class EfDeadLetterStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(error);
 
-        var errorType = DeadLetterEntry.ErrorTypeOf(error);
-        var errorMessage = error.Message;
+        var errorType = EfText.Truncate(DeadLetterEntry.ErrorTypeOf(error), EfText.ErrorTypeLength)!;
+        var errorMessage = EfText.Truncate(error.Message, EfText.ErrorMessageLength)!;
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 

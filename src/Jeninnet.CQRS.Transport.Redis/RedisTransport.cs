@@ -479,7 +479,9 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
             await database.StreamCreateConsumerGroupAsync(
                 stream,
                 group,
-                StreamPosition.NewMessages,
+                // A new group must see messages published before its first consumer connected
+                // (first deploy or a new handler). Starting at the tail would silently skip them.
+                StreamPosition.Beginning,
                 createStream: true).ConfigureAwait(false);
         }
         catch(RedisServerException exception) when(exception.Message.Contains("BUSYGROUP")) {

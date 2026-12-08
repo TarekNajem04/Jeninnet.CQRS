@@ -5,13 +5,6 @@
 // Licensed under the MIT License.
 //
 #pragma warning disable SYSLIB1045 // GeneratedRegex is unavailable on the provider TFMs.
-using System.Text.RegularExpressions;
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transport.Sql;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace Jeninnet.CQRS.Transport.PostgreSql;
 

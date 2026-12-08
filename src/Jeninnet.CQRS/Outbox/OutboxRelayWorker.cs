@@ -26,6 +26,8 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "OutboxRelayLoopFailed"), "Outbox relay poll failed; the next tick retries.");
     private static readonly Action<ILogger, Exception?> _releaseFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(2, "OutboxRelayReleaseFailed"), "Outbox lease release failed; the lease expires on its own.");
+    private static readonly Action<ILogger, Exception?> _completionFailed =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(3, "OutboxRelayCompletionFailed"), "The outbox row was delivered but its lease completion failed; the broker may redeliver it (at-least-once).");
 
     private readonly IOutboxStore _store;
     private readonly TTransport _transport;
@@ -109,9 +111,6 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
 
             try {
                 await DeliverAsync(lease, command, messageType, tenantId, cancellationToken).ConfigureAwait(false);
-                await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                _metrics.RecordPublished(TransportName, messageType);
-                published++;
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 await ReleaseAsync(leases, index, CancellationToken.None).ConfigureAwait(false);
@@ -149,7 +148,28 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
 
                     break;
                 }
+
+                continue;
             }
+
+            // Completion is not delivery: a store failure here means the broker may redeliver an
+            // already-published message (at-least-once), never that the publish failed.
+            try {
+                await _store.CompleteLeaseAsync(lease.Key, Owner, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+                if(_logger is not null) {
+                    _completionFailed(_logger, null);
+                }
+            }
+            catch(Exception exception) {
+                if(_logger is not null) {
+                    _completionFailed(_logger, exception);
+                }
+            }
+
+            _metrics.RecordPublished(TransportName, messageType);
+            published++;
         }
 
         return new OutboxRelayBatchResult(leases.Count, published, retried, deadLettered);

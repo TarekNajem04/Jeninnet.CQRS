@@ -16,6 +16,7 @@ global using Jeninnet.CQRS.Polyfills;
 global using Jeninnet.CQRS.Serialization;
 global using Jeninnet.CQRS.Transport.Grpc.Protocol;
 global using Jeninnet.CQRS.Transports;
+global using Microsoft.AspNetCore.Authorization;
 global using Microsoft.AspNetCore.Builder;
 global using Microsoft.AspNetCore.Http;
 global using Microsoft.AspNetCore.Routing;

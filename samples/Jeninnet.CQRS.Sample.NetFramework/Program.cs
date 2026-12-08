@@ -6,14 +6,15 @@
 //
 
 var services = new ServiceCollection();
-services.AddSingleton<ICqrsBroker, CqrsBroker>();
-services.AddSingleton<ICommandDispatcher, CommandDispatcher>();
-services.AddSingleton<IQueryDispatcher, QueryDispatcher>();
+services.AddScoped<ICqrsBroker, CqrsBroker>();
+services.AddScoped<ICommandDispatcher, CommandDispatcher>();
+services.AddScoped<IQueryDispatcher, QueryDispatcher>();
 services.AddTransient<ICommandHandler<NetFrameworkCommand, int>, NetFrameworkCommandHandler>();
 services.AddTransient<IQueryHandler<NetFrameworkQuery, string>, NetFrameworkQueryHandler>();
 
 await using var provider = services.BuildServiceProvider();
-var broker = provider.GetRequiredService<ICqrsBroker>();
+using var scope = provider.CreateScope();
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 var command = await broker.DispatchAsync<NetFrameworkCommand, int>(new NetFrameworkCommand(21)).ConfigureAwait(false);
 var query = await broker.DispatchAsync<NetFrameworkQuery, string>(new NetFrameworkQuery("net462")).ConfigureAwait(false);

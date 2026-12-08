@@ -113,7 +113,8 @@ saga tests using the harness.
 ## Example
 
 ```csharp
-var broker = new TestCqrsBroker(provider.GetRequiredService<ICqrsBroker>());
+using var scope = provider.CreateScope();
+var broker = new TestCqrsBroker(scope.ServiceProvider.GetRequiredService<ICqrsBroker>());
 await broker.DispatchAsync(new CreateOrder("O-1"), TestContext.CancellationToken);
 broker.ShouldHaveDispatched<CreateOrder>(c => c.Id == "O-1");
 ```

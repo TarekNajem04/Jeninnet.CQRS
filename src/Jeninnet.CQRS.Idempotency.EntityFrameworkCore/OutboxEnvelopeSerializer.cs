@@ -9,7 +9,7 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 /// <summary>
 /// Rebuilds notification and command envelopes for the EF Core outbox. Runtime type resolution
 /// lives in this package (outside the NativeAOT story); rows whose message type no longer resolves
-/// are dropped because they can never be delivered.
+/// are surfaced as ghosts so the store can move them to dead letters.
 /// </summary>
 internal static class OutboxEnvelopeSerializer {
     /// <summary>

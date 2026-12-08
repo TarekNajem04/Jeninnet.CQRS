@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Microsoft.AspNetCore.Antiforgery;
-
 namespace Jeninnet.CQRS.AspNetCore.Administration;
 
 /// <summary>Registration helpers for the read-only CQRS administration dashboard.</summary>
@@ -76,7 +74,10 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
             httpContext.Response.Headers.XContentTypeOptions = "nosniff";
 
             var remote = httpContext.Connection.RemoteIpAddress;
-            if(!options.AllowRemote && remote is not null && !IPAddress.IsLoopback(remote)) {
+            var loopback = IsLoopbackHost(httpContext.Request.Host) &&
+                           (remote is null || IPAddress.IsLoopback(remote));
+
+            if(!options.AllowRemote && !loopback) {
                 return Results.Problem(
                     detail: "Enable CqrsAdminOptions.AllowRemote only behind an authenticated proxy and an explicit authorization policy or role.",
                     statusCode: StatusCodes.Status403Forbidden,
@@ -433,6 +434,19 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "The antiforgery token is missing or invalid.");
         }
+    }
+
+    private static bool IsLoopbackHost(HostString host) {
+        if(!host.HasValue) {
+            return false;
+        }
+
+        var value = host.Host;
+        if(string.Equals(value, "localhost", StringComparison.OrdinalIgnoreCase)) {
+            return true;
+        }
+
+        return IPAddress.TryParse(value.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
     }
 
     private static bool HasAuthorization(CqrsAdminOptions options) =>

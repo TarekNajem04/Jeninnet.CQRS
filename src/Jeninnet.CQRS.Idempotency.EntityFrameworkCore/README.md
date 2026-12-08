@@ -125,7 +125,10 @@ through `IMessageTransport`, and completes only after the broker accepts the mes
 Failures persist `Attempts`, `NextAttemptUtc`, and the last error; at
 `MaxAttempts` the row moves to `IDeadLetterStore`. Rows are delivered in staged
 order: a leased or backing-off head blocks later rows. Two workers on one
-database cannot own the same row (conditional updates guarded by `Version`).
+database cannot own the same row (conditional updates guarded by `Version`). A row whose
+notification type cannot be rebuilt (for example a message written by a newer binary during a
+rolling deployment) is moved to the dead-letter store instead of being deleted, so the message
+survives the version mismatch for operator inspection or replay.
 
 ## Scheduler leadership
 
@@ -387,6 +390,7 @@ CREATE TABLE OutboxNotifications (
     DeliveryMode INT NULL,
     MessageVersion INT NULL,
     StagedAtUtc DATETIMEOFFSET NOT NULL,
+    CompletedAtUtc DATETIMEOFFSET NULL,
     LeaseOwner NVARCHAR(256) NULL,
     LeaseExpiresAtUtc DATETIMEOFFSET NULL,
     Attempts INT NOT NULL,
@@ -396,6 +400,7 @@ CREATE TABLE OutboxNotifications (
     Version BIGINT NOT NULL
 );
 CREATE INDEX IX_OutboxNotifications_StagedAtUtc ON OutboxNotifications (StagedAtUtc);
+CREATE INDEX IX_OutboxNotifications_CompletedAtUtc ON OutboxNotifications (CompletedAtUtc);
 CREATE INDEX IX_OutboxNotifications_LeaseExpiresAtUtc ON OutboxNotifications (LeaseExpiresAtUtc);
 CREATE INDEX IX_OutboxNotifications_NextAttemptUtc ON OutboxNotifications (NextAttemptUtc);
 ```

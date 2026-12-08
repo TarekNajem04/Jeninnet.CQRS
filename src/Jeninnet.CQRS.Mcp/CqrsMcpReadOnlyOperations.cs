@@ -208,7 +208,9 @@ public sealed partial class CqrsMcpReadOnlyOperations {
         }
 
         try {
-            var filter = new AdminMessageFilter { Limit = limit };
+            // Ask for one extra row so the response can distinguish "exactly limit rows"
+            // from "more rows exist", even when the store obeys the filter.
+            var filter = new AdminMessageFilter { Limit = limit + 1 };
             var rows = store switch {
                 IOutboxAdminStore outbox => await outbox.ListAsync(filter).ConfigureAwait(false),
                 IDeadLetterAdminStore deadLetters => await deadLetters.ListAsync(filter).ConfigureAwait(false),
@@ -216,12 +218,14 @@ public sealed partial class CqrsMcpReadOnlyOperations {
                 _ => []
             };
 
+            var visibleRows = rows.Take(limit).ToArray();
+
             return new CqrsMcpStoreHealth(
                 storeName,
                 Available: true,
-                Count: rows.Count,
-                Truncated: rows.Count >= limit,
-                Rows: rows.Select(static row => new CqrsMcpMessage(
+                Count: visibleRows.Length,
+                Truncated: rows.Count > visibleRows.Length,
+                Rows: visibleRows.Select(static row => new CqrsMcpMessage(
                     row.Key,
                     row.MessageType,
                     row.Status,

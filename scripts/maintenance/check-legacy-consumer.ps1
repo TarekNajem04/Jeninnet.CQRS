@@ -1,3 +1,9 @@
+#
+# Copyright (c) Jeninnet.
+# Part of the Jeninnet Platform.
+# Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+# Licensed under the MIT License.
+#
 #requires -Version 7
 <#
 .SYNOPSIS
@@ -17,7 +23,11 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "jeninnet-legacy-$([Guid]::NewGuid().ToString('N'))"
 $feed = Join-Path $work 'feed'
-$version = '1.0.0-preview.2'
+$buildProps = Get-Content -LiteralPath (Join-Path $repo 'Directory.Build.props') -Raw
+$version = [regex]::Match($buildProps, '<Version>([^<]+)</Version>').Groups[1].Value.Trim()
+if ([string]::IsNullOrWhiteSpace($version)) {
+    throw 'Directory.Build.props does not define a product Version.'
+}
 
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 

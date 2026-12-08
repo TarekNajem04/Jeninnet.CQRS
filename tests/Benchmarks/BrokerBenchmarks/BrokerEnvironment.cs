@@ -4,7 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Net.Sockets;
 
 namespace Jeninnet.CQRS.Benchmarks.Broker;
 

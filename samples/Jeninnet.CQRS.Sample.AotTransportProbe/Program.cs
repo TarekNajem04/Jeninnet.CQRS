@@ -4,10 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using Jeninnet.CQRS.Extensions;
-using Jeninnet.CQRS.Sample.AotTransportProbe;
-using Jeninnet.CQRS.Serialization;
-using Microsoft.Extensions.DependencyInjection;
 
 #if TRANSPORT_HTTP
 using Jeninnet.CQRS.Transport.Http.Extensions;

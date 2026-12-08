@@ -5,6 +5,8 @@
 // Licensed under the MIT License.
 //
 #if !NETSTANDARD2_0
+using Microsoft.AspNetCore.Authorization;
+
 namespace Jeninnet.CQRS.Transport.SignalR;
 
 /// <summary>
@@ -14,10 +16,15 @@ namespace Jeninnet.CQRS.Transport.SignalR;
 /// <see cref="IHubContext{THub}"/> and call the delivery method directly.
 /// </summary>
 /// <remarks>
+/// The hub is authorized by default: only authenticated callers may invoke <c>Send</c> or
+/// <c>Publish</c> or receive deliveries. Map it with <c>MapCqrsSignalRHub</c>; pass
+/// <c>allowAnonymous: true</c> only for a local, trusted relay. Every connected client receives
+/// every published envelope, so run separate hubs/hosts when tenants must not share a relay.
 /// SignalR delivery is ephemeral and at-most-once across live connections; a client that is
 /// disconnected misses messages. Use an outbox/relay for durable handoff and configure a backplane
 /// (for example Redis) when more than one server hosts the hub.
 /// </remarks>
+[Authorize]
 public sealed class CqrsTransportHub : Hub {
     /// <summary>Returns an envelope to the calling connection.</summary>
     /// <param name="envelope">The serialized envelope.</param>

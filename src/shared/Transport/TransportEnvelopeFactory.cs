@@ -12,6 +12,22 @@ namespace Jeninnet.CQRS.Transports;
 /// topology and transport-specific tenant/partition values.
 /// </summary>
 internal static class TransportEnvelopeFactory {
+    private static readonly string[] _reservedHeaders = [
+        TransportHeaders.MessageType,
+        TransportHeaders.MessageVersion,
+        TransportHeaders.ContentType,
+        TransportHeaders.Tenant,
+        TransportHeaders.LegacyMessageType,
+        TransportHeaders.TraceParent,
+        TransportHeaders.TraceState,
+        TransportHeaders.Baggage,
+        TransportEnvelopeHeaders.MessageId,
+        TransportEnvelopeHeaders.CorrelationId,
+        TransportEnvelopeHeaders.CausationId,
+        TransportEnvelopeHeaders.PartitionKey,
+        TransportEnvelopeHeaders.DeliveryMode,
+    ];
+
     /// <summary>Creates an outgoing transport envelope from the supplied context.</summary>
     /// <param name="serializer">The payload serializer.</param>
     /// <param name="context">The message, topology, tenant, and delivery values.</param>
@@ -22,6 +38,11 @@ internal static class TransportEnvelopeFactory {
         var headers = context.Options?.Headers is null
             ? new Dictionary<string, string>(StringComparer.Ordinal)
             : context.Options.Headers.ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal);
+
+        // Reserved metadata is owned by the envelope factory. A caller-supplied x-tenant-id or
+        // message id must not be able to impersonate another tenant or message.
+        RemoveReservedHeaders(headers);
+
         var messageVersion = context.Options?.MessageVersion ?? 1;
         var messageTypeName = context.MessageType.AssemblyQualifiedName ?? context.MessageType.FullName ?? context.MessageType.Name;
         var messageId = Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.MessageId)
@@ -84,6 +105,12 @@ internal static class TransportEnvelopeFactory {
             context.DeliveryMode) {
             MessageVersion = messageVersion,
         };
+    }
+
+    private static void RemoveReservedHeaders(Dictionary<string, string> headers) {
+        foreach(var name in _reservedHeaders) {
+            headers.Remove(name);
+        }
     }
 }
 

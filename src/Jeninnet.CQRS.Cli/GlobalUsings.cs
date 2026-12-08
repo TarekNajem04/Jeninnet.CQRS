@@ -4,7 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-
 global using System.Diagnostics;
 global using System.Globalization;
 global using System.Net;
@@ -20,4 +19,5 @@ global using Jeninnet.CQRS.Diagnostics;
 global using Jeninnet.CQRS.Diagnostics.Schema;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Schema;
+global using Jeninnet.CQRS.Transports;
 global using Jeninnet.CQRS.Versioning;

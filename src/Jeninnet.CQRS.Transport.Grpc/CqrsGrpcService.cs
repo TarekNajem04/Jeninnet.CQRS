@@ -10,6 +10,11 @@ namespace Jeninnet.CQRS.Transport.Grpc;
 /// Server-side gRPC service that routes envelopes to active server-streaming subscribers. Send is
 /// point-to-point; publish fans out to every subscriber for the message type and subject.
 /// </summary>
+/// <remarks>
+/// Map the service with <c>MapCqrsGrpc()</c>, which requires authorization by default. Pass
+/// <c>allowAnonymous: true</c> only for a local, trusted relay. Every subscriber receives every
+/// published envelope for its key, so run separate services when tenants must not share a relay.
+/// </remarks>
 internal sealed class CqrsGrpcService(GrpcSubscriptionRegistry registry) : CqrsTransport.CqrsTransportBase {
     private readonly GrpcSubscriptionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
 

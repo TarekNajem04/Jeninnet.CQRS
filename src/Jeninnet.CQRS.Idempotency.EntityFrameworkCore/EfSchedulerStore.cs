@@ -173,8 +173,8 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
                     .SetProperty(static record => record.LeaseOwner, (string?)null)
                     .SetProperty(static record => record.LeaseExpiresAtUtc, (DateTimeOffset?)null)
                     .SetProperty(static record => record.LeaseExpiresTicks, (long?)null)
-                    .SetProperty(static record => record.LastErrorType, error.GetType().FullName ?? error.GetType().Name)
-                    .SetProperty(static record => record.LastErrorMessage, error.Message)
+                    .SetProperty(static record => record.LastErrorType, EfText.Truncate(error.GetType().FullName ?? error.GetType().Name, EfText.ErrorTypeLength))
+                    .SetProperty(static record => record.LastErrorMessage, EfText.Truncate(error.Message, EfText.ErrorMessageLength))
                     .SetProperty(static record => record.Version, version + 1)
                     .SetProperty(static record => record.UpdatedAtUtc, _clock.GetUtcNow()),
                 cancellationToken).ConfigureAwait(false);

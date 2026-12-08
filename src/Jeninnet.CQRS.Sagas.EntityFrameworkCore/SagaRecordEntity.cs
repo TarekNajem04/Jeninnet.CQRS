@@ -7,11 +7,14 @@
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 
 /// <summary>
-/// One durable saga row: the composite key (state type + saga id), the serialized state, and the
-/// version token. State bytes are produced by the configured <see cref="Serialization.IMessageSerializer"/>,
-/// so custom formats behave like the in-memory store.
+/// One durable saga row: the composite key (tenant id + state type + saga id), the serialized
+/// state, and the version token. State bytes are produced by the configured
+/// <see cref="Serialization.IMessageSerializer"/>, so custom formats behave like the in-memory store.
 /// </summary>
 public sealed class SagaRecordEntity {
+    /// <summary>Gets or sets the tenant id. Part of the primary key; empty without tenancy.</summary>
+    public string TenantId { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the assembly-qualified state type name. Part of the primary key.</summary>
     public string StateType { get; set; } = string.Empty;
 

@@ -4,16 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Text;
-using System.Text.Json;
-using Azure;
-using Azure.Storage.Queues;
-using Azure.Storage.Queues.Models;
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.DeferredDelivery;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-using Microsoft.Extensions.Options;
 
 namespace Jeninnet.CQRS.Transport.AzureStorageQueues;
 
@@ -273,8 +263,6 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
             } else {
                 await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
-
-            await client.DeleteMessageAsync(message.MessageId, message.PopReceipt, cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
@@ -292,31 +280,71 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
                 (BinaryData?)null,
                 _options.RetryDelay,
                 cancellationToken).ConfigureAwait(false);
+
+            return;
+        }
+
+        // Deletion is not part of the handler transaction: a failed delete means the queue will
+        // redeliver an already-handled message (at-least-once), never that the handler failed.
+        try {
+            await client.DeleteMessageAsync(message.MessageId, message.PopReceipt, cancellationToken).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
+        catch {
+            await UpdateVisibilityAsync(client, message, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task DeadLetterAsync(QueueClient client, QueueMessage message, TransportEnvelope? envelope, Exception exception, CancellationToken cancellationToken) {
         var recorded = false;
 
-        if(envelope is not null) {
-            try {
+        try {
+            if(envelope is not null) {
                 await _deadLetters.RecordAsync(
                     new TransportEnvelopeDeadLetter(envelope),
                     exception,
                     DateTimeOffset.UtcNow,
                     CancellationToken.None).ConfigureAwait(false);
-                recorded = true;
+            } else {
+                // A body that cannot be decoded has no command or envelope to replay. Record the
+                // decode failure instead of deleting the poison with no trace.
+                await _deadLetters.RecordAsync(
+                    new UnresolvedCommandEnvelope("corrupt-broker-envelope", DateTimeOffset.UtcNow, null),
+                    exception,
+                    DateTimeOffset.UtcNow,
+                    CancellationToken.None).ConfigureAwait(false);
             }
-            catch {
-                // Keep the row for another dequeue rather than losing the poison message.
-            }
+
+            recorded = true;
+        }
+        catch {
+            // Keep the row for another dequeue rather than losing the poison message.
         }
 
         if(recorded) {
             await client.DeleteMessageAsync(message.MessageId, message.PopReceipt, cancellationToken).ConfigureAwait(false);
-        } else if(message.DequeueCount >= _options.MaxDeliveryCount) {
-            // Invalid envelopes cannot be replayed; after the limit they are removed.
-            await client.DeleteMessageAsync(message.MessageId, message.PopReceipt, cancellationToken).ConfigureAwait(false);
+
+            return;
+        }
+
+        // Never delete an unrecorded poison. Extend visibility so the message survives and the
+        // dead-letter write can be retried.
+        await UpdateVisibilityAsync(client, message, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task UpdateVisibilityAsync(QueueClient client, QueueMessage message, CancellationToken cancellationToken) {
+        try {
+            await client.UpdateMessageAsync(
+                message.MessageId,
+                message.PopReceipt,
+                (BinaryData?)null,
+                _options.RetryDelay,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch {
+            // Visibility expiry redelivers; at-least-once remains.
         }
     }
 

@@ -29,8 +29,9 @@ SignalR transport for `Jeninnet.CQRS`: a client-side `IMessageTransport` that co
 deliveries with automatic reconnection, plus a minimal relay hub for server↔client messaging.
 
 ```csharp
-// Server
+// Server (the hub requires an authenticated caller by default)
 builder.Services.AddSignalR();
+builder.Services.AddAuthorization();
 app.MapCqrsSignalRHub("/cqrs");
 
 // Client
@@ -47,6 +48,10 @@ builder.Services.AddCqrsSignalR(options => {
 service, and wires the shared receive pipeline. User registrations made before it win (`TryAdd`).
 
 ## Delivery model
+
+`MapCqrsSignalRHub` requires authorization by default; pass `allowAnonymous: true` only for a local,
+trusted relay. Every connected client receives every published envelope, so run separate hubs/hosts
+when tenants must not share a relay.
 
 - **Publish** invokes the hub's `Publish` method; the relay hub fans the envelope out to every
   connected client, including the sender. Each client transport dispatches to all registered

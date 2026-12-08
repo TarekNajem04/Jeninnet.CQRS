@@ -80,8 +80,8 @@ jobs:
           ./scripts/release/verify-packages.ps1
           -Version "${{ steps.version.outputs.version }}"
           -PackagesDirectory artifacts/packages-dryrun
-          -ExpectedPackageCount 36
-          -ExpectedSymbolCount 34
+          -ExpectedPackageCount 41
+          -ExpectedSymbolCount 39
 
       - name: Upload dry-run packages
         uses: actions/upload-artifact@v7.0.2
@@ -142,17 +142,21 @@ jobs:
             throw "Tagged commit ${{ github.sha }} is not on main."
           }
 
+          # Require a successful CI run for this commit. Query the CI workflow only,
+          # and use the latest completed run so a failed/cancelled attempt can be
+          # re-run without permanently blocking publication.
           $runsJson = gh api `
-            "repos/$env:GITHUB_REPOSITORY/actions/runs?head_sha=$env:GITHUB_SHA&per_page=100" `
-            --jq '[.workflow_runs[] | {name, status, conclusion, html_url}]'
-          $runs = $runsJson | ConvertFrom-Json
-          $failed = @($runs | Where-Object { $_.status -eq 'completed' -and $_.conclusion -ne 'success' })
-          if ($failed.Count -gt 0) {
-            $failed | ForEach-Object { Write-Host "FAILED: $($_.name) $($_.html_url)" }
-            throw "CI on the tagged commit is not green."
+            "repos/$env:GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$env:GITHUB_SHA&per_page=20" `
+            --jq '[.workflow_runs[] | {status, conclusion, html_url, created_at}]'
+          $runs = @($runsJson | ConvertFrom-Json | Where-Object { $_.status -eq 'completed' } | Sort-Object created_at -Descending)
+
+          if ($runs.Count -eq 0) {
+            throw "No completed CI workflow run found for the tagged commit."
           }
-          if (-not ($runs | Where-Object { $_.status -eq 'completed' -and $_.conclusion -eq 'success' })) {
-            throw "No successful workflow run found for the tagged commit."
+
+          if ($runs[0].conclusion -ne 'success') {
+            Write-Host "LATEST CI: $($runs[0].html_url) => $($runs[0].conclusion)"
+            throw "The latest CI run for the tagged commit is not green."
           }
 
       # ---------------------------------------------------------
@@ -199,8 +203,8 @@ jobs:
           ./scripts/release/verify-packages.ps1
           -Version "${{ steps.version.outputs.version }}"
           -PackagesDirectory ${{ env.PACKAGES_DIR }}
-          -ExpectedPackageCount 35
-          -ExpectedSymbolCount 33
+          -ExpectedPackageCount 41
+          -ExpectedSymbolCount 39
 
       - name: Build release notes from CHANGELOG
         shell: pwsh

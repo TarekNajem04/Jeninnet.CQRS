@@ -33,7 +33,7 @@ public sealed class GrpcTransportTests : TransportContractTests {
 
             await next(context).ConfigureAwait(false);
         });
-        host.MapCqrsGrpc();
+        host.MapCqrsGrpc(allowAnonymous: true);
         await host.StartAsync(testContext.CancellationToken).ConfigureAwait(false);
 
         _address = host.Services.GetRequiredService<IServer>()

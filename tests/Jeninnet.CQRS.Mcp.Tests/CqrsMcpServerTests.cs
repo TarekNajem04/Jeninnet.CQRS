@@ -4,7 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Reflection;
 
 namespace Jeninnet.CQRS.Mcp.Tests;
 
@@ -76,6 +75,21 @@ public sealed class CqrsMcpServerTests {
 
         MSTestAssertions.That(() => outbox.Should().Contain("\"available\":false"));
         MSTestAssertions.That(() => outbox.Should().Contain("\"count\":0"));
+    }
+
+    [TestMethod]
+    public async Task Server_CapsRowsWhenStoreIgnoresLimitAsync() {
+        await using var provider = CreateProvider(includeStores: true, includeSchema: true);
+        await using var session = await McpTestSession.CreateAsync(provider);
+
+        var outbox = await CallAsync(
+            session.Client,
+            "cqrs_outbox_health",
+            new Dictionary<string, object?> { ["limit"] = 2 });
+
+        MSTestAssertions.That(() => outbox.Should().Contain("outbox-2"));
+        MSTestAssertions.That(() => outbox.Contains("outbox-3").Should().BeFalse());
+        MSTestAssertions.That(() => outbox.Should().Contain("\"truncated\":true"));
     }
 
     [TestMethod]
@@ -159,7 +173,8 @@ public sealed class CqrsMcpServerTests {
 
     private sealed class FakeOutboxAdminStore : IOutboxAdminStore {
         public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<AdminMessageSummary>>([SensitiveSummary("outbox-1")]);
+            Task.FromResult<IReadOnlyList<AdminMessageSummary>>(
+                Enumerable.Range(1, 10).Select(static index => SensitiveSummary($"outbox-{index}")).ToArray());
 
         public Task<AdminMessageDetails?> GetAsync(string key, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

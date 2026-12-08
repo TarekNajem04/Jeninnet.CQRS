@@ -17,7 +17,8 @@ builder.Services.AddCqrsIdempotencyBehavior();
 builder.Services.AddTransient<ISyncValidator<CreateOrderCommand>, CreateOrderValidator>();
 
 using var host = builder.Build();
-var broker = host.Services.GetRequiredService<ICqrsBroker>();
+using var scope = host.Services.CreateScope();
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 Console.WriteLine("=== Jeninnet CQRS end to end ===");
 

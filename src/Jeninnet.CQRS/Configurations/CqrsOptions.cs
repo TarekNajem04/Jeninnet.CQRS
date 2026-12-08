@@ -10,7 +10,7 @@ namespace Jeninnet.CQRS.Configurations;
 /// Root configuration for the CQRS library.
 /// Hosts can bind these settings from <c>appsettings.json</c>.
 /// </summary>
-public record CqrsOptions(PipelineBehaviorsOptions PipelineBehaviors = null!) {
+public record CqrsOptions(PipelineBehaviorsOptions? PipelineBehaviors = null) {
     /// <summary>
     /// The default configuration section name for binding.
     /// </summary>
@@ -19,7 +19,7 @@ public record CqrsOptions(PipelineBehaviorsOptions PipelineBehaviors = null!) {
     /// <summary>
     /// Gets the configuration options for the pipeline behaviors.
     /// </summary>
-    public PipelineBehaviorsOptions PipelineBehaviors { get; set; } = PipelineBehaviors;
+    public PipelineBehaviorsOptions PipelineBehaviors { get; set; } = PipelineBehaviors ?? new PipelineBehaviorsOptions();
 
     /// <summary>
     /// Gets or sets the notification publishing strategy.

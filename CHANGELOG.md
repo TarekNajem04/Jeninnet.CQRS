@@ -82,6 +82,36 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
   constraints the validator enforces.
 - Added a normalized snapshot and drift gate for the descriptor, JSON Schema, client rules, and
   ProblemDetails projections.
+- Core dispatchers and the broker are scoped, so handlers with scoped dependencies resolve from the
+  request scope instead of the root provider; duplicate registrations are idempotent.
+- A transaction participant failure after the business scope commits is logged and no longer fails
+  the request or triggers a participant rollback; the business write is durable and must not be
+  retried blindly.
+- The in-process outbox dispatcher now leases rows, backs off exponentially, and moves poison rows
+  to the dead-letter store at `OutboxRelayOptions.MaxAttempts` instead of retrying forever.
+- EF outbox rows whose notification type cannot be rebuilt are moved to dead letters instead of
+  being deleted during a rolling deployment.
+- The file-system claim-check store rejects keys that are not 64 lowercase hex characters, closing
+  a path-traversal escape through message metadata.
+- The EF saga admin store resolves simple state type names through `ISagaAdminCatalog`, so the
+  documented CLI `saga show --state-type OrderSagaState` form works.
+- Caller-supplied reserved transport headers are stripped before metadata is written, preventing
+  tenant/message-id spoofing on RabbitMQ, Kafka, NATS, Redis, and Azure Service Bus.
+- Azure Service Bus separates handler execution from message completion, so a completion failure
+  abandons an already-handled message instead of dead-lettering it.
+- Azure Storage Queues deletes a poison message only after the dead-letter record succeeds and
+  records undecodable bodies as unresolved instead of losing them.
+- Redis consumer groups start at the beginning of the stream, so messages published before the
+  first consumer connected are delivered.
+- RabbitMQ publish treats an exchange with no bound queue as a valid fan-out no-op; send still
+  fails when no queue is bound.
+- The admin dashboard rejects missing and non-loopback host headers when `AllowRemote` is false.
+
+### Security
+
+- SignalR and gRPC server mappings require authorization by default. Pass
+  `allowAnonymous: true` only for a local, trusted relay; every connected client receives every
+  published envelope, so separate hosts are still required for tenant isolation.
 
 ### Removed
 

@@ -430,6 +430,8 @@ internal sealed class RecordingMessageScheduler(IMessageScheduler inner, Harness
 }
 
 internal sealed class CqrsTestHarness : ICqrsTestHarness {
+    private readonly IServiceProvider _provider;
+    private readonly AsyncServiceScope _scope;
     private readonly bool _ownsProvider;
     private readonly HarnessRecorder _recorder;
     private readonly CqrsTestHarnessOptions _options;
@@ -437,11 +439,13 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
     private readonly TestCqrsBroker? _recordingBroker;
 
     public CqrsTestHarness(IServiceProvider provider, bool ownsProvider = true) {
-        Services = provider ?? throw new ArgumentNullException(nameof(provider));
+        _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _ownsProvider = ownsProvider;
-        _recorder = provider.GetRequiredService<HarnessRecorder>();
-        _options = provider.GetService<CqrsTestHarnessOptions>() ?? new CqrsTestHarnessOptions();
-        _broker = provider.GetRequiredService<ICqrsBroker>();
+        _scope = provider.CreateAsyncScope();
+        Services = _scope.ServiceProvider;
+        _recorder = Services.GetRequiredService<HarnessRecorder>();
+        _options = Services.GetService<CqrsTestHarnessOptions>() ?? new CqrsTestHarnessOptions();
+        _broker = Services.GetRequiredService<ICqrsBroker>();
         _recordingBroker = _broker as TestCqrsBroker;
     }
 
@@ -544,12 +548,12 @@ internal sealed class CqrsTestHarness : ICqrsTestHarness {
         return $"CQRS test harness timed out after {_options.Timeout}. Pending={pending}. LastActivity={lastActivity:O}. Sent=[{sent}]. Published=[{published}]. Consumed=[{consumed}].";
     }
 
-    public ValueTask DisposeAsync() {
-        if(_ownsProvider && Services is IAsyncDisposable disposable) {
-            return disposable.DisposeAsync();
-        }
+    public async ValueTask DisposeAsync() {
+        await _scope.DisposeAsync().ConfigureAwait(false);
 
-        return default;
+        if(_ownsProvider && _provider is IAsyncDisposable disposable) {
+            await disposable.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private sealed class ReferenceComparer : IEqualityComparer<object> {

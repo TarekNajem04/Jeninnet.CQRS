@@ -5,8 +5,9 @@ handler. The canonical envelope, headers, payload bytes, message version, and de
 mapped to a generated protobuf contract, so the serializer and CQRS pipeline stay broker-neutral.
 
 ```csharp
-// Server host
+// Server host (authorized by default)
 builder.Services.AddCqrsGrpcServer();
+builder.Services.AddAuthorization();
 ...
 app.MapCqrsGrpc();
 
@@ -18,6 +19,10 @@ builder.Services.AddCqrsGrpcClient(options => {
     options.Subscriptions.Add(new GrpcSubscription { MessageType = typeof(OrderPlaced) });
 });
 ```
+
+`MapCqrsGrpc` calls `RequireAuthorization()`. Pass
+`allowAnonymous: true` only for a local, trusted relay. Every subscriber receives every published
+envelope for its key, so run separate services when tenants must not share a relay.
 
 ## Topology and semantics
 

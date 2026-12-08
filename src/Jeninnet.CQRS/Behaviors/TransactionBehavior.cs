@@ -20,11 +20,17 @@ namespace Jeninnet.CQRS.Behaviors;
 /// Participants whose side effects follow the transaction outcome (for example the notification
 /// outbox). When omitted, the behavior is exactly the historical scope-only behavior.
 /// </param>
+/// <param name="logger">Optional logger for post-commit participant failures.</param>
 public sealed class TransactionBehavior<TRequest, TResponse>(
     ITransactionScope scope,
-    IEnumerable<ITransactionParticipant>? participants = null) : IOrderedPipelineBehavior<TRequest, TResponse> {
+    IEnumerable<ITransactionParticipant>? participants = null,
+    ILogger<TransactionBehavior<TRequest, TResponse>>? logger = null) : IOrderedPipelineBehavior<TRequest, TResponse> {
+    private static readonly Action<ILogger, string, Exception?> _participantCommitFailed =
+        LoggerMessage.Define<string>(LogLevel.Critical, new EventId(1, "TransactionParticipantCommitFailed"), "Transaction participant '{Participant}' failed after the scope committed. The business transaction is durable; the participant's pending effects may be lost and must be reconciled from logs or store health checks.");
+
     private readonly ITransactionScope _scope = scope ?? throw new ArgumentNullException(nameof(scope));
     private readonly ITransactionParticipant[] _participants = participants?.ToArray() ?? [];
+    private readonly ILogger<TransactionBehavior<TRequest, TResponse>>? _logger = logger;
 
     /// <inheritdoc />
     /// <remarks>
@@ -36,45 +42,68 @@ public sealed class TransactionBehavior<TRequest, TResponse>(
 
     /// <inheritdoc />
     public async Task<TResponse> HandleAsync(TRequest request, Func<TRequest, CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken) {
-        await _scope.BeginAsync(cancellationToken).ConfigureAwait(false);
-
-        foreach(var participant in _participants) {
-            await participant.BeginAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        var committed = false;
+        var scopeCommitted = false;
+        var participantsStarted = 0;
+        var participantsCommitted = new bool[_participants.Length];
 
         try {
+            await _scope.BeginAsync(cancellationToken).ConfigureAwait(false);
+
+            for(var index = 0; index < _participants.Length; index++) {
+                // Count the attempt before the call: a participant that throws during BeginAsync
+                // may already hold partial state and must still receive RollbackAsync.
+                participantsStarted = index + 1;
+                await _participants[index].BeginAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             var response = await next(request, cancellationToken).ConfigureAwait(false);
             await _scope.CommitAsync(cancellationToken).ConfigureAwait(false);
-            committed = true;
+            scopeCommitted = true;
 
             // Participants observe a successful commit only: publishing before this point could
-            // expose a notification whose database writes the scope later rolled back.
-            foreach(var participant in _participants) {
-                await participant.CommitAsync(cancellationToken).ConfigureAwait(false);
+            // expose a notification whose database writes the scope later rolled back. A failure
+            // here is post-commit: the business work is durable, so the caller must not be told
+            // the request failed and invited to retry it. The failure is logged for reconciliation.
+            for(var index = 0; index < _participants.Length; index++) {
+                try {
+                    await _participants[index].CommitAsync(cancellationToken).ConfigureAwait(false);
+                    participantsCommitted[index] = true;
+                }
+                catch(Exception exception) {
+                    if(_logger is not null) {
+                        _participantCommitFailed(_logger, _participants[index].GetType().Name, exception);
+                    }
+                }
             }
 
             return response;
         }
         catch {
-            // The handler failed: the original exception is what the caller must see.
-            // A failing rollback must never mask it, so rollback errors are swallowed here.
-            if(!committed) {
+            // The original exception is what the caller must see. Cleanup uses CancellationToken.None
+            // so a cancelled request still rolls back the scope and every attempted participant.
+            if(!scopeCommitted) {
                 try {
-                    await _scope.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                    await _scope.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
                 }
                 catch {
-                    // Intentionally ignored: the handler exception below takes precedence.
+                    // Intentionally ignored: the original failure below takes precedence.
                 }
             }
 
-            foreach(var participant in _participants) {
-                try {
-                    await participant.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                }
-                catch {
-                    // Intentionally ignored: the handler exception below takes precedence.
+            // After a commit the scope is durable; rolling a participant back could compensate
+            // work that already happened. Only pre-commit failures roll participants back.
+            if(!scopeCommitted) {
+                for(var index = 0; index < participantsStarted; index++) {
+                    if(participantsCommitted[index]) {
+                        continue;
+                    }
+
+                    try {
+                        await _participants[index].RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch {
+                        // Intentionally ignored: the original failure below takes precedence.
+                    }
                 }
             }
 

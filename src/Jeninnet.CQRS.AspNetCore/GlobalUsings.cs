@@ -15,6 +15,7 @@ global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Interfaces;
 global using Jeninnet.CQRS.Validation;
 global using Jeninnet.Validation;
+global using Microsoft.AspNetCore.Antiforgery;
 global using Microsoft.AspNetCore.Builder;
 global using Microsoft.AspNetCore.Http;
 global using Microsoft.AspNetCore.Routing;

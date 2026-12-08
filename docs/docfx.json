@@ -8,6 +8,9 @@
             "Jeninnet.CQRS/Jeninnet.CQRS.csproj",
             "Jeninnet.CQRS.AspNetCore/Jeninnet.CQRS.AspNetCore.csproj",
             "Jeninnet.CQRS.Caching/Jeninnet.CQRS.Caching.csproj",
+            "Jeninnet.CQRS.ClaimCheck.AmazonS3/Jeninnet.CQRS.ClaimCheck.AmazonS3.csproj",
+            "Jeninnet.CQRS.ClaimCheck.AzureBlob/Jeninnet.CQRS.ClaimCheck.AzureBlob.csproj",
+            "Jeninnet.CQRS.ClaimCheck.FileSystem/Jeninnet.CQRS.ClaimCheck.FileSystem.csproj",
             "Jeninnet.CQRS.Diagnostics/Jeninnet.CQRS.Diagnostics.csproj",
             "Jeninnet.CQRS.Mcp/Jeninnet.CQRS.Mcp.csproj",
             "Jeninnet.CQRS.Encryption/Jeninnet.CQRS.Encryption.csproj",
@@ -26,14 +29,18 @@
             "Jeninnet.CQRS.Sagas.EntityFrameworkCore/Jeninnet.CQRS.Sagas.EntityFrameworkCore.csproj",
             "Jeninnet.CQRS.Transport.Aws/Jeninnet.CQRS.Transport.Aws.csproj",
             "Jeninnet.CQRS.Transport.AzureServiceBus/Jeninnet.CQRS.Transport.AzureServiceBus.csproj",
+            "Jeninnet.CQRS.Transport.AzureStorageQueues/Jeninnet.CQRS.Transport.AzureStorageQueues.csproj",
             "Jeninnet.CQRS.Transport.GooglePubSub/Jeninnet.CQRS.Transport.GooglePubSub.csproj",
             "Jeninnet.CQRS.Transport.Grpc/Jeninnet.CQRS.Transport.Grpc.csproj",
             "Jeninnet.CQRS.Transport.Http/Jeninnet.CQRS.Transport.Http.csproj",
             "Jeninnet.CQRS.Transport.Kafka/Jeninnet.CQRS.Transport.Kafka.csproj",
             "Jeninnet.CQRS.Transport.Mqtt/Jeninnet.CQRS.Transport.Mqtt.csproj",
+            "Jeninnet.CQRS.Transport.Nats/Jeninnet.CQRS.Transport.Nats.csproj",
+            "Jeninnet.CQRS.Transport.PostgreSql/Jeninnet.CQRS.Transport.PostgreSql.csproj",
             "Jeninnet.CQRS.Transport.RabbitMq/Jeninnet.CQRS.Transport.RabbitMq.csproj",
             "Jeninnet.CQRS.Transport.Redis/Jeninnet.CQRS.Transport.Redis.csproj",
             "Jeninnet.CQRS.Transport.SignalR/Jeninnet.CQRS.Transport.SignalR.csproj",
+            "Jeninnet.CQRS.Transport.SqlServer/Jeninnet.CQRS.Transport.SqlServer.csproj",
             "Jeninnet.CQRS.Validation/Jeninnet.CQRS.Validation.csproj"
           ]
         }

@@ -217,7 +217,9 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
             ct => channel.BasicPublishAsync(
                 exchange: topology.Exchange,
                 routingKey: topology.RoutingKey,
-                mandatory: true,
+                // Publish is fan-out: an exchange with no bound queue is a valid no-op, not a
+                // failed publish. Send keeps mandatory=true so a missing queue fails loudly.
+                mandatory: false,
                 basicProperties: CreateProperties(envelope),
                 body: envelope.Payload,
                 cancellationToken: ct).AsTask(),

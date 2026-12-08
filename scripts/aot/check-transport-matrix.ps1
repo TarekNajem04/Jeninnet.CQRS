@@ -21,7 +21,7 @@ $expected = @(
         Sort-Object Name |
         ForEach-Object { $_.Name }
 )
-$knownPackages = @($expected + 'Jeninnet.CQRS.Idempotency.EntityFrameworkCore')
+$knownPackages = @($expected + 'Jeninnet.CQRS.Idempotency.EntityFrameworkCore' + 'Jeninnet.CQRS.Mcp')
 $rows = @{}
 $inMatrix = $false
 

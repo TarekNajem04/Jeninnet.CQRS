@@ -43,6 +43,20 @@ public sealed class FileSystemClaimCheckTests : ClaimCheckContractTests {
         MSTestAssertions.That(() => claimed.Payload.Should().Equal(payload));
     }
 
+    /// <summary>Keys from message metadata cannot escape the configured root directory.</summary>
+    [TestMethod]
+    public async Task GetAndDelete_RejectPathTraversalKeysAsync() {
+        await MSTestAssertions.ThatAsync(() => FluentActions
+            .Awaiting(() => _store.GetAsync("../../escape", TestContext!.CancellationToken))
+            .Should()
+            .ThrowExactlyAsync<ArgumentException>()).ConfigureAwait(false);
+
+        await MSTestAssertions.ThatAsync(() => FluentActions
+            .Awaiting(() => _store.DeleteAsync("../../escape", TestContext!.CancellationToken))
+            .Should()
+            .ThrowExactlyAsync<ArgumentException>()).ConfigureAwait(false);
+    }
+
     /// <summary>Removes the per-test directory.</summary>
     [TestCleanup]
     public void Cleanup() {

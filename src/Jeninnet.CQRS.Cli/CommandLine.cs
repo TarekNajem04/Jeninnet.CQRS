@@ -41,6 +41,7 @@ public static class CommandLine {
         var all = false;
         var confirm = false;
         var dryRun = true;
+        var dryRunRequested = false;
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var timeout = TimeSpan.FromSeconds(30);
 
@@ -62,6 +63,7 @@ public static class CommandLine {
                     break;
                 case "--dry-run":
                     dryRun = true;
+                    dryRunRequested = true;
                     values["dry-run"] = "true";
                     break;
                 case "--force":
@@ -123,6 +125,10 @@ public static class CommandLine {
                     arguments.Add(arg);
                     break;
             }
+        }
+
+        if(confirm && dryRunRequested) {
+            throw new CliUsageException("--confirm and --dry-run are mutually exclusive.");
         }
 
         return new CliOptions(command, arguments, assembly, json, explain, all, confirm, dryRun, values, timeout);

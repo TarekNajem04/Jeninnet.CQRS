@@ -371,8 +371,6 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
             } else {
                 await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
             }
-
-            await receiver.CompleteMessageAsync(message, cancellationToken).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
@@ -395,6 +393,26 @@ public sealed class AzureServiceBusTransport : IMessageTransport, IAsyncDisposab
                 catch {
                     // Lock expiry redelivers; at-least-once remains.
                 }
+            }
+
+            return;
+        }
+
+        // Completion is not part of the handler transaction: a failed completion means the broker
+        // will redeliver an already-handled message (at-least-once), never that the handler failed.
+        // Abandon so the message returns to the queue instead of being dead-lettered on success.
+        try {
+            await receiver.CompleteMessageAsync(message, cancellationToken).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
+        catch {
+            try {
+                await receiver.AbandonMessageAsync(message, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            }
+            catch {
+                // Lock expiry redelivers; at-least-once remains.
             }
         }
     }

@@ -124,7 +124,9 @@ builder.Services.AddCqrsAdminDashboard(options => {
 
 ## Filters and privacy
 
-- `TenantId` and `MessageType` are applied in SQL.
+- `TenantId` and `MessageType` are applied where the admin store schema supports them. Saga rows do
+  not yet carry a tenant column, so the tenant filter is ignored for saga lists; deploy each tenant
+  with its own saga database until the tenant-key migration lands.
 - Date and time-derived status filters run in memory on SQLite because the provider cannot translate
   `DateTimeOffset` comparisons; SQL Server can push them down later without changing the contract.
 - Header values are redacted by `AdminHeaderRedaction`: authorization, cookies, tokens, secrets,

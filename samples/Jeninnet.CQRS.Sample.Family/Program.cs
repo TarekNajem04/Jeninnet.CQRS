@@ -16,7 +16,8 @@ builder.Services
     .AddSingleton<IValidator<CreateGreetingCommand>, CreateGreetingCommandValidator>();
 
 using var host = builder.Build();
-var broker = host.Services.GetRequiredService<ICqrsBroker>();
+using var scope = host.Services.CreateScope();
+var broker = scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
 
 var english = await broker.DispatchAsync<CreateGreetingCommand, GreetingResult>(
     new CreateGreetingCommand("Ada", "en")).ConfigureAwait(false);

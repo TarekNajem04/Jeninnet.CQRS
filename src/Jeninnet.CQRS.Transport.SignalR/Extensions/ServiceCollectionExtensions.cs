@@ -5,6 +5,8 @@
 // Licensed under the MIT License.
 //
 #if !NETSTANDARD2_0
+using Microsoft.AspNetCore.Authorization;
+
 namespace Jeninnet.CQRS.Transport.SignalR.Extensions;
 
 #else
@@ -52,12 +54,21 @@ public static class ServiceCollectionExtensions {
     /// <summary>Maps the CQRS relay hub at <paramref name="pattern"/>.</summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The hub path; defaults to <c>/cqrs</c>.</param>
+    /// <param name="allowAnonymous">
+    /// When <see langword="false"/> (default), the hub requires an authenticated caller with the
+    /// host's authorization policy. Pass <see langword="true"/> only for a local, trusted relay.
+    /// </param>
     /// <returns>The hub endpoint convention builder for further conventions.</returns>
-    public static HubEndpointConventionBuilder MapCqrsSignalRHub(this IEndpointRouteBuilder endpoints, string pattern = "/cqrs") {
+    public static HubEndpointConventionBuilder MapCqrsSignalRHub(
+        this IEndpointRouteBuilder endpoints,
+        string pattern = "/cqrs",
+        bool allowAnonymous = false) {
         Guard.NotNull(endpoints);
         Guard.NotNullOrWhiteSpace(pattern);
 
-        return endpoints.MapHub<CqrsTransportHub>(pattern);
+        var hub = endpoints.MapHub<CqrsTransportHub>(pattern);
+
+        return allowAnonymous ? hub.AllowAnonymous() : hub.RequireAuthorization();
     }
 #endif
 }

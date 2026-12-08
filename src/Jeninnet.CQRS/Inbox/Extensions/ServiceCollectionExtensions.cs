@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Administration;
-
 namespace Jeninnet.CQRS.Extensions;
 
 /// <summary>

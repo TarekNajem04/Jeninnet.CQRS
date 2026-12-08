@@ -26,7 +26,7 @@ public sealed class SignalRTransportTests : TransportContractTests {
         builder.Services.AddSignalR();
 
         _app = builder.Build();
-        _app.MapCqrsSignalRHub("/cqrs");
+        _app.MapCqrsSignalRHub("/cqrs", allowAnonymous: true);
 
         await _app.StartAsync(testContext.CancellationToken).ConfigureAwait(false);
         _server = _app.GetTestServer();
