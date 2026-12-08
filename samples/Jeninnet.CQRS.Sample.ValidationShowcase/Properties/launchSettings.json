@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Jeninnet.CQRS.Sample.ValidationShowcase": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:6979;http://localhost:6981"
+    }
+  }
+}
