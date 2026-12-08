@@ -13,4 +13,8 @@
         <ProjectReference Include="..\Jeninnet.CQRS.Sagas\Jeninnet.CQRS.Sagas.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <None Include="Schema\*.sql" Pack="true" PackagePath="content\Schema" />
+    </ItemGroup>
+
 </Project>

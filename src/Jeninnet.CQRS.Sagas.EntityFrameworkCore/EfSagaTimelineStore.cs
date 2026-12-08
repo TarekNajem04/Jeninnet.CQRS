@@ -14,15 +14,21 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 public sealed class EfSagaTimelineStore : ISagaTimelineStore {
     private readonly IDbContextFactory<SagaDbContext> _contextFactory;
     private readonly int _maxEntries;
+    private readonly ITenantContext? _tenant;
 
     /// <summary>Initializes the store.</summary>
     /// <param name="contextFactory">The saga context factory. Never <see langword="null"/>.</param>
     /// <param name="options">Retention bounds. Never <see langword="null"/>.</param>
-    public EfSagaTimelineStore(IDbContextFactory<SagaDbContext> contextFactory, IOptions<SagaTimelineOptions> options) {
+    /// <param name="tenant">The ambient tenant; timeline rows are tenant-scoped.</param>
+    public EfSagaTimelineStore(
+        IDbContextFactory<SagaDbContext> contextFactory,
+        IOptions<SagaTimelineOptions> options,
+        ITenantContext? tenant = null) {
         ArgumentNullException.ThrowIfNull(contextFactory);
         ArgumentNullException.ThrowIfNull(options);
 
         _contextFactory = contextFactory;
+        _tenant = tenant;
         _maxEntries = options.Value.MaxEntriesPerSaga;
         if(_maxEntries < 1) {
             throw new ArgumentOutOfRangeException(
@@ -32,12 +38,16 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
         }
     }
 
+    private string CurrentTenantId => _tenant?.Current ?? string.Empty;
+
     /// <inheritdoc />
     public async Task AppendAsync(SagaTimelineEntry entry, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(entry);
 
         await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var tenantId = CurrentTenantId;
         db.SagaTimeline.Add(new SagaTimelineRecordEntity {
+            TenantId = tenantId,
             StateType = entry.StateType,
             SagaId = entry.SagaId,
             TimestampUtc = entry.TimestampUtc,
@@ -54,7 +64,7 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
         });
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await TrimAsync(db, entry.StateType, entry.SagaId, cancellationToken).ConfigureAwait(false);
+        await TrimAsync(db, tenantId, entry.StateType, entry.SagaId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -67,10 +77,11 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
         ArgumentNullException.ThrowIfNull(sagaId);
 
         var take = limit < 1 ? 1 : limit > 1000 ? 1000 : limit;
+        var tenantId = CurrentTenantId;
         await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rows = await db.SagaTimeline
             .AsNoTracking()
-            .Where(row => row.StateType == stateType && row.SagaId == sagaId)
+            .Where(row => row.TenantId == tenantId && row.StateType == stateType && row.SagaId == sagaId)
             .OrderByDescending(row => row.Id)
             .Take(take)
             .ToListAsync(cancellationToken)
@@ -94,9 +105,9 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
             row.ErrorMessage));
     }
 
-    private async Task TrimAsync(SagaDbContext db, string stateType, string sagaId, CancellationToken cancellationToken) {
+    private async Task TrimAsync(SagaDbContext db, string tenantId, string stateType, string sagaId, CancellationToken cancellationToken) {
         var count = await db.SagaTimeline
-            .CountAsync(row => row.StateType == stateType && row.SagaId == sagaId, cancellationToken)
+            .CountAsync(row => row.TenantId == tenantId && row.StateType == stateType && row.SagaId == sagaId, cancellationToken)
             .ConfigureAwait(false);
 
         if(count <= _maxEntries) {
@@ -105,7 +116,7 @@ public sealed class EfSagaTimelineStore : ISagaTimelineStore {
 
         var removeCount = count - _maxEntries;
         var ids = await db.SagaTimeline
-            .Where(row => row.StateType == stateType && row.SagaId == sagaId)
+            .Where(row => row.TenantId == tenantId && row.StateType == stateType && row.SagaId == sagaId)
             .OrderBy(row => row.Id)
             .Select(row => row.Id)
             .Take(removeCount)

@@ -25,7 +25,7 @@ public sealed class InMemorySagaStore(
     private readonly ITenantContext? _tenant = tenant;
     private readonly Lock _sync = new();
     private readonly Dictionary<Key, Entry> _entries = [];
-    private readonly Dictionary<EffectKey, EffectEntry> _effects = [];
+    private readonly Dictionary<string, EffectEntry> _effects = [];
 
     private string CurrentTenantId => _tenant?.Current ?? string.Empty;
 
@@ -35,7 +35,7 @@ public sealed class InMemorySagaStore(
 
         Entry? entry;
         lock(_sync) {
-            _entries.TryGetValue(new Key(stateType, sagaId), out entry);
+            _entries.TryGetValue(new Key(CurrentTenantId, stateType, sagaId), out entry);
         }
 
         if(entry is null) {
@@ -78,7 +78,7 @@ public sealed class InMemorySagaStore(
 
         var bytes = _serializer.Serialize(state, stateType);
         var storedProgress = Copy(progress);
-        var key = new Key(stateType, sagaId);
+        var key = new Key(CurrentTenantId, stateType, sagaId);
         var now = _clock.GetUtcNow();
         var tenantId = CurrentTenantId;
         var stateTypeName = TypeName(stateType);
@@ -104,7 +104,7 @@ public sealed class InMemorySagaStore(
             }
 
             foreach(var effect in prepared) {
-                _effects[new EffectKey(effect.TenantId, effect.Key)] = effect;
+                _effects[effect.Key] = effect;
             }
         }
 
@@ -117,11 +117,12 @@ public sealed class InMemorySagaStore(
         var stateTypeName = TypeName(stateType);
 
         lock(_sync) {
-            _entries.Remove(new Key(stateType, sagaId));
+            _entries.Remove(new Key(CurrentTenantId, stateType, sagaId));
 
             // A deleted saga must not leave effects that could resurrect a follow-up.
             foreach(var key in _effects
-                .Where(pair => string.Equals(pair.Value.SagaId, sagaId, StringComparison.Ordinal) &&
+                .Where(pair => string.Equals(pair.Value.TenantId, CurrentTenantId, StringComparison.Ordinal) &&
+                               string.Equals(pair.Value.SagaId, sagaId, StringComparison.Ordinal) &&
                                string.Equals(pair.Value.StateTypeName, stateTypeName, StringComparison.Ordinal))
                 .Select(static pair => pair.Key)
                 .ToList()) {
@@ -137,7 +138,7 @@ public sealed class InMemorySagaStore(
         Guard.NotNull(stateType);
 
         lock(_sync) {
-            var count = _entries.Keys.LongCount(key => key.StateType == stateType);
+            var count = _entries.Keys.LongCount(key => key.TenantId == CurrentTenantId && key.StateType == stateType);
 
             return Task.FromResult(count);
         }
@@ -149,7 +150,7 @@ public sealed class InMemorySagaStore(
 
         lock(_sync) {
             var entries = _entries
-                .Where(pair => pair.Key.StateType == stateType)
+                .Where(pair => pair.Key.TenantId == CurrentTenantId && pair.Key.StateType == stateType)
                 .Select(pair => {
                     var state = _serializer.Deserialize(pair.Value.State, stateType) as ISagaState;
 
@@ -174,7 +175,7 @@ public sealed class InMemorySagaStore(
 
         lock(_sync) {
             claimed = _effects.Values
-                .Where(effect => IsClaimable(effect, CurrentTenantId, now))
+                .Where(effect => IsClaimable(effect, now))
                 .OrderBy(static effect => effect.DueUtc)
                 .ThenBy(static effect => effect.Key, StringComparer.Ordinal)
                 .Take(batchSize)
@@ -203,10 +204,9 @@ public sealed class InMemorySagaStore(
         ValidateLease(owner, batchSize: 1, leaseDuration);
 
         EffectEntry? effect;
-        var effectKey = new EffectKey(CurrentTenantId, key);
 
         lock(_sync) {
-            if(!_effects.TryGetValue(effectKey, out effect) || !IsClaimable(effect, CurrentTenantId, now)) {
+            if(!_effects.TryGetValue(key, out effect) || !IsClaimable(effect, now)) {
                 return Task.FromResult<SagaEffectLease?>(null);
             }
 
@@ -227,13 +227,12 @@ public sealed class InMemorySagaStore(
         Guard.NotNullOrWhiteSpace(owner);
 
         lock(_sync) {
-            var effectKey = new EffectKey(CurrentTenantId, key);
 
-            if(!_effects.TryGetValue(effectKey, out var effect) || !IsOwnedBy(effect, owner, now)) {
+            if(!_effects.TryGetValue(key, out var effect) || !IsOwnedBy(effect, owner, now)) {
                 return Task.FromResult(false);
             }
 
-            _effects.Remove(effectKey);
+            _effects.Remove(key);
 
             return Task.FromResult(true);
         }
@@ -258,7 +257,7 @@ public sealed class InMemorySagaStore(
         }
 
         lock(_sync) {
-            if(!_effects.TryGetValue(new EffectKey(CurrentTenantId, key), out var effect) || !IsOwnedBy(effect, owner, now)) {
+            if(!_effects.TryGetValue(key, out var effect) || !IsOwnedBy(effect, owner, now)) {
                 return Task.FromResult(false);
             }
 
@@ -284,7 +283,7 @@ public sealed class InMemorySagaStore(
         Guard.NotNullOrWhiteSpace(owner);
 
         lock(_sync) {
-            if(!_effects.TryGetValue(new EffectKey(CurrentTenantId, key), out var effect) || !IsOwnedBy(effect, owner, now)) {
+            if(!_effects.TryGetValue(key, out var effect) || !IsOwnedBy(effect, owner, now)) {
                 return Task.FromResult(false);
             }
 
@@ -390,8 +389,7 @@ public sealed class InMemorySagaStore(
             entry.LeaseExpiresAtUtc ?? (now + leaseDuration));
     }
 
-    private static bool IsClaimable(EffectEntry effect, string tenantId, DateTimeOffset now) =>
-        string.Equals(effect.TenantId, tenantId, StringComparison.Ordinal) &&
+    private static bool IsClaimable(EffectEntry effect, DateTimeOffset now) =>
         effect.FailedAtUtc is null &&
         effect.NextAttemptUtc <= now &&
         !IsOwnedBy(effect, effect.LeaseOwner, now);
@@ -428,9 +426,7 @@ public sealed class InMemorySagaStore(
         Guard.NotNull(stateType);
     }
 
-    private readonly record struct Key(Type StateType, string SagaId);
-
-    private readonly record struct EffectKey(string TenantId, string Key);
+    private readonly record struct Key(string TenantId, Type StateType, string SagaId);
 
     private sealed record Entry(byte[] State, long Version, SagaProgress Progress, DateTimeOffset UpdatedAtUtc);
 

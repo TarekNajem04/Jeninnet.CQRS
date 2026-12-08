@@ -23,6 +23,7 @@ global using Jeninnet.CQRS.Sagas.Administration;
 global using Jeninnet.CQRS.Sagas.Contracts;
 global using Jeninnet.CQRS.Sagas.Extensions;
 global using Jeninnet.CQRS.Serialization;
+global using Jeninnet.CQRS.Tenancy;
 global using Jeninnet.CQRS.Testing;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Diagnostics.HealthChecks;

@@ -43,6 +43,9 @@ for a deferred command, and `OnTimeout` for a timeout event.
 
 - **Correlation:** the first event with an unknown id creates a new saga in the configured initial
   state. A non-initial event for an unknown id is ignored; it never creates a row.
+- **Tenant identity:** `TenantId` is part of the in-memory and EF saga key, timeline rows, and the
+  admin filter. Two tenants may reuse the same correlation id without sharing state. A host that
+  uses tenancy must resolve the tenant and call `ITenantContext.BeginScope` before dispatching.
 - **Transition table:** an event applies only in the declared state. An out-of-order event is
   ignored without writing or publishing anything.
 - **Persistence:** the default `InMemorySagaStore` serializes state through `IMessageSerializer`

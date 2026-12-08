@@ -67,6 +67,8 @@ shape.
 
 - Sagas coordinate workflow; they should not become a dumping ground for domain logic.
 - Correlation IDs must be stable and unique for the workflow instance.
+- The tenant id is part of the saga key; resolve the tenant and open `ITenantContext.BeginScope`
+  before publishing the event, otherwise the row is stored under the empty tenant.
 - Timeouts and compensation paths need explicit tests.
 - Timeline history is diagnostic, not an event-sourcing log. Use a durable outbox or an external
   event store when the history is a business record; see

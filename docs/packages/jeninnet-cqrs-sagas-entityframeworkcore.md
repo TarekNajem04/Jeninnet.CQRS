@@ -70,11 +70,12 @@ builder.Services.AddCqrsEfSagaTimeline();
 
 The table is append-only and trimmed to `SagaTimelineOptions.MaxEntriesPerSaga` per saga after each
 append (500 by default). `EnsureCreatedAsync` creates it; existing databases need the additive
-table below. The saga and archive tables are unchanged.
+table and tenant-key upgrade below. The archive table keeps the tenant id with the state columns.
 
 ```sql
 CREATE TABLE SagaTimeline (
     Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    TenantId NVARCHAR(128) NOT NULL,
     StateType NVARCHAR(1024) NOT NULL,
     SagaId NVARCHAR(256) NOT NULL,
     TimestampUtc DATETIMEOFFSET NOT NULL,
@@ -88,11 +89,11 @@ CREATE TABLE SagaTimeline (
     StepId NVARCHAR(512) NULL,
     ErrorType NVARCHAR(1024) NULL,
     ErrorMessage NVARCHAR(2048) NULL,
-    CONSTRAINT FK_SagaTimeline_Sagas FOREIGN KEY (StateType, SagaId)
-        REFERENCES Sagas (StateType, SagaId) ON DELETE CASCADE
+    CONSTRAINT FK_SagaTimeline_Sagas FOREIGN KEY (TenantId, StateType, SagaId)
+        REFERENCES Sagas (TenantId, StateType, SagaId) ON DELETE CASCADE
 );
-CREATE INDEX IX_SagaTimeline_StateType_SagaId
-    ON SagaTimeline (StateType, SagaId);
+CREATE INDEX IX_SagaTimeline_TenantId_StateType_SagaId
+    ON SagaTimeline (TenantId, StateType, SagaId);
 ```
 
 The foreign key cascades deletes, so removing or archiving a saga removes its timeline rows.
@@ -104,6 +105,7 @@ equivalent:
 
 ```sql
 CREATE TABLE Sagas (
+    TenantId NVARCHAR(128) NOT NULL,
     StateType NVARCHAR(1024) NOT NULL,
     SagaId NVARCHAR(256) NOT NULL,
     State VARBINARY(MAX) NOT NULL,
@@ -112,7 +114,7 @@ CREATE TABLE Sagas (
     Version BIGINT NOT NULL,
     CreatedAtUtc DATETIMEOFFSET NOT NULL,
     UpdatedAtUtc DATETIMEOFFSET NOT NULL,
-    CONSTRAINT PK_Sagas PRIMARY KEY (StateType, SagaId)
+    CONSTRAINT PK_Sagas PRIMARY KEY (TenantId, StateType, SagaId)
 );
 CREATE INDEX IX_Sagas_UpdatedAtUtc ON Sagas (UpdatedAtUtc);
 
@@ -136,10 +138,11 @@ CREATE TABLE SagaEffects (
     CreatedAtUtc DATETIME2 NOT NULL,
     Version BIGINT NOT NULL,
     CONSTRAINT PK_SagaEffects PRIMARY KEY (TenantId, [Key]),
-    CONSTRAINT FK_SagaEffects_Sagas FOREIGN KEY (StateType, SagaId) REFERENCES Sagas(StateType, SagaId) ON DELETE CASCADE
+    CONSTRAINT FK_SagaEffects_Sagas FOREIGN KEY (TenantId, StateType, SagaId) REFERENCES Sagas(TenantId, StateType, SagaId) ON DELETE CASCADE
 );
 CREATE INDEX IX_SagaEffects_NextAttemptUtc_LeaseExpiresAtUtc
     ON SagaEffects (NextAttemptUtc, LeaseExpiresAtUtc);
+CREATE UNIQUE INDEX IX_SagaEffects_Key ON SagaEffects ([Key]);
 CREATE INDEX IX_SagaEffects_SagaId_StateType ON SagaEffects (SagaId, StateType);
 ```
 
@@ -151,17 +154,27 @@ version still matches.
 
 `SagaEffects` is the durable follow-up outbox. `EfSagaStore.SaveWithEffectsAsync` writes the saga
 row and every effect row in one `SaveChanges` transaction, so a crash cannot persist the state
-without its effects. The hosted `SagaEffectDispatcher` leases due rows, retries with exponential
+without its effects. The hosted `SagaEffectDispatcher` leases due rows across tenants, retries with exponential
 backoff, and marks a row terminal after `SagaOptions.EffectMaxAttempts`. Timeouts are stored here
 with a due time and handed to `IDeferredDispatcher` when due; `AddCqrsDeferredDelivery` is still
 required to execute them.
 
-Existing databases need the two progress columns:
+Existing databases that predate progress need the two columns:
 
 ```sql
 ALTER TABLE Sagas ADD CurrentState NVARCHAR(128) NOT NULL DEFAULT '';
 ALTER TABLE Sagas ADD Progress NVARCHAR(MAX) NOT NULL DEFAULT '{}';
 ```
+
+### Upgrading the tenant key (CQRS-154)
+
+A database created before the tenant-key change has `Sagas` keyed by `(StateType, SagaId)`. Run
+`Schema/saga-tenant-key-v1.sql` (SQL Server/Azure SQL) to add `TenantId`, swap the primary keys, and
+rebuild the timeline/effect foreign keys. Existing rows receive the empty tenant (`N''`), so a
+single-tenant deployment keeps its data; assign real tenant ids before enabling multi-tenancy.
+SQLite cannot drop a primary key in place: recreate the saga database with `EnsureCreated` (or
+rebuild the tables) and migrate rows explicitly. The script is idempotent for the column additions
+and constraint swap; back up the database first.
 
 ## Retention
 

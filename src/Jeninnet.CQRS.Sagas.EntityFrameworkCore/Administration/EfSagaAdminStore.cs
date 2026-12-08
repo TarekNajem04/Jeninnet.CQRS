@@ -10,16 +10,24 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore.Administration;
 /// <summary>EF Core admin operations for saga rows.</summary>
 public sealed class EfSagaAdminStore(
     IDbContextFactory<SagaDbContext> contextFactory,
-    IServiceProvider services) : ISagaAdminStore {
+    IServiceProvider services,
+    ITenantContext? tenant = null) : ISagaAdminStore {
     private readonly IDbContextFactory<SagaDbContext> _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private readonly ITenantContext? _tenant = tenant;
+
+    private string CurrentTenantId => _tenant?.Current ?? string.Empty;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(filter);
 
         await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var query = BuildQuery(db, filter);
+        var ambientTenant = CurrentTenantId;
+        var tenantId = string.IsNullOrEmpty(ambientTenant)
+            ? filter.TenantId ?? string.Empty
+            : ambientTenant;
+        var query = BuildQuery(db, filter, tenantId);
         var candidates = await query
             .AsNoTracking()
             .ToListAsync(cancellationToken)
@@ -43,9 +51,10 @@ public sealed class EfSagaAdminStore(
 
         await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var resolved = _services.GetService<ISagaAdminCatalog>()?.ResolveStateType(stateType) ?? stateType;
+        var tenantId = CurrentTenantId;
         var row = await db.Sagas
             .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.StateType == resolved && row.SagaId == sagaId, cancellationToken)
+            .FirstOrDefaultAsync(row => row.TenantId == tenantId && row.StateType == resolved && row.SagaId == sagaId, cancellationToken)
             .ConfigureAwait(false);
 
         return row is null
@@ -90,8 +99,8 @@ public sealed class EfSagaAdminStore(
         return await executor.ExecuteAsync(actor, stateType, sagaId, action, cancellationToken).ConfigureAwait(false);
     }
 
-    private static IQueryable<SagaRecordEntity> BuildQuery(SagaDbContext db, AdminMessageFilter filter) {
-        IQueryable<SagaRecordEntity> query = db.Sagas;
+    private static IQueryable<SagaRecordEntity> BuildQuery(SagaDbContext db, AdminMessageFilter filter, string tenantId) {
+        var query = db.Sagas.Where(row => row.TenantId == tenantId);
 
         if(!string.IsNullOrWhiteSpace(filter.MessageType)) {
             query = query.Where(row => row.StateType.Contains(filter.MessageType));
@@ -125,7 +134,7 @@ public sealed class EfSagaAdminStore(
             row.SagaId,
             "saga",
             SimplifyTypeName(row.StateType),
-            null,
+            row.TenantId,
             row.CurrentState,
             row.UpdatedAtUtc,
             0,

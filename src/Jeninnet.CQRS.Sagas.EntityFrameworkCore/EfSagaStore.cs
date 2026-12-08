@@ -36,10 +36,11 @@ public sealed class EfSagaStore(
         ValidateKey(sagaId, stateType);
 
         var stateTypeName = TypeName(stateType);
+        var tenantId = CurrentTenantId;
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var entity = await db.Sagas
             .AsNoTracking()
-            .FirstOrDefaultAsync(record => record.SagaId == sagaId && record.StateType == stateTypeName, cancellationToken)
+            .FirstOrDefaultAsync(record => record.TenantId == tenantId && record.SagaId == sagaId && record.StateType == stateTypeName, cancellationToken)
             .ConfigureAwait(false);
 
         if(entity is null) {
@@ -85,11 +86,13 @@ public sealed class EfSagaStore(
         var progressJson = WriteProgress(progress);
         var now = _clock.GetUtcNow();
         var prepared = PrepareEffects(effects, sagaId, stateTypeName, now);
+        var tenantId = CurrentTenantId;
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
         if(expectedVersion is 0) {
             db.Sagas.Add(new SagaRecordEntity {
+                TenantId = tenantId,
                 SagaId = sagaId,
                 StateType = stateTypeName,
                 State = payload,
@@ -101,7 +104,7 @@ public sealed class EfSagaStore(
             });
         } else {
             var existing = await db.Sagas
-                .FirstOrDefaultAsync(record => record.SagaId == sagaId && record.StateType == stateTypeName, cancellationToken)
+                .FirstOrDefaultAsync(record => record.TenantId == tenantId && record.SagaId == sagaId && record.StateType == stateTypeName, cancellationToken)
                 .ConfigureAwait(false);
 
             if(existing is null) {
@@ -138,15 +141,16 @@ public sealed class EfSagaStore(
         ValidateKey(sagaId, stateType);
 
         var stateTypeName = TypeName(stateType);
+        var tenantId = CurrentTenantId;
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
         await db.SagaEffects
-            .Where(record => record.SagaId == sagaId && record.StateType == stateTypeName)
+            .Where(record => record.TenantId == tenantId && record.SagaId == sagaId && record.StateType == stateTypeName)
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
         await db.Sagas
-            .Where(record => record.SagaId == sagaId && record.StateType == stateTypeName)
+            .Where(record => record.TenantId == tenantId && record.SagaId == sagaId && record.StateType == stateTypeName)
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -158,11 +162,12 @@ public sealed class EfSagaStore(
         ArgumentNullException.ThrowIfNull(stateType);
 
         var stateTypeName = TypeName(stateType);
+        var tenantId = CurrentTenantId;
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
         return await db.Sagas
             .AsNoTracking()
-            .LongCountAsync(record => record.StateType == stateTypeName, cancellationToken)
+            .LongCountAsync(record => record.TenantId == tenantId && record.StateType == stateTypeName, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -171,10 +176,11 @@ public sealed class EfSagaStore(
         ArgumentNullException.ThrowIfNull(stateType);
 
         var stateTypeName = TypeName(stateType);
+        var tenantId = CurrentTenantId;
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rows = await db.Sagas
             .AsNoTracking()
-            .Where(record => record.StateType == stateTypeName)
+            .Where(record => record.TenantId == tenantId && record.StateType == stateTypeName)
             .Select(static record => new { record.SagaId, record.CurrentState, record.UpdatedAtUtc })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -193,12 +199,10 @@ public sealed class EfSagaStore(
         ValidateLease(owner, batchSize, leaseDuration);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var tenantId = CurrentTenantId;
         var nowUtc = now.UtcDateTime;
         var candidates = await db.SagaEffects
             .AsNoTracking()
-            .Where(record => record.TenantId == tenantId &&
-                             record.FailedAtUtc == null &&
+            .Where(record => record.FailedAtUtc == null &&
                              record.NextAttemptUtc <= nowUtc &&
                              (record.LeaseOwner == null ||
                               record.LeaseExpiresAtUtc == null ||
@@ -240,7 +244,7 @@ public sealed class EfSagaStore(
 
         var records = await db.SagaEffects
             .AsNoTracking()
-            .Where(record => record.TenantId == tenantId && claimed.Contains(record.Key) && record.LeaseOwner == owner)
+            .Where(record => claimed.Contains(record.Key) && record.LeaseOwner == owner)
             .OrderBy(static record => record.DueUtc)
             .ThenBy(static record => record.Key)
             .ToListAsync(cancellationToken)
@@ -260,12 +264,10 @@ public sealed class EfSagaStore(
         ValidateLease(owner, batchSize: 1, leaseDuration);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var tenantId = CurrentTenantId;
         var nowUtc = now.UtcDateTime;
         var candidate = await db.SagaEffects
             .AsNoTracking()
-            .FirstOrDefaultAsync(record => record.TenantId == tenantId &&
-                                           record.Key == key &&
+            .FirstOrDefaultAsync(record => record.Key == key &&
                                            record.FailedAtUtc == null &&
                                            record.NextAttemptUtc <= nowUtc &&
                                            (record.LeaseOwner == null ||
@@ -295,7 +297,7 @@ public sealed class EfSagaStore(
 
         var claimed = await db.SagaEffects
             .AsNoTracking()
-            .FirstAsync(record => record.TenantId == tenantId && record.Key == key && record.LeaseOwner == owner, cancellationToken)
+            .FirstAsync(record => record.Key == key && record.LeaseOwner == owner, cancellationToken)
             .ConfigureAwait(false);
 
         return Rebuild(claimed, now, leaseDuration);
@@ -313,8 +315,7 @@ public sealed class EfSagaStore(
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var nowUtc = now.UtcDateTime;
         var deleted = await db.SagaEffects
-            .Where(record => record.TenantId == CurrentTenantId &&
-                             record.Key == key &&
+            .Where(record => record.Key == key &&
                              record.LeaseOwner == owner &&
                              record.LeaseExpiresAtUtc != null &&
                              record.LeaseExpiresAtUtc > nowUtc)
@@ -349,8 +350,7 @@ public sealed class EfSagaStore(
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var updated = await db.SagaEffects
-            .Where(record => record.TenantId == CurrentTenantId &&
-                             record.Key == key &&
+            .Where(record => record.Key == key &&
                              record.LeaseOwner == owner &&
                              record.LeaseExpiresAtUtc != null &&
                              record.LeaseExpiresAtUtc > nowUtc)
@@ -381,8 +381,7 @@ public sealed class EfSagaStore(
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var nowUtc = now.UtcDateTime;
         var updated = await db.SagaEffects
-            .Where(record => record.TenantId == CurrentTenantId &&
-                             record.Key == key &&
+            .Where(record => record.Key == key &&
                              record.LeaseOwner == owner &&
                              record.LeaseExpiresAtUtc != null &&
                              record.LeaseExpiresAtUtc > nowUtc)

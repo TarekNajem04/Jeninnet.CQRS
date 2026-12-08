@@ -46,6 +46,7 @@ public sealed class EfSagaRetentionStore(
 
         if(policy.Action is RetentionAction.Archive) {
             db.SagaArchive.AddRange(due.Select(record => new SagaArchiveRecordEntity {
+                TenantId = record.TenantId,
                 StateType = record.StateType,
                 SagaId = record.SagaId,
                 State = record.State,

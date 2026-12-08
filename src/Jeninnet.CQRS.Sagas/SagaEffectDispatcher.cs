@@ -197,15 +197,17 @@ public sealed class SagaEffectDispatcher : BackgroundService {
         }
     }
 
-    private Task ObserveFaultAsync(SagaEffectLease lease, Exception error, CancellationToken cancellationToken) {
+    private async Task ObserveFaultAsync(SagaEffectLease lease, Exception error, CancellationToken cancellationToken) {
         if(_observers is null) {
-            return Task.CompletedTask;
+            await Task.CompletedTask;
+            return;
         }
 
         var stateType = Type.GetType(lease.StateTypeName, throwOnError: false);
 
         if(stateType is null) {
-            return Task.CompletedTask;
+            await Task.CompletedTask;
+            return;
         }
 
         var context = new SagaObservationContext(
@@ -214,7 +216,9 @@ public sealed class SagaEffectDispatcher : BackgroundService {
             lease.Effect?.MessageType ?? typeof(SagaEffect),
             Status: SagaDispatchStatus.Transitioned);
 
-        return _observers.OnFaultAsync(context, error, cancellationToken);
+        using var tenantScope = _tenant?.EnterScope(lease.TenantId);
+
+        await _observers.OnFaultAsync(context, error, cancellationToken);
     }
 
     private async Task ReleaseAsync(IReadOnlyList<SagaEffectLease> leases, int startIndex, CancellationToken cancellationToken) {

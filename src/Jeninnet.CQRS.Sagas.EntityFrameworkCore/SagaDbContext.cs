@@ -31,7 +31,8 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         modelBuilder.Entity<SagaRecordEntity>(static entity => {
-            entity.HasKey(static record => new { record.StateType, record.SagaId });
+            entity.HasKey(static record => new { record.TenantId, record.StateType, record.SagaId });
+            entity.Property(static record => record.TenantId).HasMaxLength(128);
             entity.Property(static record => record.StateType).HasMaxLength(1024);
             entity.Property(static record => record.SagaId).HasMaxLength(256);
             entity.Property(static record => record.State).IsRequired();
@@ -53,15 +54,17 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.Property(static record => record.LastErrorMessage).HasMaxLength(2048);
             entity.Property(static record => record.Payload).IsRequired();
             entity.HasIndex(static record => new { record.NextAttemptUtc, record.LeaseExpiresAtUtc });
+            entity.HasIndex(static record => record.Key).IsUnique();
             entity.HasIndex(static record => new { record.SagaId, record.StateType });
             entity.HasOne<SagaRecordEntity>()
                 .WithMany()
-                .HasForeignKey(static record => new { record.StateType, record.SagaId })
+                .HasForeignKey(static record => new { record.TenantId, record.StateType, record.SagaId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<SagaArchiveRecordEntity>(static entity => {
-            entity.HasKey(static record => new { record.StateType, record.SagaId, record.ArchivedAtUtc });
+            entity.HasKey(static record => new { record.TenantId, record.StateType, record.SagaId, record.ArchivedAtUtc });
+            entity.Property(static record => record.TenantId).HasMaxLength(128);
             entity.Property(static record => record.StateType).HasMaxLength(1024);
             entity.Property(static record => record.SagaId).HasMaxLength(256);
             entity.Property(static record => record.State).IsRequired();
@@ -91,6 +94,7 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
         modelBuilder.Entity<SagaTimelineRecordEntity>(static entity => {
             entity.HasKey(static record => record.Id);
             entity.Property(static record => record.Id).ValueGeneratedOnAdd();
+            entity.Property(static record => record.TenantId).HasMaxLength(128);
             entity.Property(static record => record.StateType).HasMaxLength(1024);
             entity.Property(static record => record.SagaId).HasMaxLength(256);
             entity.Property(static record => record.FromState).HasMaxLength(128);
@@ -102,9 +106,9 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.Property(static record => record.ErrorMessage).HasMaxLength(2048);
             entity.HasOne<SagaRecordEntity>()
                 .WithMany()
-                .HasForeignKey(static record => new { record.StateType, record.SagaId })
+                .HasForeignKey(static record => new { record.TenantId, record.StateType, record.SagaId })
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(static record => new { record.StateType, record.SagaId, record.TimestampUtc });
+            entity.HasIndex(static record => new { record.TenantId, record.StateType, record.SagaId, record.TimestampUtc });
         });
     }
 }

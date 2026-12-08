@@ -46,6 +46,18 @@ public sealed class AdminCommandTests {
     }
 
     [TestMethod]
+    public void Outbox_List_Tenant_Filter_Is_Forwarded() {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exit = CliRunner.Run(["outbox", "list", "--tenant", "acme", "--assembly", typeof(AdminCommandTests).Assembly.Location, "--json"], output, error);
+
+        MSTestAssertions.That(() => exit.Should().Be(0));
+        using var document = JsonDocument.Parse(output.ToString());
+        MSTestAssertions.That(() => document.RootElement.GetProperty("filter").GetProperty("tenantId").GetString().Should().Be("acme"));
+    }
+
+    [TestMethod]
     public void DeadLetter_Replay_Returns_Success() {
         var output = new StringWriter();
         var error = new StringWriter();

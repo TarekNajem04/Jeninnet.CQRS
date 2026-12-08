@@ -11,6 +11,9 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 /// the identity column preserves append order when timestamps tie.
 /// </summary>
 public sealed class SagaTimelineRecordEntity {
+    /// <summary>Gets or sets the tenant id; empty without tenancy.</summary>
+    public string TenantId { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the identity key.</summary>
     public long Id { get; set; }
 

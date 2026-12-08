@@ -16,12 +16,15 @@ public sealed class InMemorySagaTimelineStore : ISagaTimelineStore {
     private readonly Lock _sync = new();
     private readonly Dictionary<Key, List<SagaTimelineEntry>> _entries = [];
     private readonly int _maxEntries;
+    private readonly ITenantContext? _tenant;
 
     /// <summary>Initializes the store.</summary>
     /// <param name="options">Retention bounds. Never <see langword="null"/>.</param>
-    public InMemorySagaTimelineStore(IOptions<SagaTimelineOptions> options) {
+    /// <param name="tenant">The ambient tenant; timeline rows are tenant-scoped.</param>
+    public InMemorySagaTimelineStore(IOptions<SagaTimelineOptions> options, ITenantContext? tenant = null) {
         Guard.NotNull(options);
 
+        _tenant = tenant;
         _maxEntries = options.Value.MaxEntriesPerSaga;
         if(_maxEntries < 1) {
             throw new ArgumentOutOfRangeException(
@@ -36,7 +39,7 @@ public sealed class InMemorySagaTimelineStore : ISagaTimelineStore {
         Guard.NotNull(entry);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var key = new Key(entry.StateType, entry.SagaId);
+        var key = new Key(CurrentTenantId, entry.StateType, entry.SagaId);
         lock(_sync) {
             if(!_entries.TryGetValue(key, out var rows)) {
                 rows = [];
@@ -64,7 +67,7 @@ public sealed class InMemorySagaTimelineStore : ISagaTimelineStore {
 
         var take = limit < 1 ? 1 : limit > 1000 ? 1000 : limit;
         lock(_sync) {
-            if(!_entries.TryGetValue(new Key(stateType, sagaId), out var rows) || rows.Count == 0) {
+            if(!_entries.TryGetValue(new Key(CurrentTenantId, stateType, sagaId), out var rows) || rows.Count == 0) {
                 return Task.FromResult<IReadOnlyList<SagaTimelineEntry>>([]);
             }
 
@@ -74,5 +77,7 @@ public sealed class InMemorySagaTimelineStore : ISagaTimelineStore {
         }
     }
 
-    private readonly record struct Key(string StateType, string SagaId);
+    private string CurrentTenantId => _tenant?.Current ?? string.Empty;
+
+    private readonly record struct Key(string TenantId, string StateType, string SagaId);
 }

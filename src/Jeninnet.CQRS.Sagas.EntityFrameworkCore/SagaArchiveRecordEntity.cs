@@ -8,6 +8,9 @@ namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 
 /// <summary>Archived copy of a terminal saga row, with the archival timestamp.</summary>
 public sealed class SagaArchiveRecordEntity {
+    /// <summary>Gets or sets the tenant id. Part of the primary key; empty without tenancy.</summary>
+    public string TenantId { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the assembly-qualified state type name.</summary>
     public string StateType { get; set; } = string.Empty;
 
