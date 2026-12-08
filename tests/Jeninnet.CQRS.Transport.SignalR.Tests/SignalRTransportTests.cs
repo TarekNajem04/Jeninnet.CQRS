@@ -109,7 +109,7 @@ public sealed class SignalRTransportTests : TransportContractTests {
     }
 
     [TestMethod]
-    public void AddCqrsSignalR_RegistersTheTransportAndSelectsExternalMode() {
+    public void AddCqrsSignalR_RegistersTheTransport() {
         // Arrange
         var services = new ServiceCollection();
 
@@ -124,6 +124,7 @@ public sealed class SignalRTransportTests : TransportContractTests {
 
     private static SignalRTransportOptions CreateOptions(string hubUrl) {
         var options = new SignalRTransportOptions { HubUrl = hubUrl };
+        options.Subscriptions.Add(new SignalRSubscription { MessageType = typeof(TransportContractMessage) });
         options.ReconnectDelays.Clear();
         options.ReconnectDelays.Add(TimeSpan.Zero);
         options.ReconnectDelays.Add(TimeSpan.FromMilliseconds(100));
@@ -160,6 +161,46 @@ public sealed class SignalRTransportTests : TransportContractTests {
         await app.DisposeAsync().ConfigureAwait(false);
     }
 
+    [TestMethod]
+    public async Task Publish_ReachesOnlyTheSubscribedTenantAndTypeAsync() {
+        // Arrange: two clients on the same hub with different type subscriptions.
+        var serializer = CreateSerializer();
+        var subscribed = new TransportProbe();
+        var other = new TransportProbe();
+        var subscribedOptions = CreateOptions("http://localhost/cqrs");
+        var otherOptions = CreateOptions("http://localhost/cqrs");
+        otherOptions.Subscriptions.Clear();
+        otherOptions.Subscriptions.Add(new SignalRSubscription { MessageType = typeof(OtherSignalRMessage) });
+
+        ConfigureTestServer(subscribedOptions);
+        ConfigureTestServer(otherOptions);
+
+        await using var subscribedTransport = new SignalRTransport(
+            Options.Create(subscribedOptions), serializer, [subscribed], new TransportNamingConvention("cqrs.signalr.scoped"));
+        await using var otherTransport = new SignalRTransport(
+            Options.Create(otherOptions), serializer, [other], new TransportNamingConvention("cqrs.signalr.other"));
+
+        await subscribedTransport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+        await otherTransport.StartAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Act
+        await subscribedTransport.PublishAsync(
+            new TransportContractMessage("scoped", 1),
+            cancellationToken: TestContext.CancellationToken).ConfigureAwait(false);
+        await WaitForAsync(() => subscribed.Received.Count >= 1, "scoped SignalR delivery").ConfigureAwait(false);
+        await Task.Delay(250, TestContext.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        MSTestAssertions.That(() => subscribed.Received.Should().HaveCount(1));
+        MSTestAssertions.That(() => other.Received.Should().BeEmpty());
+    }
+
+    private static void ConfigureTestServer(SignalRTransportOptions options) =>
+        options.ConfigureConnection = connection => {
+            connection.Transports = HttpTransportType.LongPolling;
+            connection.HttpMessageHandlerFactory = _ => _server!.CreateHandler();
+        };
+
     private static async Task WaitForAsync(Func<bool> condition, string what, TimeSpan? timeout = null) {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
 
@@ -173,4 +214,6 @@ public sealed class SignalRTransportTests : TransportContractTests {
 
         MSTestAssertions.That(() => condition().Should().BeTrue($"timed out waiting for: {what}"));
     }
+    private sealed record OtherSignalRMessage(string Value);
+
 }

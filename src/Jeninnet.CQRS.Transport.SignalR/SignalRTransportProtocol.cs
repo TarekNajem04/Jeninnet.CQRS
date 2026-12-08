@@ -14,8 +14,21 @@ public static class SignalRTransportProtocol {
     /// <summary>The hub method a client invokes for point-to-point delivery.</summary>
     public const string SendMethod = "Send";
 
-    /// <summary>The hub method a client invokes to fan out to all connected clients.</summary>
+    /// <summary>The hub method a client invokes to fan out to subscribed clients.</summary>
     public const string PublishMethod = "Publish";
+
+    /// <summary>The hub method a client invokes to join its tenant/type subscription groups.</summary>
+    public const string SubscribeMethod = "SubscribeAsync";
+
+    /// <summary>
+    /// Builds the group name for one tenant and message type. A <see langword="null"/> or empty
+    /// tenant addresses the unscoped group; publishes and subscriptions must use the same key.
+    /// </summary>
+    /// <param name="messageType">The message type carried on the wire.</param>
+    /// <param name="tenantId">The tenant partition, or <see langword="null"/> for the global one.</param>
+    /// <returns>The SignalR group name.</returns>
+    public static string GroupName(string messageType, string? tenantId) =>
+        $"cqrs\u001f{tenantId ?? string.Empty}\u001f{messageType}";
 }
 
 /// <summary>

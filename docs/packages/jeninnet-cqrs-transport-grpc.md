@@ -64,6 +64,9 @@ services when tenants must not share a relay.
   readiness acknowledgement, so `StartAsync` returns only after the server has registered it.
 - The default subject comes from `TransportNamingConvention`; set `GrpcSubscription.Subject` to use
   an existing subject.
+- Use the subscription subject as the tenant partition (or include the tenant in it). The relay
+  routes strictly by message type and subject; the host's authorization policy must enforce the
+  caller's tenant.
 
 ### Wire contract
 

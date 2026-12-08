@@ -53,9 +53,13 @@ service, and wires the shared receive pipeline. User registrations made before i
 trusted relay. Every connected client receives every published envelope, so run separate hubs/hosts
 when tenants must not share a relay.
 
-- **Publish** invokes the hub's `Publish` method; the relay hub fans the envelope out to every
- connected client, including the sender. Each client transport dispatches to all registered
- handlers.
+- **Publish** invokes the hub's `Publish` method; the relay hub sends the envelope only to the
+ tenant/type group that matches the envelope, never to every connected client. Declare the types
+ a client consumes with `SignalRTransportOptions.Subscriptions` (with an optional `TenantId`);
+ the client joins those groups after connecting and re-joins them after a reconnect. A client
+ with no subscriptions receives no published messages. Derive the hub and override
+ `CanSubscribe` to bind a requested tenant to the caller's tenant claim. Each client transport
+ dispatches to all registered handlers.
 - **Send** invokes the hub's `Send` method; the relay returns the envelope to the calling
  connection, whose transport dispatches to the first handler. SignalR has no broker-side
  point-to-point queue; use hub groups or a broker when another consumer must receive it.

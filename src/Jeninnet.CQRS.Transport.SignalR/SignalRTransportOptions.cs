@@ -41,4 +41,23 @@ public sealed class SignalRTransportOptions {
     /// example to add an access-token provider or a test-server message handler.
     /// </summary>
     public Action<HttpConnectionOptions>? ConfigureConnection { get; set; }
+
+    /// <summary>
+    /// Gets the message types this client consumes, grouped by tenant. The client joins one
+    /// tenant/type group per subscription after connecting and re-joins them after a reconnect;
+    /// a publish reaches only the matching group instead of every connected client.
+    /// </summary>
+    public IList<SignalRSubscription> Subscriptions { get; } = [];
+}
+
+/// <summary>One tenant/type subscription for the SignalR relay.</summary>
+public sealed class SignalRSubscription {
+    /// <summary>Gets or sets the message type to receive.</summary>
+    public Type MessageType { get; set; } = typeof(object);
+
+    /// <summary>
+    /// Gets or sets the tenant partition, or <see langword="null"/> for unscoped messages. The
+    /// relay hub must authorize the requested tenant before adding the connection to the group.
+    /// </summary>
+    public string? TenantId { get; set; }
 }

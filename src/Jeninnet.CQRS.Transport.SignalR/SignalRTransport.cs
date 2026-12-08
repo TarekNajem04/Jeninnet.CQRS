@@ -38,6 +38,11 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
             LogLevel.Warning,
             new EventId(4, "SignalRClosed"),
             "The SignalR transport closed its connection.");
+    private static readonly Action<ILogger, Exception?> _subscriptionFailed =
+        LoggerMessage.Define(
+            LogLevel.Warning,
+            new EventId(5, "SignalRSubscriptionFailed"),
+            "The SignalR transport could not restore its subscription groups.");
 
     private readonly SignalRTransportOptions _options;
     private readonly IMessageTransportHandler[] _handlers;
@@ -126,6 +131,7 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
 
             try {
                 await connection.StartAsync(timeout.Token).ConfigureAwait(false);
+                await SubscribeAsync(connection, timeout.Token).ConfigureAwait(false);
             }
             catch(OperationCanceledException) when(!cancellationToken.IsCancellationRequested) {
                 ResetStarted();
@@ -269,6 +275,31 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
         await connection.InvokeAsync(method, ToWire(envelope), cancellationToken).ConfigureAwait(false);
     }
 
+    private async Task SubscribeAsync(HubConnection connection, CancellationToken cancellationToken) {
+        if(_options.Subscriptions.Count == 0) {
+            return;
+        }
+
+        foreach(var group in _options.Subscriptions.GroupBy(static subscription => subscription.TenantId ?? string.Empty, StringComparer.Ordinal)) {
+            var messageTypes = group
+                .Select(static subscription => subscription.MessageType.AssemblyQualifiedName
+                    ?? subscription.MessageType.FullName
+                    ?? subscription.MessageType.Name)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+
+            if(messageTypes.Length == 0) {
+                continue;
+            }
+
+            await connection.InvokeAsync(
+                SignalRTransportProtocol.SubscribeMethod,
+                messageTypes,
+                group.Key.Length == 0 ? null : group.Key,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private HubConnection BuildConnection() {
         var builder = new HubConnectionBuilder()
             .WithUrl(_options.HubUrl, connectionOptions => _options.ConfigureConnection?.Invoke(connectionOptions));
@@ -336,12 +367,26 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
         return Task.CompletedTask;
     }
 
-    private Task OnReconnectedAsync(string? connectionId) {
+    private async Task OnReconnectedAsync(string? connectionId) {
         if(_logger is not null) {
             _reconnected(_logger, connectionId, null);
         }
 
-        return Task.CompletedTask;
+        var connection = _connection;
+
+        if(connection is null) {
+            return;
+        }
+
+        try {
+            // SignalR group membership is per connection; a reconnect needs a fresh Subscribe.
+            await SubscribeAsync(connection, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch(Exception error) {
+            if(_logger is not null) {
+                _subscriptionFailed(_logger, error);
+            }
+        }
     }
 
     private Task OnClosedAsync(Exception? error) {
