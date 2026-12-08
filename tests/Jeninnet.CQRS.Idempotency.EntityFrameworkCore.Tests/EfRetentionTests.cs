@@ -161,6 +161,75 @@ public sealed class EfRetentionTests {
     }
 
     [TestMethod]
+    public async Task OutboxDelete_KeepsAClaimCheckStillReferencedByAnotherRowAsync() {
+        // Arrange
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var file = NewDbFile();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddCqrsEfNotificationOutbox(db => db.UseSqlite($"Data Source={file}"));
+        services.AddCqrsEfClaimCheck(configure: options => options.ThresholdBytes = 1);
+        services.AddCqrsEfRetention(configure: options => {
+            options.DryRun = false;
+            options.AddPolicy(RetentionStoreNames.Outbox, new RetentionPolicy {
+                Retention = TimeSpan.FromDays(1),
+                Action = RetentionAction.Delete,
+            });
+        });
+
+        await using var provider = services.BuildServiceProvider();
+        EnsureCreated(provider);
+
+        var claims = provider.GetRequiredService<IClaimCheckStore>();
+        var payload = new byte[64];
+        Random.Shared.NextBytes(payload);
+        var key = await claims.PutAsync(payload, "application/json", TestContext!.CancellationToken).ConfigureAwait(false);
+        var old = clock.GetUtcNow().AddDays(-10);
+        var fresh = clock.GetUtcNow();
+        var factory = provider.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>();
+
+        await using(var db = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false)) {
+            db.OutboxNotifications.Add(new OutboxRecord {
+                TenantId = string.Empty,
+                Key = "old",
+                NotificationType = "test",
+                Payload = string.Empty,
+                ClaimCheckKey = key,
+                StagedAtUtc = old,
+                CompletedAtUtc = old,
+                Version = 1,
+            });
+            db.OutboxNotifications.Add(new OutboxRecord {
+                TenantId = string.Empty,
+                Key = "fresh",
+                NotificationType = "test",
+                Payload = string.Empty,
+                ClaimCheckKey = key,
+                StagedAtUtc = fresh,
+                CompletedAtUtc = fresh,
+                Version = 1,
+            });
+            await db.SaveChangesAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+        }
+
+        // Act: the old row is deleted, the fresh row still references the shared content.
+        await provider.GetRequiredService<RetentionSweeper>()
+            .SweepOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        Assert.IsNotNull(await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false));
+
+        // Act: the fresh row ages out too, so the last reference disappears.
+        clock.SetUtcNow(clock.GetUtcNow().AddDays(10));
+        await provider.GetRequiredService<RetentionSweeper>()
+            .SweepOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert
+        Assert.IsNull(await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false));
+    }
+
+    [TestMethod]
     public async Task Jobs_ArchiveOnlyTerminalRowsPastRetentionAsync() {
         // Arrange
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));

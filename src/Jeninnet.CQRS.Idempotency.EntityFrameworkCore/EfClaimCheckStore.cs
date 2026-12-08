@@ -20,16 +20,26 @@ public sealed class EfClaimCheckStore(IDbContextFactory<IdempotencyDbContext> fa
     public async Task<string> PutAsync(ReadOnlyMemory<byte> payload, string contentType, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
-        var key = Guid.NewGuid().ToString("N");
+        // Content-addressed: identical payloads share one row, matching the blob stores.
+        var key = ClaimCheckKey.Compute(payload, contentType);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        db.ClaimChecks.Add(new ClaimCheckRecord {
-            Key = key,
-            ContentType = contentType,
-            Payload = payload.ToArray(),
-            CreatedAtUtc = _clock.GetUtcNow(),
-        });
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if(!await db.ClaimChecks.AsNoTracking().AnyAsync(record => record.Key == key, cancellationToken).ConfigureAwait(false)) {
+            db.ClaimChecks.Add(new ClaimCheckRecord {
+                Key = key,
+                ContentType = contentType,
+                Payload = payload.ToArray(),
+                CreatedAtUtc = _clock.GetUtcNow(),
+            });
+
+            try {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch(DbUpdateException) {
+                // Another writer staged the same content first; the row already exists.
+            }
+        }
 
         return key;
     }

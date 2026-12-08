@@ -237,16 +237,55 @@ public sealed class EfOutboxRetentionStore(
                 CompletedAtUtc = record.CompletedAtUtc,
                 ArchivedAtUtc = now,
             }));
-        } else if(_claimChecks is not null) {
-            foreach(var record in due) {
-                await _claimChecks.DeleteAsync(record.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
-            }
         }
+
+        var claimCheckKeys = policy.Action is RetentionAction.Delete && _claimChecks is not null
+            ? due.Select(static record => record.ClaimCheckKey)
+                .Where(static key => !string.IsNullOrWhiteSpace(key))
+                .Select(static key => key!)
+                .Distinct(StringComparer.Ordinal)
+                .ToList()
+            : [];
 
         db.OutboxNotifications.RemoveRange(due);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
+        // Delete a claim check only when no remaining row still references it. Identical payloads
+        // share a content-addressed key, so a row-level delete must not orphan another row.
+        foreach(var key in claimCheckKeys) {
+            if(!await IsClaimCheckReferencedAsync(db, key, cancellationToken).ConfigureAwait(false)) {
+                await _claimChecks!.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         return Result(due.Count, policy, false);
+    }
+
+    private static async Task<bool> IsClaimCheckReferencedAsync(
+        IdempotencyDbContext db,
+        string key,
+        CancellationToken cancellationToken) {
+        if(await db.OutboxNotifications.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false)) {
+            return true;
+        }
+
+        if(await db.OutboxArchive.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false)) {
+            return true;
+        }
+
+        if(await db.DeferredCommands.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false)) {
+            return true;
+        }
+
+        if(await db.DeadLetters.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false)) {
+            return true;
+        }
+
+        if(await db.DeadLetterArchive.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false)) {
+            return true;
+        }
+
+        return await db.Records.AnyAsync(record => record.ClaimCheckKey == key, cancellationToken).ConfigureAwait(false);
     }
 
     private RetentionBatchResult Result(int count, RetentionPolicy policy, bool dryRun) =>

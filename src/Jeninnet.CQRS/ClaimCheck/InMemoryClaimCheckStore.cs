@@ -18,7 +18,8 @@ public sealed class InMemoryClaimCheckStore : IClaimCheckStore {
     public Task<string> PutAsync(ReadOnlyMemory<byte> payload, string contentType, CancellationToken cancellationToken = default) {
         Guard.NotNullOrWhiteSpace(contentType);
 
-        var key = Guid.NewGuid().ToString("N");
+        // Content-addressed: identical payloads share one entry, matching the durable stores.
+        var key = ClaimCheckKey.Compute(payload, contentType);
 
         lock(_sync) {
             _entries[key] = new ClaimCheckPayload(payload.ToArray(), contentType);

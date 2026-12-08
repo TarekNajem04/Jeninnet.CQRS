@@ -43,6 +43,32 @@ public class EfClaimCheckTests {
     }
 
     [TestMethod]
+    public async Task SamePayload_ProducesOneContentAddressedRow() {
+        // Arrange
+        var file = NewDbFile();
+        await using var host = BuildHost(file, 256);
+        var store = host.GetRequiredService<IClaimCheckStore>();
+        var payload = new byte[512];
+        Random.Shared.NextBytes(payload);
+
+        // Act
+        var first = await store.PutAsync(payload, "application/json", TestContext!.CancellationToken).ConfigureAwait(false);
+        var second = await store.PutAsync(payload, "application/json", TestContext!.CancellationToken).ConfigureAwait(false);
+
+        // Assert: identical content shares one key and one row.
+        Assert.AreEqual(first, second);
+        Assert.AreEqual(64, first.Length);
+
+        var factory = host.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>();
+        await using var db = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(1, await db.ClaimChecks.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+
+        var resolved = await store.GetAsync(second, TestContext!.CancellationToken).ConfigureAwait(false);
+        Assert.IsNotNull(resolved);
+        Assert.IsTrue(payload.AsSpan().SequenceEqual(resolved.Payload));
+    }
+
+    [TestMethod]
     public async Task LargeDeferredPayload_UsesClaimCheck_AndSurvivesRestartAsync() {
         // Arrange
         var file = NewDbFile();

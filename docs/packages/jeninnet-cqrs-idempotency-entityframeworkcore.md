@@ -546,6 +546,10 @@ CREATE INDEX IX_Jobs_CompletedAtUtc ON Jobs (CompletedAtUtc);
 
 ### Migrating an existing database
 
+Claim-check keys are content-addressed (`ClaimCheckKey.Compute`), so identical payloads share one
+row in `ClaimChecks`; outbox delete-mode retention only removes a row when no other durable row
+still references the key.
+
 `ClaimCheckKey` is nullable, so old rows keep reading: a row with a key loads
 the payload from `ClaimChecks`, anything else deserializes the inline
 `Payload` (UTF-8 JSON, or Base64 behind the `~b64~` marker for binary

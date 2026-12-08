@@ -13,6 +13,7 @@ global using Jeninnet.Assertions;
 global using Jeninnet.Assertions.MSTest;
 global using Jeninnet.CQRS;
 global using Jeninnet.CQRS.Administration;
+global using Jeninnet.CQRS.ClaimCheck;
 global using Jeninnet.CQRS.DeadLetters;
 global using Jeninnet.CQRS.DeferredDelivery;
 global using Jeninnet.CQRS.Encryption;

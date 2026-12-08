@@ -124,6 +124,8 @@ recorded for this development line.
 
 | 2026-12-08 | post-`1.0.0-preview.2` | SQL queue completion and NATS ack failures are no longer treated as handler failures. | No API change. A failed completion/ack now redelivers an already-handled message (at-least-once) instead of retrying the handler or counting toward the dead-letter cap. Consumers must stay idempotent, as before. |
 
+| 2026-12-08 | post-`1.0.0-preview.2` | All claim-check stores now use the same content-addressed key (64 lowercase hex SHA-256 over content type + payload); the in-memory and EF stores previously used random GUID keys. Outbox delete-mode retention is reference-aware. | No data migration: rows keep their stored key and reads resolve unchanged. New puts of identical content return the same key and share one blob/row. Custom code must not assume keys are random or unique per put. A claim-check blob is deleted only when no outbox, archive, deferred, dead-letter, or idempotency row still references it. |
+
 ## Durable EF schema versioning (CQRS-155)
 
 - Durable EF packages (`Jeninnet.CQRS.Idempotency.EntityFrameworkCore`, `Jeninnet.CQRS.Sagas.EntityFrameworkCore`) store schema version rows in `__CqrsSchemaVersions` (component + version).
