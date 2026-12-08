@@ -5,6 +5,7 @@
         <UseCqrsGuard>true</UseCqrsGuard>
         <UseCqrsNetStandardAttributes>true</UseCqrsNetStandardAttributes>
         <UseCqrsLock>true</UseCqrsLock>
+        <UseCqrsTimeProviderDelay>true</UseCqrsTimeProviderDelay>
         <Description>Saga state machines, correlation, and in-memory persistence for the Jeninnet CQRS pipeline.</Description>
     </PropertyGroup>
 

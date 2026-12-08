@@ -39,7 +39,10 @@ public static class ServiceCollectionExtensions {
         }
 
         services.AddCqrsObservers();
-        services.TryAddSingleton<ISagaStore, InMemorySagaStore>();
+        services.TryAddSingleton<InMemorySagaStore>();
+        services.TryAddSingleton<ISagaStore>(static provider => provider.GetRequiredService<InMemorySagaStore>());
+        services.TryAddSingleton<ISagaEffectStore>(static provider =>
+            provider.GetRequiredService<ISagaStore>() as ISagaEffectStore ?? NullSagaEffectStore.Instance);
         services.TryAddSingleton<SagaAdminCatalog>();
         services.TryAddSingleton<ISagaAdminCatalog>(static provider => provider.GetRequiredService<SagaAdminCatalog>());
         services.TryAddSingleton<IAdminAuditSink, InMemoryAdminAuditSink>();
@@ -47,6 +50,8 @@ public static class ServiceCollectionExtensions {
         services.TryAddSingleton<SagaMetrics>();
         services.TryAddSingleton<SagaObserverDispatcher>();
         services.TryAddSingleton<SagaDispatcher>();
+        services.TryAddSingleton<SagaEffectDispatcher>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SagaEffectHostedService>());
 
         if(!services.Any(static descriptor => descriptor.ServiceType == typeof(SagaObserverMarker))) {
             services.AddSingleton<INotificationObserver>(static provider => provider.GetRequiredService<SagaDispatcher>());

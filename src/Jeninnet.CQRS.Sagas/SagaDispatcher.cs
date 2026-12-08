@@ -15,34 +15,47 @@ namespace Jeninnet.CQRS.Sagas;
 /// The observer runs synchronously inside the notification publish. It creates a fresh DI scope
 /// per attempt, so saga state, command handlers, and follow-up dispatch never share a stale
 /// context. A version conflict reloads and re-evaluates the transition, bounded by
-/// <see cref="SagaOptions.MaxConcurrencyRetries"/>. Follow-ups are dispatched after the save; a
-/// failure there surfaces to the publisher, but the state is already durable (at-least-once
-/// boundary).
+/// <see cref="SagaOptions.MaxConcurrencyRetries"/>. The state save and its outgoing effects are one
+/// durable write when the store implements <see cref="ISagaEffectStore"/>; the immediate dispatch
+/// is an optimization and the hosted pump recovers the crash window. Delivery remains
+/// at-least-once, so effect handlers must be idempotent.
 /// </remarks>
 public sealed class SagaDispatcher : INotificationObserver {
+    private static readonly Action<ILogger, string, string, Exception?> _effectDispatchFailed =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(1, "SagaEffectImmediateDispatchFailed"), "The immediate dispatch of saga effect {Message} for state {StateType} failed; the durable pump will retry it.");
+
     private readonly IServiceScopeFactory _scopes;
     private readonly ISagaRuntime[] _machines;
     private readonly int _maxRetries;
+    private readonly bool _dispatchEffectsImmediately;
     private readonly SagaMetrics _metrics;
     private readonly SagaObserverDispatcher? _observers;
+    private readonly SagaEffectDispatcher? _effectDispatcher;
+    private readonly ILogger<SagaDispatcher>? _logger;
     private readonly Lock _sync = new();
     private bool _configured;
 
     /// <summary>Initializes the dispatcher.</summary>
     /// <param name="scopes">Creates one scope per event attempt. Never <see langword="null"/>.</param>
     /// <param name="machines">Registered machines. Never <see langword="null"/>.</param>
-    /// <param name="options">Retry policy. Never <see langword="null"/>.</param>
+    /// <param name="options">Retry and effect policy. Never <see langword="null"/>.</param>
     /// <param name="metrics">Saga instruments. Never <see langword="null"/>.</param>
     /// <param name="observers">Saga lifecycle observers; <see langword="null"/> when observation is not configured.</param>
+    /// <param name="effectDispatcher">The durable effect pump used for the immediate attempt; optional for direct construction.</param>
+    /// <param name="logger">Optional logger for immediate effect failures.</param>
     public SagaDispatcher(
         IServiceScopeFactory scopes,
         IEnumerable<ISaga> machines,
         IOptions<SagaOptions> options,
         SagaMetrics metrics,
-        SagaObserverDispatcher? observers = null) {
+        SagaObserverDispatcher? observers = null,
+        SagaEffectDispatcher? effectDispatcher = null,
+        ILogger<SagaDispatcher>? logger = null) {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _observers = observers;
+        _effectDispatcher = effectDispatcher;
+        _logger = logger;
 
         _machines = (machines ?? throw new ArgumentNullException(nameof(machines)))
             .GroupBy(static machine => machine.GetType())
@@ -51,13 +64,15 @@ public sealed class SagaDispatcher : INotificationObserver {
                 $"'{machine.GetType().FullName}' implements ISaga but does not derive from {typeof(SagaStateMachine<,>).Name}."))
             .ToArray();
 
-        var retries = (options ?? throw new ArgumentNullException(nameof(options))).Value.MaxConcurrencyRetries;
+        var configured = (options ?? throw new ArgumentNullException(nameof(options))).Value;
+        var retries = configured.MaxConcurrencyRetries;
 
         if(retries < 0) {
             throw new ArgumentOutOfRangeException(nameof(options), retries, "MaxConcurrencyRetries must not be negative.");
         }
 
         _maxRetries = retries;
+        _dispatchEffectsImmediately = configured.DispatchEffectsImmediately;
     }
 
     /// <summary>Configures every machine and rejects duplicate event ownership.</summary>
@@ -251,8 +266,31 @@ public sealed class SagaDispatcher : INotificationObserver {
                     progress = AddCompletedSteps(progress, definition);
                 }
 
+                var followUps = new List<SagaEffect>();
+                definition.CollectFollowUps(state, message, followUps);
+                var schedules = new List<SagaEffect>();
+                definition.CollectSchedules(state, message, schedules);
+                var effects = new List<SagaEffect>(followUps.Count + schedules.Count);
+                effects.AddRange(followUps);
+                effects.AddRange(schedules);
+
+                var effectStore = store as ISagaEffectStore;
+                var useEffectStore = effectStore is not null && _effectDispatcher is not null;
+                IReadOnlyList<string> effectKeys = [];
+
                 try {
-                    await store.SaveAsync(sagaId, machine.StateType, state, expectedVersion, progress, cancellationToken).ConfigureAwait(false);
+                    if(!useEffectStore) {
+                        await store.SaveAsync(sagaId, machine.StateType, state, expectedVersion, progress, cancellationToken).ConfigureAwait(false);
+                    } else {
+                        effectKeys = await effectStore!.SaveWithEffectsAsync(
+                            sagaId,
+                            machine.StateType,
+                            state,
+                            expectedVersion,
+                            progress,
+                            effects,
+                            cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 catch(SagaConcurrencyException exception) when(attempt < _maxRetries) {
                     lastConflict = exception;
@@ -277,27 +315,28 @@ public sealed class SagaDispatcher : INotificationObserver {
                 activity?.SetTag(SagaDiagnosticNames.StateTag, state.CurrentState);
                 activity?.SetTag(SagaDiagnosticNames.OutcomeTag, status is SagaDispatchStatus.Created ? "created" : "transitioned");
 
-                var steps = new List<CascadeStep>();
-                definition.CollectFollowUps(state, message, steps);
-
-                var published = new List<Type>(steps.Count);
-                var broker = steps.Count is 0
-                    ? null
-                    : scope.ServiceProvider.GetRequiredService<ICqrsBroker>();
-
-                foreach(var step in steps) {
-                    await step.Dispatch(broker!, cancellationToken).ConfigureAwait(false);
-                    published.Add(step.MessageType);
-                }
-
-                var schedules = new List<SagaScheduledCommand>();
-                definition.CollectSchedules(state, message, schedules);
+                var published = new List<Type>(followUps.Count);
                 var scheduled = new List<Type>(schedules.Count);
 
-                if(schedules.Count > 0) {
-                    foreach(var schedule in schedules) {
-                        await schedule.Dispatch(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
-                        scheduled.Add(schedule.MessageType);
+                foreach(var effect in followUps) {
+                    published.Add(effect.MessageType);
+                }
+
+                foreach(var effect in schedules) {
+                    scheduled.Add(effect.MessageType);
+                }
+
+                if(useEffectStore) {
+                    await DispatchCommittedEffectsAsync(effectKeys, followUps, scope.ServiceProvider, machine, cancellationToken).ConfigureAwait(false);
+                } else {
+                    // Custom store without the effect seam: preserve the historical behavior and
+                    // dispatch after the successful save. A failure here is visible to the caller.
+                    foreach(var effect in followUps) {
+                        await SagaEffectExecutor.DispatchAsync(effect, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    foreach(var effect in schedules) {
+                        await SagaEffectExecutor.DeferAsync(effect, scope.ServiceProvider, effect.Delay, cancellationToken).ConfigureAwait(false);
                     }
                 }
 
@@ -321,6 +360,42 @@ public sealed class SagaDispatcher : INotificationObserver {
             await ObserveFaultAsync(lastObservation ?? observation, error, CancellationToken.None).ConfigureAwait(false);
 
             throw;
+        }
+    }
+
+    private async Task DispatchCommittedEffectsAsync(
+        IReadOnlyList<string> keys,
+        List<SagaEffect> followUps,
+        IServiceProvider scopeProvider,
+        ISagaRuntime machine,
+        CancellationToken cancellationToken) {
+        if(!_dispatchEffectsImmediately) {
+            return;
+        }
+
+        if(_effectDispatcher is null) {
+            // Should not happen when the DI registration is used; direct construction without the
+            // pump keeps the historical latency and lets the caller observe a dispatch failure.
+            foreach(var effect in followUps) {
+                await SagaEffectExecutor.DispatchAsync(effect, scopeProvider, cancellationToken).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        for(var index = 0; index < followUps.Count && index < keys.Count; index++) {
+            try {
+                await _effectDispatcher.DispatchKeyAsync(keys[index], cancellationToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+                throw;
+            }
+            catch(Exception exception) {
+                // The row is durable and the pump retries it; the event itself already committed.
+                if(_logger is not null) {
+                    _effectDispatchFailed(_logger, followUps[index].MessageType.FullName ?? followUps[index].MessageType.Name, machine.StateType.Name, exception);
+                }
+            }
         }
     }
 

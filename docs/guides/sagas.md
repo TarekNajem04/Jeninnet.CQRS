@@ -18,11 +18,23 @@ dotnet add package Jeninnet.CQRS.Sagas.EntityFrameworkCore --version 1.0.0-previ
 
 Define saga state and handlers/steps according to the package API, register the saga runtime, and use the EF Core store when state must survive restarts.
 
+## Durable follow-up effects
+
+The shipped in-memory and EF stores implement `ISagaEffectStore`: the state transition and every
+follow-up command, notification, and schedule are written as one durable unit. `SagaEffectDispatcher`
+leases committed effects, retries failures with backoff, and recovers the crash window without the
+original event. Delivery is at-least-once, so handlers must be idempotent. Tune the pump with
+`SagaOptions.DispatchEffectsImmediately`, `EffectMaxAttempts`, and the related effect options. A row
+that exhausts its attempts stays in the table with its last error and a terminal marker for
+operator inspection.
+
 ## Verification
 
 - Send the starting event and confirm state transition.
 - Send correlated follow-up events and confirm follow-up commands/notifications.
 - Simulate restart and confirm durable saga state is restored (EF Core store).
+- Stop the host after the state save but before the effect pump runs; restart and confirm the
+  pending effect is delivered and its row is completed.
 
 ## Timeline and stuck triage
 

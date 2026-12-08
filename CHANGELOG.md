@@ -89,6 +89,10 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
   retried blindly.
 - The in-process outbox dispatcher now leases rows, backs off exponentially, and moves poison rows
   to the dead-letter store at `OutboxRelayOptions.MaxAttempts` instead of retrying forever.
+- Saga transitions now persist their follow-up commands, notifications, and schedules in a durable
+  `SagaEffects` row in the same transaction as the state. A hosted effect pump recovers the crash
+  window, retries with backoff, and no longer fails the event publisher when a follow-up handler
+  fails.
 - EF outbox rows whose notification type cannot be rebuilt are moved to dead letters instead of
   being deleted during a rolling deployment.
 - The file-system claim-check store rejects keys that are not 64 lowercase hex characters, closing

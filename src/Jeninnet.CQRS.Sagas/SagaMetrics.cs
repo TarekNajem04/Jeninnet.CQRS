@@ -26,6 +26,12 @@ public static class SagaDiagnosticNames {
     /// <summary>Counter for transitions marked <c>Failure()</c>.</summary>
     public const string Faulted = "cqrs.saga.faulted";
 
+    /// <summary>Counter for durable effects completed or handed to the deferred scheduler.</summary>
+    public const string EffectDispatched = "cqrs.saga.effect.dispatched";
+
+    /// <summary>Counter for durable effects that failed; the tag records whether the row is terminal.</summary>
+    public const string EffectFailed = "cqrs.saga.effect.failed";
+
     /// <summary>Tag carrying the state type name.</summary>
     public const string StateTypeTag = "cqrs.saga.state_type";
 
@@ -56,6 +62,8 @@ public sealed class SagaMetrics : IDisposable {
     private readonly Meter _meter;
     private readonly Counter<long> _completed;
     private readonly Counter<long> _faulted;
+    private readonly Counter<long> _effectsDispatched;
+    private readonly Counter<long> _effectsFailed;
 
     /// <summary>Initializes the instruments.</summary>
     /// <param name="store">The saga store used by the active gauge.</param>
@@ -75,6 +83,14 @@ public sealed class SagaMetrics : IDisposable {
             SagaDiagnosticNames.Faulted,
             unit: "{sagas}",
             description: "Sagas that reached a transition marked Failure().");
+        _effectsDispatched = _meter.CreateCounter<long>(
+            SagaDiagnosticNames.EffectDispatched,
+            unit: "{effects}",
+            description: "Durable saga effects completed or handed to the deferred scheduler.");
+        _effectsFailed = _meter.CreateCounter<long>(
+            SagaDiagnosticNames.EffectFailed,
+            unit: "{effects}",
+            description: "Durable saga effects that failed; the outcome tag distinguishes retries from terminal rows.");
         _meter.CreateObservableGauge(
             SagaDiagnosticNames.Active,
             ObserveActive,
@@ -103,6 +119,38 @@ public sealed class SagaMetrics : IDisposable {
         _faulted.Add(1,
             new KeyValuePair<string, object?>(SagaDiagnosticNames.StateTypeTag, stateType.Name),
             new KeyValuePair<string, object?>(SagaDiagnosticNames.StateTag, state));
+    }
+
+    /// <summary>Records a durable effect completed or deferred.</summary>
+    /// <param name="stateTypeName">The stored saga state type name.</param>
+    /// <param name="messageTypeName">The effect message type name.</param>
+    public void RecordEffectDispatched(string stateTypeName, string messageTypeName) {
+        _effectsDispatched.Add(1,
+            new KeyValuePair<string, object?>(SagaDiagnosticNames.StateTypeTag, StateTypeLabel(stateTypeName)),
+            new KeyValuePair<string, object?>(SagaDiagnosticNames.MessageTag, messageTypeName ?? string.Empty));
+    }
+
+    /// <summary>Records a durable effect failure.</summary>
+    /// <param name="stateTypeName">The stored saga state type name.</param>
+    /// <param name="messageTypeName">The effect message type name.</param>
+    /// <param name="terminal">Whether the row reached the attempt limit.</param>
+    public void RecordEffectFailed(string stateTypeName, string messageTypeName, bool terminal) {
+        _effectsFailed.Add(1,
+            new KeyValuePair<string, object?>(SagaDiagnosticNames.StateTypeTag, StateTypeLabel(stateTypeName)),
+            new KeyValuePair<string, object?>(SagaDiagnosticNames.MessageTag, messageTypeName ?? string.Empty),
+            new KeyValuePair<string, object?>(SagaDiagnosticNames.OutcomeTag, terminal ? "terminal" : "retry"));
+    }
+
+    private static string StateTypeLabel(string stateTypeName) {
+        if(string.IsNullOrWhiteSpace(stateTypeName)) {
+            return string.Empty;
+        }
+
+        var comma = stateTypeName.IndexOf(',');
+        var fullName = comma >= 0 ? stateTypeName.Substring(0, comma) : stateTypeName;
+        var dot = fullName.LastIndexOf('.');
+
+        return dot >= 0 ? fullName.Substring(dot + 1) : fullName;
     }
 
     private IEnumerable<Measurement<long>> ObserveActive() {

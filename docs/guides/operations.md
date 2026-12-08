@@ -34,6 +34,10 @@ builder.Services.AddCqrsEfSagas<OrderSaga>(
 builder.Services.AddCqrsEfSagaAdministration();
 ```
 
+The saga store commits the state and its outgoing effects in `SagaEffects`; the hosted effect pump
+retries them. Inspect rows with `FailedAtUtc IS NOT NULL` after a Critical `SagaEffectTerminal` log.
+They are retained for reconciliation but are no longer retried. Delivery is at-least-once.
+
 The default audit sink is `InMemoryAdminAuditSink`. Replace `IAdminAuditSink` with a durable sink
 before relying on the audit trail across process restarts.
 

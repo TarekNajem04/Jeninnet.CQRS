@@ -6,6 +6,8 @@
 //
 global using System.Diagnostics;
 global using System.Diagnostics.Metrics;
+global using System.Reflection;
+global using System.Runtime.ExceptionServices;
 global using Jeninnet.CQRS.Administration;
 global using Jeninnet.CQRS.Cascading;
 global using Jeninnet.CQRS.DeadLetters;

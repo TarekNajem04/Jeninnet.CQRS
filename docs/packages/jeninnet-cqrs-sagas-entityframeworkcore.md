@@ -115,6 +115,32 @@ CREATE TABLE Sagas (
     CONSTRAINT PK_Sagas PRIMARY KEY (StateType, SagaId)
 );
 CREATE INDEX IX_Sagas_UpdatedAtUtc ON Sagas (UpdatedAtUtc);
+
+CREATE TABLE SagaEffects (
+    TenantId NVARCHAR(128) NOT NULL,
+    [Key] NVARCHAR(64) NOT NULL,
+    SagaId NVARCHAR(256) NOT NULL,
+    StateType NVARCHAR(1024) NOT NULL,
+    Kind INT NOT NULL,
+    MessageType NVARCHAR(1024) NOT NULL,
+    ResultType NVARCHAR(1024) NULL,
+    Payload VARBINARY(MAX) NOT NULL,
+    DueUtc DATETIME2 NOT NULL,
+    NextAttemptUtc DATETIME2 NOT NULL,
+    Attempts INT NOT NULL,
+    LeaseOwner NVARCHAR(256) NULL,
+    LeaseExpiresAtUtc DATETIME2 NULL,
+    FailedAtUtc DATETIME2 NULL,
+    LastErrorType NVARCHAR(1024) NULL,
+    LastErrorMessage NVARCHAR(2048) NULL,
+    CreatedAtUtc DATETIME2 NOT NULL,
+    Version BIGINT NOT NULL,
+    CONSTRAINT PK_SagaEffects PRIMARY KEY (TenantId, [Key]),
+    CONSTRAINT FK_SagaEffects_Sagas FOREIGN KEY (StateType, SagaId) REFERENCES Sagas(StateType, SagaId) ON DELETE CASCADE
+);
+CREATE INDEX IX_SagaEffects_NextAttemptUtc_LeaseExpiresAtUtc
+    ON SagaEffects (NextAttemptUtc, LeaseExpiresAtUtc);
+CREATE INDEX IX_SagaEffects_SagaId_StateType ON SagaEffects (SagaId, StateType);
 ```
 
 The composite key lets two machines reuse the same correlation id without sharing state. `State`
@@ -122,6 +148,13 @@ is produced by the configured `IMessageSerializer`; the default is UTF-8 JSON. `
 copied out for health queries and `Progress` holds the JSON completed/compensated step ids.
 `Version` is the optimistic-concurrency token: a save writes `Version + 1` only when the expected
 version still matches.
+
+`SagaEffects` is the durable follow-up outbox. `EfSagaStore.SaveWithEffectsAsync` writes the saga
+row and every effect row in one `SaveChanges` transaction, so a crash cannot persist the state
+without its effects. The hosted `SagaEffectDispatcher` leases due rows, retries with exponential
+backoff, and marks a row terminal after `SagaOptions.EffectMaxAttempts`. Timeouts are stored here
+with a due time and handed to `IDeferredDispatcher` when due; `AddCqrsDeferredDelivery` is still
+required to execute them.
 
 Existing databases need the two progress columns:
 
@@ -152,9 +185,10 @@ because the store cannot prove it is terminal.
   idempotency package.
 - EF Core change tracking is reflection-based. The saga machine and dispatcher themselves are
   reflection-free and AOT-friendly; the EF store follows the package's existing AOT boundary.
-- Follow-up commands are dispatched after the state save, so a crash after the save but before the
-  command is at-least-once. Make follow-up handlers idempotent. Timeouts and compensation use the
-  same durable state/progress rows.
+- Follow-up commands, notifications, and schedules are committed with the state in `SagaEffects`.
+  Delivery is at-least-once: a crash after execution but before completion replays the effect, so
+  make follow-up handlers idempotent. Timeouts and compensation use the same durable state/progress
+  rows.
 
 ## Related packages
 

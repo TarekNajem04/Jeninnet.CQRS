@@ -126,13 +126,14 @@ public sealed class SagaTimelineTests {
         var entries = await provider.GetRequiredService<ISagaTimelineStore>()
             .ListAsync(stateType, "timeline-fault", 10, TestContext!.CancellationToken).ConfigureAwait(false);
 
-        // Assert
-        MSTestAssertions.That(() => thrown.Should().BeOfType<InvalidOperationException>());
+        // Assert: the follow-up failure is durable and retried, so the publisher is not failed.
+        MSTestAssertions.That(() => thrown.Should().BeNull());
         MSTestAssertions.That(() => entries.Should().HaveCount(2));
-        MSTestAssertions.That(() => entries[0].ToState.Should().Be("AwaitingPayment"));
-        MSTestAssertions.That(() => entries[1].Kind.Should().Be(SagaTimelineKind.Fault));
-        MSTestAssertions.That(() => entries[1].ErrorType.Should().Be(nameof(InvalidOperationException)));
-        MSTestAssertions.That(() => entries[1].ErrorMessage.Should().Contain("reserve failed"));
+        var transition = entries.Single(entry => entry.Kind == SagaTimelineKind.Transition);
+        var fault = entries.Single(entry => entry.Kind == SagaTimelineKind.Fault);
+        MSTestAssertions.That(() => transition.ToState.Should().Be("AwaitingPayment"));
+        MSTestAssertions.That(() => fault.ErrorType.Should().Be(nameof(InvalidOperationException)));
+        MSTestAssertions.That(() => fault.ErrorMessage.Should().Contain("reserve failed"));
     }
 
     [TestMethod]

@@ -61,7 +61,10 @@ for `CQRS-124` and every transport package uses **at-least-once**.
   still lose that message.
 - The inbox/idempotency store reduces duplicates inside its lease and retention window; it is not an
   infinite deduplication log.
-- Replay, dead-letter recovery, sagas, and scheduling inherit the same at-least-once rule.
+- Replay, dead-letter recovery, sagas, and scheduling inherit the same at-least-once rule. A saga
+  transition and its follow-up effects are one durable write (`SagaEffects`); recovery replays a
+  committed effect until it completes, but a crash after execution and before completion may replay
+  it again.
 - Teams that require stronger guarantees must add provider-specific transactions, an idempotent
   external system, or a dedicated exactly-once protocol outside this library.
 

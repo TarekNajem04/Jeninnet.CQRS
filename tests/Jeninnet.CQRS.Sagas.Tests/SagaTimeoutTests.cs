@@ -35,14 +35,18 @@ public sealed class SagaTimeoutTests {
         }
 
         try {
-            // Act: the initial transition schedules a persisted timeout.
+            // Act: the initial transition stages a durable effect with a due time.
             await provider.GetRequiredService<ICqrsBroker>()
                 .PublishAsync(new TimeoutStarted("timeout-1"), TestContext!.CancellationToken).ConfigureAwait(false);
-            var pending = await provider.GetRequiredService<IDeferredStore>()
+            var pendingDeferred = await provider.GetRequiredService<IDeferredStore>()
                 .ListAsync(TestContext!.CancellationToken).ConfigureAwait(false);
+            var dueEffects = await provider.GetRequiredService<ISagaEffectStore>()
+                .LeaseEffectsAsync("timeout-test", 10, TimeSpan.FromSeconds(30), clock.GetUtcNow(), TestContext!.CancellationToken)
+                .ConfigureAwait(false);
 
-            // Assert: the command is persisted before it is due.
-            MSTestAssertions.That(() => pending.Should().HaveCount(1));
+            // Assert: the timeout is durable in the saga effect store, not yet in the deferred store.
+            MSTestAssertions.That(() => pendingDeferred.Should().BeEmpty());
+            MSTestAssertions.That(() => dueEffects.Should().BeEmpty());
 
             // Act: advance the fake clock; the deferred pump has a short real-time backstop.
             clock.Advance(TimeSpan.FromMinutes(5));

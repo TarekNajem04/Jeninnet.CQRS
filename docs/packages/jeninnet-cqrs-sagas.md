@@ -32,7 +32,7 @@ transition table; there is no code generation, reflection, or designer.
 
 ```csharp
 builder.Services.AddCqrs();                  // dispatchers + command handlers
-builder.Services.AddCqrsDeferredDelivery();  // required for OnTimeout
+builder.Services.AddCqrsDeferredDelivery();  // executes due OnTimeout/Schedule effects
 builder.Services.AddCqrsSagas<OrderSaga>();
 
 public sealed class OrderSaga : SagaStateMachine<OrderSagaState, OrderEvent> {
@@ -78,9 +78,16 @@ for a deferred command, and `OnTimeout` for a timeout event.
 - **Concurrency:** saves carry the version read before the transition. A conflict reloads and
   re-evaluates, bounded by `SagaOptions.MaxConcurrencyRetries` (default 10), then surfaces
   `SagaConcurrencyException`.
-- **Follow-ups:** commands are dispatched only after the state is saved. A follow-up failure
-  surfaces to the publisher, but the state is already durable; treat delivery as at-least-once
-  and make follow-up handlers idempotent.
+- **Follow-ups:** commands and notifications are saved with the saga state in one durable unit when
+  the store implements `ISagaEffectStore` (the shipped in-memory and EF stores do). The immediate
+  dispatch is an optimization; `SagaEffectDispatcher` leases, backs off, and retries the committed
+  effect after a restart. Delivery is at-least-once and follow-up handlers must be idempotent. A
+  follow-up failure does not fail the event publisher because the state and effect are already
+  durable.
+- **Effects:** `SagaOptions` controls `DispatchEffectsImmediately` (default `true`),
+  `EffectBatchSize`, `EffectPollInterval`, `EffectLeaseDuration`, `EffectMaxAttempts`, and the
+  effect backoff. A row that exhausts its attempts is kept with its last error and marked terminal
+  instead of being deleted.
 - **Configuration:** `Configure` runs lazily on first use or host startup, so a machine may use
   constructor-injected fields. Duplicate ownership of one event message type fails fast.
 - **Repository seam:** `ISagaRepository<TState>` / `SagaRepository<TState>` wraps any
@@ -90,11 +97,12 @@ for a deferred command, and `OnTimeout` for a timeout event.
 
 ## Timeouts
 
-`OnTimeout`/`Schedule` persists a `SagaTimeoutCommand` through `IDeferredDispatcher`; the
-`SagaTimeoutCommandHandler` rebuilds the event after a restart and feeds it back into the same
-transition table. The timeout command requires `AddCqrsDeferredDelivery()` (or a durable deferred
-store). If the saga already left the waiting state, the timeout event has no matching transition
-and is ignored.
+`OnTimeout`/`Schedule` writes a durable scheduled effect with the transition. When the effect becomes
+due, `SagaEffectDispatcher` hands a `SagaTimeoutCommand` (or the declared command) to
+`IDeferredDispatcher`; the `SagaTimeoutCommandHandler` rebuilds the timeout event after a restart
+and feeds it back into the same transition table. `AddCqrsDeferredDelivery()` (or a durable deferred
+store) is therefore still required to execute the due timeout. If the saga already left the waiting
+state, the timeout event has no matching transition and is ignored.
 
 ## Compensation
 

@@ -86,7 +86,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
             var instance = command(state, message) ?? throw new InvalidOperationException(
                 $"The saga '{typeof(TState).Name}' produced a null {typeof(TCommand).Name} command.");
 
-            return new CascadeStep(typeof(TCommand), (broker, cancellationToken) => broker.DispatchAsync(instance, cancellationToken));
+            return new SagaEffect(typeof(TCommand), instance, SagaEffectKind.Command);
         });
 
         return this;
@@ -104,8 +104,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
             var instance = command(state, message) ?? throw new InvalidOperationException(
                 $"The saga '{typeof(TState).Name}' produced a null {typeof(TCommand).Name} command.");
 
-            return new CascadeStep(typeof(TCommand), async (broker, cancellationToken) =>
-                await broker.DispatchAsync<TCommand, TResult>(instance, cancellationToken).ConfigureAwait(false));
+            return new SagaEffect(typeof(TCommand), instance, SagaEffectKind.CommandWithResult, ResultType: typeof(TResult));
         });
 
         return this;
@@ -122,7 +121,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
             var instance = notification(state, message) ?? throw new InvalidOperationException(
                 $"The saga '{typeof(TState).Name}' produced a null {typeof(TNotification).Name} notification.");
 
-            return new CascadeStep(typeof(TNotification), (broker, cancellationToken) => broker.PublishAsync(instance, cancellationToken));
+            return new SagaEffect(typeof(TNotification), instance, SagaEffectKind.Notification);
         });
 
         return this;
@@ -224,21 +223,12 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
         Guard.NotNull(eventFactory);
 
         _definition.TimeoutTypes.Add(typeof(TTimeout));
-        _definition.Schedules.Add((state, _) => new SagaScheduledCommand(
-            typeof(TTimeout),
-            timeout,
-            (provider, cancellationToken) => {
-                var timeoutEvent = eventFactory(state) ?? throw new InvalidOperationException(
-                    $"The saga '{typeof(TState).Name}' produced a null {typeof(TTimeout).Name} timeout event.");
-                var serializer = provider.GetRequiredService<IMessageSerializer>();
-                var payload = serializer.Serialize(timeoutEvent, timeoutEvent.GetType());
-                var command = new SagaTimeoutCommand(
-                    typeof(TTimeout).AssemblyQualifiedName ?? typeof(TTimeout).FullName ?? typeof(TTimeout).Name,
-                    serializer.ContentType,
-                    payload);
+        _definition.Schedules.Add((state, _) => {
+            var timeoutEvent = eventFactory(state) ?? throw new InvalidOperationException(
+                $"The saga '{typeof(TState).Name}' produced a null {typeof(TTimeout).Name} timeout event.");
 
-                return provider.GetRequiredService<IDeferredDispatcher>().DeferAsync(command, timeout, cancellationToken);
-            }));
+            return new SagaEffect(typeof(TTimeout), timeoutEvent, SagaEffectKind.ScheduledTimeout, timeout);
+        });
 
         return this;
     }
@@ -262,10 +252,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
             var instance = command(state, message) ?? throw new InvalidOperationException(
                 $"The saga '{typeof(TState).Name}' produced a null scheduled {typeof(TCommand).Name} command.");
 
-            return new SagaScheduledCommand(
-                typeof(TCommand),
-                delay,
-                (provider, cancellationToken) => provider.GetRequiredService<IDeferredDispatcher>().DeferAsync(instance, delay, cancellationToken));
+            return new SagaEffect(typeof(TCommand), instance, SagaEffectKind.ScheduledCommand, delay);
         });
 
         return this;
@@ -284,11 +271,7 @@ public sealed class SagaEventBuilder<TState, TEvent, TMessage> // NOSONAR: Gener
             var instance = command(state, message) ?? throw new InvalidOperationException(
                 $"The saga '{typeof(TState).Name}' produced a null scheduled {typeof(TCommand).Name} command.");
 
-            return new SagaScheduledCommand(
-                typeof(TCommand),
-                delay,
-                (provider, cancellationToken) => provider.GetRequiredService<IDeferredDispatcher>()
-                    .DeferAsync<TCommand, TResult>(instance, delay, cancellationToken));
+            return new SagaEffect(typeof(TCommand), instance, SagaEffectKind.ScheduledCommandWithResult, delay, typeof(TResult));
         });
 
         return this;

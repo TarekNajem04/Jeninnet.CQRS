@@ -25,6 +25,9 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
     /// <summary>Gets the append-only saga timeline.</summary>
     public DbSet<SagaTimelineRecordEntity> SagaTimeline => Set<SagaTimelineRecordEntity>();
 
+    /// <summary>Gets the durable outbound saga effects.</summary>
+    public DbSet<SagaEffectRecord> SagaEffects => Set<SagaEffectRecord>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         modelBuilder.Entity<SagaRecordEntity>(static entity => {
@@ -36,6 +39,25 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
             entity.Property(static record => record.Progress).IsRequired();
             entity.Property(static record => record.Version).IsConcurrencyToken();
             entity.HasIndex(static record => record.UpdatedAtUtc);
+        });
+
+        modelBuilder.Entity<SagaEffectRecord>(static entity => {
+            entity.HasKey(static record => new { record.TenantId, record.Key });
+            entity.Property(static record => record.TenantId).HasMaxLength(128);
+            entity.Property(static record => record.Key).HasMaxLength(64);
+            entity.Property(static record => record.SagaId).HasMaxLength(256);
+            entity.Property(static record => record.StateType).HasMaxLength(1024);
+            entity.Property(static record => record.MessageType).HasMaxLength(1024);
+            entity.Property(static record => record.ResultType).HasMaxLength(1024);
+            entity.Property(static record => record.LastErrorType).HasMaxLength(1024);
+            entity.Property(static record => record.LastErrorMessage).HasMaxLength(2048);
+            entity.Property(static record => record.Payload).IsRequired();
+            entity.HasIndex(static record => new { record.NextAttemptUtc, record.LeaseExpiresAtUtc });
+            entity.HasIndex(static record => new { record.SagaId, record.StateType });
+            entity.HasOne<SagaRecordEntity>()
+                .WithMany()
+                .HasForeignKey(static record => new { record.StateType, record.SagaId })
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<SagaArchiveRecordEntity>(static entity => {

@@ -6,12 +6,6 @@
 //
 namespace Jeninnet.CQRS.Sagas;
 
-/// <summary>A follow-up command deferred after the saga transition commits.</summary>
-internal sealed record SagaScheduledCommand(
-    Type MessageType,
-    TimeSpan Delay,
-    Func<IServiceProvider, CancellationToken, Task> Dispatch);
-
 /// <summary>One declared compensation for a completed step, addressable by a stable id.</summary>
 internal sealed record SagaCompensation(
     string StepId,
@@ -67,11 +61,11 @@ internal abstract class SagaEventDefinition {
     /// <summary>Applies the in-memory state effects.</summary>
     internal abstract void ApplyEffects(object state, object message);
 
-    /// <summary>Builds the typed follow-up closures for this transition.</summary>
-    internal abstract void CollectFollowUps(object state, object message, List<CascadeStep> steps);
+    /// <summary>Builds the typed durable follow-up effects for this transition.</summary>
+    internal abstract void CollectFollowUps(object state, object message, List<SagaEffect> effects);
 
-    /// <summary>Builds the deferred follow-up closures for this transition.</summary>
-    internal abstract void CollectSchedules(object state, object message, List<SagaScheduledCommand> schedules);
+    /// <summary>Builds the typed durable scheduled effects for this transition.</summary>
+    internal abstract void CollectSchedules(object state, object message, List<SagaEffect> effects);
 
     /// <summary>Builds the typed compensation closures for this step.</summary>
     internal abstract void CollectCompensations(ISagaState state, List<(string StepId, CascadeStep Step)> steps);
@@ -90,9 +84,9 @@ internal sealed class SagaEventDefinition<TState, TMessage> : SagaEventDefinitio
 
     internal List<Action<TState, TMessage>> Effects { get; } = [];
 
-    internal List<Func<TState, TMessage, CascadeStep>> FollowUps { get; } = [];
+    internal List<Func<TState, TMessage, SagaEffect>> FollowUps { get; } = [];
 
-    internal List<Func<TState, TMessage, SagaScheduledCommand>> Schedules { get; } = [];
+    internal List<Func<TState, TMessage, SagaEffect>> Schedules { get; } = [];
 
     internal override string Correlate(object message) => _correlate((TMessage)message);
 
@@ -105,21 +99,21 @@ internal sealed class SagaEventDefinition<TState, TMessage> : SagaEventDefinitio
         }
     }
 
-    internal override void CollectFollowUps(object state, object message, List<CascadeStep> steps) {
+    internal override void CollectFollowUps(object state, object message, List<SagaEffect> effects) {
         var typedState = (TState)state;
         var typedMessage = (TMessage)message;
 
         foreach(var factory in FollowUps) {
-            steps.Add(factory(typedState, typedMessage));
+            effects.Add(factory(typedState, typedMessage));
         }
     }
 
-    internal override void CollectSchedules(object state, object message, List<SagaScheduledCommand> schedules) {
+    internal override void CollectSchedules(object state, object message, List<SagaEffect> effects) {
         var typedState = (TState)state;
         var typedMessage = (TMessage)message;
 
         foreach(var factory in Schedules) {
-            schedules.Add(factory(typedState, typedMessage));
+            effects.Add(factory(typedState, typedMessage));
         }
     }
 

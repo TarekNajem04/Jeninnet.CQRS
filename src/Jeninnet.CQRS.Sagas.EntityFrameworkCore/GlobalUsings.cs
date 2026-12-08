@@ -13,6 +13,7 @@ global using Jeninnet.CQRS.RoutingSlips;
 global using Jeninnet.CQRS.Sagas;
 global using Jeninnet.CQRS.Sagas.Extensions;
 global using Jeninnet.CQRS.Serialization;
+global using Jeninnet.CQRS.Tenancy;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection.Extensions;
