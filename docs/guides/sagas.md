@@ -56,8 +56,9 @@ shape.
 - Sagas coordinate workflow; they should not become a dumping ground for domain logic.
 - Correlation IDs must be stable and unique for the workflow instance.
 - Timeouts and compensation paths need explicit tests.
-- Timeline history is diagnostic, not an event-sourcing log. Use a durable outbox or event store
-  when the history is a business record.
+- Timeline history is diagnostic, not an event-sourcing log. Use a durable outbox or an external
+  event store when the history is a business record; see
+  [ADR-0018](../adr/ADR-0018-event-sourcing-boundary.md).
 - The in-memory timeline resets on restart; register the EF timeline store when operators must
   diagnose a saga after a redeploy.
 

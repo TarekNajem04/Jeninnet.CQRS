@@ -19,6 +19,7 @@ et10.0;net11.0 with framework-specific EF Core versions.
 - Recorded ADR-0015: handler authorization, TTL/priority, and multi-region remain host boundaries in the 1.x line.
 - Added the optional read-only `Jeninnet.CQRS.Mcp` operations server for local operator and coding-agent inspection.
 - Recorded ADR-0016: support remains community-only through GitHub issues and feature requests under MIT.
+- Recorded ADR-0017 and ADR-0018: at-least-once delivery remains the guarantee, and event sourcing remains an integration boundary.
 - Added the Jeninnet family sample for Assertions, Validation, Localization, FileQuery, and CQRS.
 
 ## Upgrade notes

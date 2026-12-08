@@ -28,6 +28,7 @@ Register the idempotency behavior and a store. For durable scenarios use the EF 
 
 - Idempotency keys must be stable and business-meaningful.
 - A crash after side effect but before completion may still be at-least-once; design handlers accordingly.
+  See [ADR-0017](../adr/ADR-0017-at-least-once-delivery.md).
 - EF Core store uses framework-specific package versions (`net10.0;net11.0`) as documented.
 
 ## Links
@@ -35,3 +36,4 @@ Register the idempotency behavior and a store. For durable scenarios use the EF 
 - [Jeninnet.CQRS.Idempotency](../packages/jeninnet-cqrs-idempotency.md)
 - [Jeninnet.CQRS.Idempotency.EntityFrameworkCore](../packages/jeninnet-cqrs-idempotency-entityframeworkcore.md)
 - [ADR-0004](../adr/ADR-0004-efcore-netstandard2.md)
+- [ADR-0017 at-least-once delivery](../adr/ADR-0017-at-least-once-delivery.md)

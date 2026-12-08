@@ -27,6 +27,8 @@ dates current, and add the row to this registry in the same commit.
 | [ADR-0014](ADR-0014-dapr-sidecar-boundary.md) | Dapr pub/sub stays a sidecar and application integration boundary | Accepted | 2026-12-07 | 2027-06-30 |
 | [ADR-0015](ADR-0015-host-boundaries.md) | Handler authorization, TTL/priority, and multi-region stay host boundaries | Accepted | 2026-12-07 | 2027-06-30 |
 | [ADR-0016](ADR-0016-community-support-boundary.md) | Support stays community-only through GitHub under MIT | Accepted | 2026-12-08 | 2027-06-30 |
+| [ADR-0017](ADR-0017-at-least-once-delivery.md) | Delivery is at-least-once; end-to-end exactly-once is not promised | Accepted | 2026-12-08 | 2027-06-30 |
+| [ADR-0018](ADR-0018-event-sourcing-boundary.md) | Event sourcing stays an integration boundary; no first-party event store | Accepted | 2026-12-08 | 2027-06-30 |
 
 ## Quarterly review
 

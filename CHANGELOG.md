@@ -66,6 +66,8 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Added ADR-0015: handler-level authorization, TTL/priority, and multi-region/geo-replication remain host, broker, and deployment boundaries in the 1.x line.
 - Added the optional `Jeninnet.CQRS.Mcp` read-only MCP operations server with handler/route/schema tools, capped outbox/dead-letter/saga health, redaction, and stdio-first setup.
 - Added ADR-0016: support stays community-only through GitHub issues and feature requests under MIT; no paid support or SLA is offered.
+- Added ADR-0017: delivery is at-least-once with inbox/idempotency; end-to-end exactly-once is not promised.
+- Added ADR-0018: event sourcing remains an application integration boundary; no first-party event store is added in the 1.x line.
 
 ### Fixed
 

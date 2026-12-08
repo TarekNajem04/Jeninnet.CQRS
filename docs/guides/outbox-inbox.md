@@ -81,9 +81,9 @@ consumers must be idempotent. A poison row moves to `IDeadLetterStore` with its 
 
 - **At-least-once, not exactly-once.** The row is staged by the transaction participant after the
   business transaction commits. A crash between the business commit and the durable stage can lose
-  that message; once staged, a restart or lease expiry can deliver it again. The exactly-once
-  boundary decision is tracked as `CQRS-118`; this feature does not implement a broker transaction
-  protocol.
+  that message; once staged, a restart or lease expiry can deliver it again. End-to-end exactly-once
+  is not promised; see [ADR-0017](../adr/ADR-0017-at-least-once-delivery.md). This feature does not
+  implement a broker transaction protocol.
 - **Duplicates are expected.** Use the inbox, idempotency behavior, or an idempotent handler.
   The store key is the relay message id and the stable idempotency key.
 - **Ordering is store order, not a broker guarantee.** `StopOnFailure` prevents later rows from
@@ -93,6 +93,14 @@ consumers must be idempotent. A poison row moves to `IDeadLetterStore` with its 
   response from the outbox.
 - **No credentials in the document/store.** The outbox persists only the message envelope, tenant,
   trace context, delivery mode, and schema version.
+
+## Event-sourcing boundary
+
+Event sourcing is an application/integration boundary, not a first-party feature. The outbox is
+delivery staging and the inbox is duplicate suppression; neither is an immutable aggregate event
+log. Use Marten, EventStoreDB, or another event store for aggregate persistence and projections, and
+publish integration events through the existing transport/outbox pipeline. See
+[ADR-0018](../adr/ADR-0018-event-sourcing-boundary.md).
 
 ## Durable schema
 

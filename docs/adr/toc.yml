@@ -32,5 +32,9 @@
   href: ADR-0015-host-boundaries.md
 - name: ADR-0016 Community support boundary
   href: ADR-0016-community-support-boundary.md
+- name: ADR-0017 At-least-once delivery
+  href: ADR-0017-at-least-once-delivery.md
+- name: ADR-0018 Event-sourcing boundary
+  href: ADR-0018-event-sourcing-boundary.md
 - name: ADR template
   href: TEMPLATE.md
