@@ -94,6 +94,9 @@ services.AddCqrsKafka(options => options.Subscriptions.Add(
 Kafka commits only the contiguous successful prefix per partition, then seeks to the first failed
 offset. A failed item and later items in that partition replay; earlier successes do not. This is
 Kafka's cumulative-offset contract, not per-message acknowledgement, and it is still at-least-once.
+After `MaxHandlerAttempts` failed batches, the failed records are produced to `{topic}.dlq` with a
+`BatchHandlerFailure` reason and the batch offsets are committed, so a poison batch cannot block the
+partition forever.
 `BatchReceiveOptions.Retry` is ignored by this adapter because the broker's offset retry is
 authoritative. Batch handlers receive raw envelopes; receive filters, middleware, and consume
 observers stay on the single-message path. Keep the single-message handler when per-message

@@ -368,6 +368,8 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         IMessageBatchTransportHandler handler,
         BatchReceiveOptions options,
         CancellationToken cancellationToken) {
+        var batchAttempts = new Dictionary<TopicPartitionOffset, int>();
+
         try {
             while(!cancellationToken.IsCancellationRequested) {
                 ConsumeResult<string, byte[]>? first;
@@ -442,9 +444,28 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
                     return;
                 }
 
-                if(outcome is BatchApplyOutcome.Retry || consumeFailed) {
+                if(outcome is BatchApplyOutcome.Retry) {
+                    var key = records[0].Result.TopicPartitionOffset;
+                    var attempt = batchAttempts.TryGetValue(key, out var previous) ? previous + 1 : 1;
+
+                    // Bound batch poison: after the cap, dead-letter the failed records and commit
+                    // past them so one bad batch cannot block the partition forever.
+                    if(attempt >= _options.MaxHandlerAttempts) {
+                        batchAttempts.Remove(key);
+
+                        if(await TryDeadLetterBatchAsync(records, cancellationToken).ConfigureAwait(false)) {
+                            await CommitBatchOffsetsAsync(consumer, records, cancellationToken).ConfigureAwait(false);
+
+                            continue;
+                        }
+                    } else {
+                        batchAttempts[key] = attempt;
+                    }
+
                     // The collected records are already owned by this consumer; deliver them and
                     // pace the next poll instead of hot-looping on a poison batch.
+                    await DelayAsync(cancellationToken).ConfigureAwait(false);
+                } else if(consumeFailed) {
                     await DelayAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -568,6 +589,34 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         return true;
     }
 
+    private async Task<bool> TryDeadLetterBatchAsync(
+        List<BatchRecord> records,
+        CancellationToken cancellationToken) {
+        foreach(var record in records) {
+            if(record.Succeeded) {
+                continue;
+            }
+
+            if(!await TryDeadLetterAsync(record.Result, "BatchHandlerFailure", cancellationToken).ConfigureAwait(false)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static async Task CommitBatchOffsetsAsync(
+        IConsumer<string, byte[]> consumer,
+        List<BatchRecord> records,
+        CancellationToken cancellationToken) {
+        // Kafka commits a cumulative offset: committing the highest offset per partition
+        // acknowledges every record in the dead-lettered batch.
+        foreach(var partition in records.GroupBy(static record => record.Result.TopicPartition)) {
+            var last = partition.OrderBy(static record => record.Result.Offset.Value).Last();
+            await CommitAsync(consumer, last.Result, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private static BatchRecord CreateBatchRecord(ConsumeResult<string, byte[]> result, int handlerIndex) {
         var envelope = CreateIncomingEnvelope(result);
         var handled = envelope.DeliveryMode is not TransportDeliveryMode.Send || handlerIndex is 0;
@@ -673,9 +722,15 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         Acks = Acks.All,
     };
 
-    private async Task<bool> TryDeadLetterAsync(
+    private Task<bool> TryDeadLetterAsync(
         ConsumeResult<string, byte[]> result,
         Exception exception,
+        CancellationToken cancellationToken) =>
+        TryDeadLetterAsync(result, exception.GetType().Name, cancellationToken);
+
+    private async Task<bool> TryDeadLetterAsync(
+        ConsumeResult<string, byte[]> result,
+        string reason,
         CancellationToken cancellationToken) {
         var producer = _producer;
 
@@ -691,7 +746,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
         }
 
-        headers.Add("x-cqrs-dead-letter-reason", Encoding.UTF8.GetBytes(exception.GetType().Name));
+        headers.Add("x-cqrs-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
 
         try {
             await producer.ProduceAsync(
