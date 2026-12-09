@@ -396,6 +396,45 @@ jobs:
 
     timeout-minutes: 60
 
+    # The SQL Server, PostgreSQL, and Azure Storage Queues suites only run when their services are
+    # present; without them those assemblies report 0% and drag the product coverage below the
+    # 80% floor even though the code is exercised by the broker matrix.
+    services:
+
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Dev_Passw0rd!123"
+        ports:
+          - 14330:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dev_Passw0rd!123' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: "Dev_Passw0rd!123"
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:latest
+        ports:
+          - 10000:10000
+          - 10001:10001
+          - 10002:10002
+
     steps:
 
       - name: Checkout
@@ -418,6 +457,9 @@ jobs:
       - name: Test with coverage
         env:
           CQRS_REQUIRE_DOCKER: "1"
+          CQRS_SQLSERVER_CONNECTION: "Server=localhost,14330;User Id=sa;Password=Dev_Passw0rd!123;TrustServerCertificate=True"
+          CQRS_POSTGRESQL_CONNECTION: "Host=localhost;Port=5432;Username=dev;Password=Dev_Passw0rd!123;Database=postgres"
+          CQRS_AZURITE_CONNECTION: "UseDevelopmentStorage=true"
         run: >
           dotnet test Jeninnet.CQRS.slnx
           --configuration Release
