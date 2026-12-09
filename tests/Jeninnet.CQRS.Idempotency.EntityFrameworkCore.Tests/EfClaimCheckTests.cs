@@ -56,16 +56,16 @@ public class EfClaimCheckTests {
         var second = await store.PutAsync(payload, "application/json", TestContext!.CancellationToken).ConfigureAwait(false);
 
         // Assert: identical content shares one key and one row.
-        Assert.AreEqual(first, second);
-        Assert.AreEqual(64, first.Length);
+        MSTestAssertions.That(() => second.Should().Be(first));
+        MSTestAssertions.That(() => first.Length.Should().Be(64));
 
         var factory = host.GetRequiredService<IDbContextFactory<IdempotencyDbContext>>();
         await using var db = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(1, await db.ClaimChecks.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => (await db.ClaimChecks.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Should().Be(1)).ConfigureAwait(false);
 
         var resolved = await store.GetAsync(second, TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.IsNotNull(resolved);
-        Assert.IsTrue(payload.AsSpan().SequenceEqual(resolved.Payload));
+        MSTestAssertions.That(() => resolved.Should().NotBeNull());
+        MSTestAssertions.That(() => payload.AsSpan().SequenceEqual(resolved!.Payload).Should().BeTrue());
     }
 
     [TestMethod]

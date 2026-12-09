@@ -48,7 +48,7 @@ public sealed class EfSagaSqlServerSchemaTests {
                 UpdatedAtUtc = now,
             });
             await db.SaveChangesAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual(1, await db.Sagas.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+            await MSTestAssertions.ThatAsync(async () => (await db.Sagas.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Should().Be(1)).ConfigureAwait(false);
         }
     }
 
@@ -107,15 +107,15 @@ public sealed class EfSagaSqlServerSchemaTests {
         // Assert: saga and effect rows survive with their tenant, and the version is stamped.
         await using(var db = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false)) {
             var saga = await db.Sagas.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual("tenant-a", saga.TenantId);
-            Assert.AreEqual("order-1", saga.SagaId);
-            Assert.IsTrue(new byte[] { 9, 8, 7 }.SequenceEqual(saga.State));
+            MSTestAssertions.That(() => saga.TenantId.Should().Be("tenant-a"));
+            MSTestAssertions.That(() => saga.SagaId.Should().Be("order-1"));
+            MSTestAssertions.That(() => new byte[] { 9, 8, 7 }.SequenceEqual(saga.State).Should().BeTrue());
 
             var effect = await db.SagaEffects.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual("effect-1", effect.Key);
+            MSTestAssertions.That(() => effect.Key.Should().Be("effect-1"));
 
             var version = await db.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+            MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
 
             // The upgrade script must not break writes after it ran.
             db.SagaTimeline.Add(new SagaTimelineRecordEntity {

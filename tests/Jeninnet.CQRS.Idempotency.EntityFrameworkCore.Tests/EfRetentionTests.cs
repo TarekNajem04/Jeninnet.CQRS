@@ -218,7 +218,7 @@ public sealed class EfRetentionTests {
             .SweepOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.IsNotNull(await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => (await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false)).Should().NotBeNull()).ConfigureAwait(false);
 
         // Act: the fresh row ages out too, so the last reference disappears.
         clock.SetUtcNow(clock.GetUtcNow().AddDays(10));
@@ -226,7 +226,7 @@ public sealed class EfRetentionTests {
             .SweepOnceAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.IsNull(await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false));
+        await MSTestAssertions.ThatAsync(async () => (await claims.GetAsync(key, TestContext!.CancellationToken).ConfigureAwait(false)).Should().BeNull()).ConfigureAwait(false);
     }
 
     [TestMethod]

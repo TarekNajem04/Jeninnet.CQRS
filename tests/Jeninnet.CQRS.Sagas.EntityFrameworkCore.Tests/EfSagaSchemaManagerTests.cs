@@ -41,10 +41,10 @@ public sealed class EfSagaSchemaManagerTests {
         // Assert - data preserved and version stamped.
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         var saga = await verify.Sagas.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual("saga-1", saga.SagaId);
+        MSTestAssertions.That(() => saga.SagaId.Should().Be("saga-1"));
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.Component, version.Component);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+        MSTestAssertions.That(() => version.Component.Should().Be(DurabilitySchema.Component));
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
     }
 
     [TestMethod]
@@ -60,10 +60,12 @@ public sealed class EfSagaSchemaManagerTests {
         var manager = new SagaSchemaManager(factory);
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => manager.ValidateAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("no schema version row", ex.Message);
-        Assert.Contains("MigrateAsync", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => manager.ValidateAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("no schema version row"));
+        MSTestAssertions.That(() => ex.Message.Should().Contain("MigrateAsync"));
     }
 
     [TestMethod]
@@ -82,9 +84,11 @@ public sealed class EfSagaSchemaManagerTests {
         }
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => manager.ValidateAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("newer than this package supports", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => manager.ValidateAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("newer than this package supports"));
     }
 
     [TestMethod]
@@ -104,9 +108,11 @@ public sealed class EfSagaSchemaManagerTests {
         var hosted = provider.GetServices<IHostedService>().OfType<Microsoft.Extensions.Hosting.IHostedService>().Single();
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => hosted.StartAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("no schema version row", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => hosted.StartAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("no schema version row"));
     }
 
     [TestMethod]
@@ -123,8 +129,8 @@ public sealed class EfSagaSchemaManagerTests {
         // Assert
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
-        Assert.AreEqual(0, await verify.Sagas.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
+        await MSTestAssertions.ThatAsync(async () => (await verify.Sagas.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Should().Be(0)).ConfigureAwait(false);
     }
 
     [TestMethod]
@@ -177,13 +183,13 @@ public sealed class EfSagaSchemaManagerTests {
         // Assert - no data loss and schema is stamped.
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         var saga = await verify.Sagas.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual("tenant-a", saga.TenantId);
-        Assert.AreEqual("order-1", saga.SagaId);
-        Assert.IsTrue(new byte[] { 9, 8, 7 }.SequenceEqual(saga.State));
+        MSTestAssertions.That(() => saga.TenantId.Should().Be("tenant-a"));
+        MSTestAssertions.That(() => saga.SagaId.Should().Be("order-1"));
+        MSTestAssertions.That(() => new byte[] { 9, 8, 7 }.SequenceEqual(saga.State).Should().BeTrue());
         var effect = await verify.SagaEffects.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual("effect-1", effect.Key);
+        MSTestAssertions.That(() => effect.Key.Should().Be("effect-1"));
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
     }
 
     private static string NewDbFile() {

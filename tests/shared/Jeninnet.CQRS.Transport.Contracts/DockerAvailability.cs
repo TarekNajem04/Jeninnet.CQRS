@@ -77,7 +77,7 @@ public static class DockerAvailability {
         }
 
         if(IsRequired) {
-            Assert.Fail(
+            throw new AssertionFailedException(
                 $"Docker is required ({RequireEnvironmentVariable}=1) but no running Linux-container engine was found. " +
                 "Start Docker or unset the variable to skip broker suites.");
         }

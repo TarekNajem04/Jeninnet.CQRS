@@ -25,11 +25,13 @@ public sealed class AwsClaimCheckGuardTests {
 
         // Act: the guard is the first hosted service and runs before the transport starts.
         var guard = ActivatorUtilities.CreateInstance<AwsDurableClaimCheckGuard>(provider);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => guard.StartAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
+        var exception = (await FluentActions.Awaiting(() => guard.StartAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
 
         // Assert
-        Assert.Contains("durable IClaimCheckStore", exception.Message);
+        MSTestAssertions.That(() => exception.Message.Should().Contain("durable IClaimCheckStore"));
     }
 
     [TestMethod]
@@ -85,9 +87,9 @@ public sealed class AwsClaimCheckGuardTests {
         var resolved = await consumer.GetClaimAsync(key, ContentType, TestContext!.CancellationToken).ConfigureAwait(false);
 
         // Assert
-        Assert.IsNotNull(key);
-        Assert.IsNotNull(resolved);
-        Assert.IsTrue(payload.AsSpan().SequenceEqual(resolved));
+        MSTestAssertions.That(() => key.Should().NotBeNull());
+        MSTestAssertions.That(() => resolved.Should().NotBeNull());
+        MSTestAssertions.That(() => payload.AsSpan().SequenceEqual(resolved).Should().BeTrue());
     }
 
     private static string NewClaimCheckDirectory() {

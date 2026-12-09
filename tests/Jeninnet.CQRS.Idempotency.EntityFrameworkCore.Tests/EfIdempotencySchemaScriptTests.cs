@@ -26,20 +26,20 @@ public sealed class EfIdempotencySchemaScriptTests {
         var baseline = SchemaScriptComparer.Parse(ReadBaseline());
 
         // Assert: a parser regression must not make the gate pass vacuously.
-        Assert.IsNotEmpty(model, "The EF create script produced no tables.");
-        Assert.IsNotEmpty(baseline, "The baseline script produced no tables.");
+        MSTestAssertions.That(() => model.Should().NotBeEmpty("The EF create script produced no tables."));
+        MSTestAssertions.That(() => baseline.Should().NotBeEmpty("The baseline script produced no tables."));
 
         var differences = SchemaScriptComparer.Compare(model, baseline);
-        Assert.IsEmpty(differences, string.Join(Environment.NewLine, differences));
+        MSTestAssertions.That(() => differences.Should().BeEmpty(string.Join(Environment.NewLine, differences)));
     }
 
     [TestMethod]
     public void BaselineScript_StampsCurrentSchemaVersion() {
         var baseline = ReadBaseline();
 
-        Assert.Contains(DurabilitySchema.TableName, baseline);
-        Assert.Contains(DurabilitySchema.Component, baseline);
-        Assert.Contains($"VALUES (N'{DurabilitySchema.Component}', {DurabilitySchema.CurrentVersion}", baseline);
+        MSTestAssertions.That(() => baseline.Should().Contain(DurabilitySchema.TableName));
+        MSTestAssertions.That(() => baseline.Should().Contain(DurabilitySchema.Component));
+        MSTestAssertions.That(() => baseline.Should().Contain($"VALUES (N'{DurabilitySchema.Component}', {DurabilitySchema.CurrentVersion}"));
     }
 
     private static string ReadBaseline() {

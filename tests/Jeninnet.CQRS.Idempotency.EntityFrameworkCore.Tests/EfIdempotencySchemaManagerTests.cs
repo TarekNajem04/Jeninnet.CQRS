@@ -37,10 +37,10 @@ public sealed class EfIdempotencySchemaManagerTests {
         // Assert
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         var inbox = await verify.Inbox.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual("msg-1", inbox.MessageId);
+        MSTestAssertions.That(() => inbox.MessageId.Should().Be("msg-1"));
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.Component, version.Component);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+        MSTestAssertions.That(() => version.Component.Should().Be(DurabilitySchema.Component));
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
     }
 
     [TestMethod]
@@ -56,10 +56,12 @@ public sealed class EfIdempotencySchemaManagerTests {
         var manager = new IdempotencySchemaManager(factory);
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => manager.ValidateAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("no schema version row", ex.Message);
-        Assert.Contains("MigrateAsync", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => manager.ValidateAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("no schema version row"));
+        MSTestAssertions.That(() => ex.Message.Should().Contain("MigrateAsync"));
     }
 
     [TestMethod]
@@ -78,9 +80,11 @@ public sealed class EfIdempotencySchemaManagerTests {
         }
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => manager.ValidateAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("newer than this package supports", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => manager.ValidateAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("newer than this package supports"));
     }
 
     [TestMethod]
@@ -100,9 +104,11 @@ public sealed class EfIdempotencySchemaManagerTests {
         var hosted = provider.GetServices<IHostedService>().OfType<Microsoft.Extensions.Hosting.IHostedService>().Single();
 
         // Act / Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => hosted.StartAsync(TestContext!.CancellationToken)).ConfigureAwait(false);
-        Assert.Contains("no schema version row", ex.Message);
+        var ex = (await FluentActions.Awaiting(() => hosted.StartAsync(TestContext!.CancellationToken))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false)).Which;
+        MSTestAssertions.That(() => ex.Message.Should().Contain("no schema version row"));
     }
 
     [TestMethod]
@@ -119,8 +125,8 @@ public sealed class EfIdempotencySchemaManagerTests {
         // Assert
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
-        Assert.AreEqual(0, await verify.Inbox.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
+        await MSTestAssertions.ThatAsync(async () => (await verify.Inbox.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Should().Be(0)).ConfigureAwait(false);
     }
 
     [TestMethod]
@@ -148,10 +154,10 @@ public sealed class EfIdempotencySchemaManagerTests {
 
         // Assert - no data loss and schema is stamped.
         await using var verify = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual("msg-1", (await verify.Inbox.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).MessageId);
-        Assert.AreEqual("outbox-1", (await verify.OutboxNotifications.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Key);
+        await MSTestAssertions.ThatAsync(async () => (await verify.Inbox.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).MessageId.Should().Be("msg-1")).ConfigureAwait(false);
+        await MSTestAssertions.ThatAsync(async () => (await verify.OutboxNotifications.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Key.Should().Be("outbox-1")).ConfigureAwait(false);
         var version = await verify.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-        Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+        MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
     }
 
     private static string NewDbFile() {

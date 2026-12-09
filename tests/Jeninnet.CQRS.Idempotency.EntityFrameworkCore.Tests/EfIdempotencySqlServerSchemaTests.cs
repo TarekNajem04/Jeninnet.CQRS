@@ -42,7 +42,7 @@ public sealed class EfIdempotencySqlServerSchemaTests {
                 Version = 1,
             });
             await db.SaveChangesAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual(1, await db.Inbox.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false));
+            await MSTestAssertions.ThatAsync(async () => (await db.Inbox.CountAsync(TestContext!.CancellationToken).ConfigureAwait(false)).Should().Be(1)).ConfigureAwait(false);
         }
     }
 
@@ -100,10 +100,10 @@ ALTER TABLE [dbo].[ScheduledMessages] DROP COLUMN [TraceContext];
 
         // Assert: rows survive, the restored columns are usable, and the version is stamped.
         await using(var db = await factory.CreateDbContextAsync(TestContext!.CancellationToken).ConfigureAwait(false)) {
-            Assert.AreEqual("msg-1", (await db.Inbox.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).MessageId);
+            await MSTestAssertions.ThatAsync(async () => (await db.Inbox.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false)).MessageId.Should().Be("msg-1")).ConfigureAwait(false);
 
             var outbox = await db.OutboxNotifications.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual("outbox-1", outbox.Key);
+            MSTestAssertions.That(() => outbox.Key.Should().Be("outbox-1"));
             outbox.TraceContext = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
             outbox.DeliveryMode = 1;
             await db.SaveChangesAsync(TestContext!.CancellationToken).ConfigureAwait(false);
@@ -124,7 +124,7 @@ ALTER TABLE [dbo].[ScheduledMessages] DROP COLUMN [TraceContext];
             await db.SaveChangesAsync(TestContext!.CancellationToken).ConfigureAwait(false);
 
             var version = await db.SchemaVersions.SingleAsync(TestContext!.CancellationToken).ConfigureAwait(false);
-            Assert.AreEqual(DurabilitySchema.CurrentVersion, version.Version);
+            MSTestAssertions.That(() => version.Version.Should().Be(DurabilitySchema.CurrentVersion));
         }
     }
 
