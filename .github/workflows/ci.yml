@@ -431,7 +431,7 @@ jobs:
           -reports:"TestResults/Coverage/**/coverage.cobertura.xml"
           -targetdir:artifacts/coverage
           -reporttypes:"Cobertura;Html;TextSummary"
-          -assemblyfilters:"+Jeninnet.CQRS*;-*Tests*;-*Benchmarks*;-*Samples*"
+          -assemblyfilters:"+Jeninnet.CQRS*;-*Tests*;-*Benchmarks*;-*Samples*;-*Sample*"
 
       - name: Enforce coverage floor
         shell: pwsh
