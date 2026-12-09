@@ -17,8 +17,8 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 | Version | Status |
 |---|---|
-| `Unreleased` | Current development and maintenance line |
-| `1.0.0-preview.2` | Base preview, prepared 2026-12-04 |
+| `Unreleased` | Development line after `1.0.0-preview.2` |
+| `1.0.0-preview.2` | Second public preview, published 2026-12-09 |
 | `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
 
@@ -26,10 +26,89 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 ## [Unreleased]
 
+**Status:** Development and maintenance line after `1.0.0-preview.2`. Nothing has landed yet.
+
+---
+
+## [1.0.0-preview.2] - 2026-12-09
+
+`1.0.0-preview.2` is the second public preview. It began as a dependency, analyzer, and
+test-infrastructure refresh and grew into a durability and transport-hardening release: versioned
+EF schema migrations, transport failure-policy fixes, tenant/type SignalR isolation, and a
+dependency refresh onto the .NET 11 servicing train. The scope is not frozen.
+
+### Highlights
+
+- **Versioned durability schema migrations (`CQRS-155`).** The EF durability packages now own a
+  `__CqrsSchemaVersions` contract, explicit `MigrateAsync`/`ValidateAsync` managers, opt-in
+  startup validation, SQL Server baselines/upgrade scripts, a CI schema gate, and drift tests that
+  compare the scripts with the EF model.
+- **Transport hardening (`CQRS-156`).** HTTP HMAC now signs metadata plus the body and rejects
+  stale replays; RabbitMQ, MQTT, and SignalR handlers receive live cancellation tokens; AWS
+  refuses the in-memory claim check; Azure Service Bus abandons until the delivery cap; Kafka
+  dead-letters poison records and uses stable consumer groups; RabbitMQ rebuilds channels after
+  channel-level shutdown; SQL queues renew leases for long handlers; and claim-check keys are
+  content-addressed with reference-aware retention.
+- **Tenant/type SignalR isolation.** A publish reaches only the tenant/type group a client
+  subscribed to; gRPC already routes by message type and subject and now documents the subject as
+  the tenant partition.
+- **Dependency and test-infrastructure refresh.** Microsoft.Extensions/AspNetCore/System 11.0.1,
+  EF Core 11.0.1 (10.0.16 on `net10.0`), MessagePack 4.0.0, Microsoft.Data.SqlClient 8.0.0, and
+  every test assertion now goes through `Jeninnet.Assertions`.
+
+### Dependencies and tooling
+
+- Microsoft.Extensions.*, ASP.NET Core, and System packages use `11.0.1`; EF Core uses `11.0.1`
+  on `net11.0` and `10.0.16` on `net10.0` (with the matching Sqlite/SqlServer providers).
+- `MessagePack` 4.0.0, `Microsoft.Data.SqlClient` 8.0.0, `AWSSDK.S3` 4.1.4.1,
+  `AWSSDK.SimpleNotificationService` 4.1.0.4, `AWSSDK.SQS` 4.1.0.4,
+  `StackExchange.Redis` 3.5.0, and `Microsoft.NET.Test.Sdk` 18.13.0.
+- `MQTTnet` stays on `4.3.7.1207` per ADR-0011 because 5.x drops the `netstandard2.0` surface.
+- Moved `Jeninnet.Validation` and `Jeninnet.Validation.Abstractions` to `1.0.0-preview.4`.
+- Added Roslynator 5.0.1 analyzers centrally with `PrivateAssets="all"`; package references stay
+  versionless under central package management.
+- Verified every GitHub Actions reference against its upstream release; all pins were already on
+  the latest release (`checkout` v7.0.1, `setup-dotnet` v6.1.0, `upload-artifact` v7.0.2, and
+  `NuGet/login` v1.2.0 by commit SHA).
+- Added `ModelContextProtocol` 2.4.1 for the optional `Jeninnet.CQRS.Mcp` server; the package is
+  optional and the core dependency set is unchanged.
+
+### Framework support
+
+- Confirmed .NET 11 support across packable packages. `Jeninnet.CQRS.Contracts` now ships
+  `netstandard2.0;net10.0;net11.0` assets.
+- `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` and `Jeninnet.CQRS.Sagas.EntityFrameworkCore`
+  now multi-target `net10.0;net11.0`, selecting EF Core `10.0.15` for `net10.0` and `11.0.0` for
+  `net11.0`. Roslyn analyzers/generators remain `netstandard2.0` by host requirement.
+
+### Analyzer and compiler cleanliness
+
+- Fixed every `RCS1075` empty-`Exception` catch at source by logging or narrowing the failure path.
+- Added the standard constructors required by `RCS1194` while preserving each exception type's
+  message and invariants; existing justified local suppressions remain documented.
+- Cleared the remaining compiler warnings, including nullable dereferences in tests. The full
+  Release rebuild reports 0 warnings and 0 errors.
+
+### Test infrastructure
+
+- Migrated MSTest `Assert.*` calls to `Jeninnet.Assertions`; `Assert.Inconclusive` remains where a
+  test needs an explicit inconclusive result.
+- Moved shared non-runnable contract suites under `tests/shared/` so they are linked instead of
+  executed twice.
+- Renamed the camelCase envelope test around the wire contract it proves; public tests no longer
+  name other libraries.
+
+### Repository hygiene
+
+- Kept maintainer-only evidence and comparisons outside the public tree; ignore rules and tracked files contain no maintainer-only paths.
+- Paused external contributions during stabilization; see `CONTRIBUTING.md`.
+
+---
+
 **Status:** Development and maintenance line after `1.0.0-preview.2`. The scope is not frozen;
 additions, changes, and removals are allowed before the first official `1.0.0.0` release.
 
-### Added
+### Added in preview.2 development
 
 - gRPC, NATS JetStream, Redis Streams, and Google Cloud Pub/Sub transports.
 - Read-only operations dashboard/API and saga timeline/stuck-saga triage.
@@ -69,7 +148,7 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
 - Added ADR-0017: delivery is at-least-once with inbox/idempotency; end-to-end exactly-once is not promised.
 - Added ADR-0018: event sourcing remains an application integration boundary; no first-party event store is added in the 1.x line.
 
-### Fixed
+### Fixed in preview.2 development
 
 - The TFM matrix gate now covers Google Pub/Sub, gRPC, NATS JetStream, and Redis Streams, so all
   packable packages are checked.
@@ -113,73 +192,27 @@ additions, changes, and removals are allowed before the first official `1.0.0.0`
   fails when no queue is bound.
 - The admin dashboard rejects missing and non-loopback host headers when `AllowRemote` is false.
 
-### Security
+### Security in preview.2 development
 
 - SignalR and gRPC server mappings require authorization by default. Pass
-  `allowAnonymous: true` only for a local, trusted relay; every connected client receives every
-  published envelope, so separate hosts are still required for tenant isolation.
+  `allowAnonymous: true` only for a local, trusted relay. SignalR publishes are isolated by
+  tenant/type subscription group, and override `CqrsTransportHub.CanSubscribe` to bind a requested
+  tenant to the caller's claim; gRPC routes by message type and subject and uses the subject as the
+  tenant partition.
 
 ### Removed
 
 - `EfDeferredStoreOptions` and the unused `configureStore` parameter from
   `AddCqrsEfDeferredDelivery`; the option was never read. See [MIGRATIONS.md](MIGRATIONS.md).
+- `EndpointConfiguration.PrefetchCount`/`ConcurrentLimit`/`DeadLetterTarget` and
+  `CqrsTransportOptions`/`CqrsTransportMode`; broker settings stay on the transport options that
+  own them.
 
 ### Migration
 
-- See [MIGRATIONS.md](MIGRATIONS.md) for the current pre-1.0 compatibility policy and the
-  `EfDeferredStore` migration.
-
----
-
-## [1.0.0-preview.2] - 2026-12-04
-
-**Status:** Base preview prepared 2026-12-04. It began as dependency, analyzer, and
-test-infrastructure maintenance; post-release development is tracked under `[Unreleased]`.
-
-### Dependencies and tooling
-
-- Refreshed the AWS SDK packages: `AWSSDK.S3` 4.1.4, `AWSSDK.SimpleNotificationService`
-  4.1.0.3, and `AWSSDK.SQS` 4.1.0.3.
-- Moved `Jeninnet.Validation` and `Jeninnet.Validation.Abstractions` to `1.0.0-preview.4`.
-- Added Roslynator 5.0.1 analyzers centrally with `PrivateAssets="all"`; package references stay
-  versionless under central package management.
-- Verified every GitHub Actions reference against its upstream release; no workflow change was
-  required.
-- The standard multi-runtime set is now defined once as `RuntimeTargetFrameworks` in
-  `Directory.Build.props`; standard projects use the property, exceptions keep explicit TFMs, and
-  the TFM matrix gate rejects hardcoded duplicates.
-- Added `ModelContextProtocol` 2.4.1 for the optional `Jeninnet.CQRS.Mcp` server; the package is
-  optional and the core dependency set is unchanged.
-
-### Framework support
-
-- Confirmed .NET 11 support across packable packages. `Jeninnet.CQRS.Contracts` now ships
-  `netstandard2.0;net10.0;net11.0` assets.
-- `Jeninnet.CQRS.Idempotency.EntityFrameworkCore` and `Jeninnet.CQRS.Sagas.EntityFrameworkCore`
-  now multi-target `net10.0;net11.0`, selecting EF Core `10.0.15` for `net10.0` and `11.0.0` for
-  `net11.0`. Roslyn analyzers/generators remain `netstandard2.0` by host requirement.
-
-### Analyzer and compiler cleanliness
-
-- Fixed every `RCS1075` empty-`Exception` catch at source by logging or narrowing the failure path.
-- Added the standard constructors required by `RCS1194` while preserving each exception type's
-  message and invariants; existing justified local suppressions remain documented.
-- Cleared the remaining compiler warnings, including nullable dereferences in tests. The full
-  Release rebuild reports 0 warnings and 0 errors.
-
-### Test infrastructure
-
-- Migrated MSTest `Assert.*` calls to `Jeninnet.Assertions`; `Assert.Inconclusive` remains where a
-  test needs an explicit inconclusive result.
-- Moved shared non-runnable contract suites under `tests/shared/` so they are linked instead of
-  executed twice.
-- Renamed the camelCase envelope test around the wire contract it proves; public tests no longer
-  name other libraries.
-
-### Repository hygiene
-
-- Kept maintainer-only evidence and comparisons outside the public tree; ignore rules and tracked files contain no maintainer-only paths.
-- Paused external contributions during stabilization; see `CONTRIBUTING.md`.
+- See [MIGRATIONS.md](MIGRATIONS.md) for the pre-1.0 compatibility policy and every intentional
+  change: EF schema versioning, HTTP HMAC metadata signing, SignalR subscription groups, the AWS
+  durable claim check, Kafka consumer-group ids, and the removed endpoint/transport options.
 
 ---
 

@@ -25,21 +25,30 @@ summary.
 
 | Release line | Status | Scope |
 |---|---|---|
-| `Unreleased` | **Current development line** | Maintenance plus additive development; no scope freeze |
-| `1.0.0-preview.2` | **Base preview — prepared 2026-12-04** | Dependency, analyzer, test-infrastructure maintenance plus post-preview development |
+| `Unreleased` | **Current development line** | Maintenance plus additive development after `1.0.0-preview.2`; no scope freeze |
+| `1.0.0-preview.2` | **Published — 2026-12-09** | Durability schema versioning, transport hardening, dependency refresh, test-infrastructure work |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
 | `1.0.0-preview.3` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
 | `1.0.0-rc.1` … `rc.N` | **Conditional** | Release-candidate hardening; release-blocking fixes only |
 | `1.0.0` | **Planned compatibility boundary** | First official `1.0.0.0`; compiled EF Core models; schema registry |
 | `1.1.0-preview.1` … `1.1.0` | **Planned** | Post-1.0 additive capabilities under SemVer |
 
-# 1.0.0-preview.2 — Current, prepared 2026-12-04
+# Unreleased — next
 
-**Goal:** continue development and maintenance without a scope freeze. This line refreshes
-dependencies, adds a centralized analyzer baseline, clears every analyzer and compiler warning at
-source, moves the test suite to `Jeninnet.Assertions`, and adds the transport, operations,
-durability, and developer-experience work recorded in the changelog. Existing preview APIs may
-change or be removed; see [MIGRATIONS.md](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+**Goal:** collect API feedback from `1.0.0-preview.2`, stabilize the public surface for `1.0.0`,
+ship compiled EF Core models and schema-registry integration, and revisit the deferred ADRs
+(`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
+`netstandard2.0` client split, `ADR-0011` MQTTnet 5). Run the quarterly release audit before the
+next preview.
+
+# 1.0.0-preview.2 — Published, 2026-12-09
+
+**Goal:** continue development and maintenance without a scope freeze. This release closes the
+durability and transport review findings: versioned EF schema migrations with a CI schema gate,
+HTTP metadata signing, transport poison/lease/cancellation fixes, tenant/type SignalR isolation,
+content-addressed claim checks, a dependency refresh, and the completed move of the test suite to
+`Jeninnet.Assertions`. Existing preview APIs may change or be removed; see
+[MIGRATIONS.md](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
 
 **Remaining after this preview:** collect API feedback; stabilize the public surface for `1.0.0`;
 ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
