@@ -12,13 +12,13 @@ namespace Jeninnet.CQRS.Serialization.MessagePack;
 public sealed class MessagePackMessageSerializerOptions {
     /// <summary>
     /// Gets or sets the MessagePack serializer options. Defaults to
-    /// <see cref="MessagePackSerializerOptions.Standard"/>, which includes source-generated
+    /// <see cref="MessagePackSerializerOptions.Default"/>, which includes source-generated
     /// formatters for <c>[MessagePackObject]</c> types and is safe for native AOT.
     /// </summary>
     /// <remarks>
     /// To serialize unannotated contracts, opt into
-    /// <c>MessagePackSerializerOptions.Standard.WithResolver(ContractlessStandardResolver.Instance)</c>
+    /// <c>MessagePackSerializerOptions.Default.WithResolver(ContractlessStandardResolver.Instance)</c>
     /// and supply a source-generated resolver before publishing with trimming or AOT.
     /// </remarks>
-    public MessagePackSerializerOptions Serializer { get; set; } = MessagePackSerializerOptions.Standard;
+    public MessagePackSerializerOptions Serializer { get; set; } = MessagePackSerializerOptions.Default;
 }
