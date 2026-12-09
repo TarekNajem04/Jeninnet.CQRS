@@ -4,6 +4,9 @@
 
 # Jeninnet.CQRS
 
+> **Documentation:** <https://tareknajem04.github.io/Jeninnet.CQRS/> — guides, package reference,
+> API docs, and migration notes.
+
 [![CI](https://img.shields.io/github/actions/workflow/status/TarekNajem04/Jeninnet.CQRS/ci.yml?branch=main&label=CI)](https://github.com/TarekNajem04/Jeninnet.CQRS/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/github/actions/workflow/status/TarekNajem04/Jeninnet.CQRS/docs-pages.yml?branch=main&label=docs)](https://tareknajem04.github.io/Jeninnet.CQRS/)
 [![License: MIT](https://img.shields.io/github/license/TarekNajem04/Jeninnet.CQRS)](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/LICENSE)
