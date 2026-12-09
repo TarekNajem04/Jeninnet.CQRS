@@ -61,6 +61,12 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
     private bool _disposed;
     private CancellationTokenSource? _lifetime;
 
+    // SignalR restores group membership per connection. While a reconnect is in flight the hub
+    // connection reports Connected before OnReconnectedAsync has re-issued Subscribe, so a publish
+    // in that window would reach the group with no members and be lost. Publishers wait on this
+    // completion instead.
+    private TaskCompletionSource? _resubscribeCompletion;
+
     /// <summary>Initializes the transport.</summary>
     /// <param name="options">Hub URL, reconnection, and connection customization options.</param>
     /// <param name="serializer">Serializes payloads and supplies the content type.</param>
@@ -217,6 +223,7 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
 
         try {
             HubConnection? connection;
+            TaskCompletionSource? resubscribe;
 
             lock(_sync) {
                 if(_disposed) {
@@ -230,7 +237,12 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
                 _lifetime?.Cancel();
                 _lifetime?.Dispose();
                 _lifetime = null;
+                resubscribe = _resubscribeCompletion;
+                _resubscribeCompletion = null;
             }
+
+            // Waiting publishers re-check disposal and fail instead of hanging.
+            resubscribe?.TrySetResult();
 
             if(connection is not null) {
                 try {
@@ -258,14 +270,27 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
     private async Task InvokeAsync(string method, TransportEnvelope envelope, CancellationToken cancellationToken) {
         HubConnection connection;
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
+        while(true) {
+            Task? resubscribe;
 
-            if(!_started || _connection is null) {
-                throw new InvalidOperationException("The SignalR transport is not started. Call StartAsync before sending or publishing.");
+            lock(_sync) {
+                Guard.NotDisposed(_disposed, this);
+
+                if(!_started || _connection is null) {
+                    throw new InvalidOperationException("The SignalR transport is not started. Call StartAsync before sending or publishing.");
+                }
+
+                connection = _connection;
+                resubscribe = _resubscribeCompletion?.Task;
             }
 
-            connection = _connection;
+            if(resubscribe is null) {
+                break;
+            }
+
+            // A reconnect completes the hub handshake before Subscribe is re-issued. Invoking in
+            // that window would publish to a group this connection has not joined yet.
+            await resubscribe.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if(connection.State is not HubConnectionState.Connected) {
@@ -364,6 +389,18 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
             _reconnecting(_logger, error);
         }
 
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource? superseded;
+
+        lock(_sync) {
+            superseded = _resubscribeCompletion;
+            _resubscribeCompletion = completion;
+        }
+
+        // A new attempt supersedes the previous waiters; release them so they re-check for a newer
+        // attempt instead of waiting on an obsolete one.
+        superseded?.TrySetResult();
+
         return Task.CompletedTask;
     }
 
@@ -372,9 +409,17 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
             _reconnected(_logger, connectionId, null);
         }
 
-        var connection = _connection;
+        HubConnection? connection;
+        TaskCompletionSource? completion;
+
+        lock(_sync) {
+            connection = _connection;
+            completion = _resubscribeCompletion;
+        }
 
         if(connection is null) {
+            CompleteResubscribe(completion);
+
             return;
         }
 
@@ -387,6 +432,9 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
                 _subscriptionFailed(_logger, error);
             }
         }
+        finally {
+            CompleteResubscribe(completion);
+        }
     }
 
     private Task OnClosedAsync(Exception? error) {
@@ -394,7 +442,32 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
             _closed(_logger, error);
         }
 
+        TaskCompletionSource? completion;
+
+        lock(_sync) {
+            completion = _resubscribeCompletion;
+            _resubscribeCompletion = null;
+        }
+
+        // Release publishers waiting on a reconnect that will not complete; they observe the
+        // disconnected state and fail so the outbox can retry the message.
+        completion?.TrySetResult();
+
         return Task.CompletedTask;
+    }
+
+    private void CompleteResubscribe(TaskCompletionSource? completion) {
+        if(completion is null) {
+            return;
+        }
+
+        lock(_sync) {
+            if(ReferenceEquals(_resubscribeCompletion, completion)) {
+                _resubscribeCompletion = null;
+            }
+        }
+
+        completion.TrySetResult();
     }
 
     private void ResetStarted() {
