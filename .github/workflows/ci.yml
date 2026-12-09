@@ -10,6 +10,10 @@ on:
   push:
     branches:
       - main
+      # Release branches run CI on every push so a tag can reference a green commit even before
+      # the branch is merged to main.
+      - '1.0.0-preview.*'
+      - 'release/**'
     paths:
       - 'src/**'
       - 'tests/**'

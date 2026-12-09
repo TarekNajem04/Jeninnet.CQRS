@@ -33,8 +33,21 @@ foreach($project in $projects) {
         throw "Analyzer project not found: $($project.Path)"
     }
 
+    # dotnet pack no longer produces the assembly itself for these projects; build first so
+    # $(TargetPath) exists when the pack target adds it under analyzers/dotnet/cs.
+    & dotnet build $project.Path `
+        --configuration $Configuration `
+        --nologo `
+        --verbosity minimal `
+        "-p:SolutionDir=$solutionDirectory"
+
+    if($LASTEXITCODE -ne 0) {
+        throw "dotnet build failed for $($project.Name)."
+    }
+
     & dotnet pack $project.Path `
         --configuration $Configuration `
+        --no-build `
         --nologo `
         --verbosity minimal `
         --output $OutputPath `

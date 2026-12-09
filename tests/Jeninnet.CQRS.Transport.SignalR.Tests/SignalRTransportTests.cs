@@ -143,7 +143,8 @@ public sealed class SignalRTransportTests : TransportContractTests {
         builder.Services.AddSignalR();
 
         var app = builder.Build();
-        app.MapCqrsSignalRHub("/cqrs");
+        // The test host registers no authentication services; this is a local trusted relay.
+        app.MapCqrsSignalRHub("/cqrs", allowAnonymous: true);
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
 
         var address = app.Services
