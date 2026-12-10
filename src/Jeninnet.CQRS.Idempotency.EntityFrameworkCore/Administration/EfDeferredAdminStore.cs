@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -52,47 +52,22 @@ public sealed class EfDeferredAdminStore(
     }
 
     /// <inheritdoc />
-    public async Task<AdminOperationResult> CancelAsync(string actor, string key, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(key);
-
-        var success = false;
-        var matched = 0;
-        var affected = 0;
-        string? error = null;
-        try {
-            await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var row = await db.DeferredCommands
-                .FirstOrDefaultAsync(row => row.Key == key, cancellationToken)
-                .ConfigureAwait(false);
-
-            if(row is null) {
-                error = "not found";
-
-                return new AdminOperationResult(key, false, error);
-            }
-
-            matched = 1;
-            db.DeferredCommands.Remove(row);
-            affected = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            success = true;
-
-            return new AdminOperationResult(key, true);
-        }
-        catch(Exception exception) {
-            error = exception.Message;
-            throw;
-        }
-        finally {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "cancel", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
-                cancellationToken).ConfigureAwait(false);
-        }
-    }
+    public Task<AdminOperationResult> CancelAsync(string actor, string key, CancellationToken cancellationToken = default) =>
+        MutateAsync(actor, key, "cancel", static (db, row) => db.DeferredCommands.Remove(row), cancellationToken);
 
     /// <inheritdoc />
-    public async Task<AdminOperationResult> RescheduleAsync(string actor, string key, DateTimeOffset dueUtc, CancellationToken cancellationToken = default) {
+    public Task<AdminOperationResult> RescheduleAsync(string actor, string key, DateTimeOffset dueUtc, CancellationToken cancellationToken = default) =>
+        MutateAsync(actor, key, "reschedule", (_, row) => {
+            row.DueUtc = dueUtc;
+            row.Version++;
+        }, cancellationToken);
+
+    private async Task<AdminOperationResult> MutateAsync(
+        string actor,
+        string key,
+        string operation,
+        Action<IdempotencyDbContext, DeferredRecord> mutate,
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(key);
 
@@ -100,6 +75,7 @@ public sealed class EfDeferredAdminStore(
         var matched = 0;
         var affected = 0;
         string? error = null;
+
         try {
             await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var row = await db.DeferredCommands
@@ -113,8 +89,7 @@ public sealed class EfDeferredAdminStore(
             }
 
             matched = 1;
-            row.DueUtc = dueUtc;
-            row.Version++;
+            mutate(db, row);
             affected = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             success = true;
 
@@ -127,7 +102,7 @@ public sealed class EfDeferredAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "reschedule", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", operation, new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }

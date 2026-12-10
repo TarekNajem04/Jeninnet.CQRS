@@ -12,6 +12,7 @@ namespace Jeninnet.CQRS.Diagnostics.Schema;
 /// is the explicit review point for breaking property changes.
 /// </summary>
 public static class MessageSchemaCompatibility {
+    private const string NoOwner = "(none)";
     /// <summary>Compares two manifests.</summary>
     /// <param name="baseline">The committed baseline.</param>
     /// <param name="current">The current generated manifest.</param>
@@ -55,7 +56,7 @@ public static class MessageSchemaCompatibility {
             }
 
             if(!string.Equals(message.Owner, previous.Owner, StringComparison.Ordinal)) {
-                warnings.Add($"{message.FullName}: schema owner changed from '{previous.Owner ?? "(none)"}' to '{message.Owner ?? "(none)"}'.");
+                warnings.Add($"{message.FullName}: schema owner changed from '{previous.Owner ?? NoOwner}' to '{message.Owner ?? NoOwner}'.");
             }
 
             if(message.Version > previous.Version) {
@@ -81,54 +82,65 @@ public static class MessageSchemaCompatibility {
         var previousProperties = previous.Properties.ToDictionary(static property => property.Name, StringComparer.Ordinal);
         var currentProperties = current.Properties.ToDictionary(static property => property.Name, StringComparer.Ordinal);
 
-        foreach(var removed in previousProperties.Values.Where(property => !currentProperties.ContainsKey(property.Name))) {
-            breaking.Add(new MessageSchemaChange(
-                current.FullName,
-                "property-removed",
-                removed.Name,
-                "property was removed"));
-        }
-
-        foreach(var added in currentProperties.Values.Where(property => !previousProperties.ContainsKey(property.Name))) {
-            if(added.Required && !added.Nullable) {
-                breaking.Add(new MessageSchemaChange(
-                    current.FullName,
-                    "property-required-added",
-                    added.Name,
-                    "a required, non-nullable property was added"));
-            } else {
-                compatible.Add(new MessageSchemaChange(
-                    current.FullName,
-                    "property-optional-added",
-                    added.Name,
-                    "an optional or nullable property was added"));
-            }
-        }
+        CompareRemoved(current, previousProperties, currentProperties, breaking);
+        CompareAdded(current, previousProperties, currentProperties, breaking, compatible);
 
         foreach(var property in currentProperties.Values) {
-            if(!previousProperties.TryGetValue(property.Name, out var prior)) {
-                continue;
+            if(previousProperties.TryGetValue(property.Name, out var prior)) {
+                CompareProperty(current, prior, property, breaking, compatible);
             }
-
-            if(!prior.Required && property.Required) {
-                breaking.Add(new MessageSchemaChange(current.FullName, "property-became-required", property.Name, "property became required"));
-            } else if(prior.Required && !property.Required) {
-                compatible.Add(new MessageSchemaChange(current.FullName, "property-became-optional", property.Name, "property became optional"));
-            }
-
-            if(prior.Nullable && !property.Nullable) {
-                breaking.Add(new MessageSchemaChange(current.FullName, "property-became-non-nullable", property.Name, "property is no longer nullable"));
-            } else if(!prior.Nullable && property.Nullable) {
-                compatible.Add(new MessageSchemaChange(current.FullName, "property-became-nullable", property.Name, "property became nullable"));
-            }
-
-            CompareShape(current.FullName, property.Name, "type", prior.JsonType, property.JsonType, breaking);
-            CompareShape(current.FullName, property.Name, "format", prior.Format, property.Format, breaking);
-            CompareShape(current.FullName, property.Name, "item type", prior.ItemJsonType, property.ItemJsonType, breaking);
-            CompareShape(current.FullName, property.Name, "item format", prior.ItemFormat, property.ItemFormat, breaking);
-
-            CompareEnums(current.FullName, property.Name, prior.EnumValues, property.EnumValues, breaking, compatible);
         }
+    }
+
+    private static void CompareRemoved(
+        MessageSchema current,
+        Dictionary<string, MessageSchemaProperty> previousProperties,
+        Dictionary<string, MessageSchemaProperty> currentProperties,
+        List<MessageSchemaChange> breaking) {
+        foreach(var removed in previousProperties.Values.Where(property => !currentProperties.ContainsKey(property.Name))) {
+            breaking.Add(new MessageSchemaChange(current.FullName, "property-removed", removed.Name, "property was removed"));
+        }
+    }
+
+    private static void CompareAdded(
+        MessageSchema current,
+        Dictionary<string, MessageSchemaProperty> previousProperties,
+        Dictionary<string, MessageSchemaProperty> currentProperties,
+        List<MessageSchemaChange> breaking,
+        List<MessageSchemaChange> compatible) {
+        foreach(var added in currentProperties.Values.Where(property => !previousProperties.ContainsKey(property.Name))) {
+            if(added.Required && !added.Nullable) {
+                breaking.Add(new MessageSchemaChange(current.FullName, "property-required-added", added.Name, "a required, non-nullable property was added"));
+            } else {
+                compatible.Add(new MessageSchemaChange(current.FullName, "property-optional-added", added.Name, "an optional or nullable property was added"));
+            }
+        }
+    }
+
+    private static void CompareProperty(
+        MessageSchema current,
+        MessageSchemaProperty prior,
+        MessageSchemaProperty property,
+        List<MessageSchemaChange> breaking,
+        List<MessageSchemaChange> compatible) {
+        if(!prior.Required && property.Required) {
+            breaking.Add(new MessageSchemaChange(current.FullName, "property-became-required", property.Name, "property became required"));
+        } else if(prior.Required && !property.Required) {
+            compatible.Add(new MessageSchemaChange(current.FullName, "property-became-optional", property.Name, "property became optional"));
+        }
+
+        if(prior.Nullable && !property.Nullable) {
+            breaking.Add(new MessageSchemaChange(current.FullName, "property-became-non-nullable", property.Name, "property is no longer nullable"));
+        } else if(!prior.Nullable && property.Nullable) {
+            compatible.Add(new MessageSchemaChange(current.FullName, "property-became-nullable", property.Name, "property became nullable"));
+        }
+
+        CompareShape(current.FullName, property.Name, "type", prior.JsonType, property.JsonType, breaking);
+        CompareShape(current.FullName, property.Name, "format", prior.Format, property.Format, breaking);
+        CompareShape(current.FullName, property.Name, "item type", prior.ItemJsonType, property.ItemJsonType, breaking);
+        CompareShape(current.FullName, property.Name, "item format", prior.ItemFormat, property.ItemFormat, breaking);
+
+        CompareEnums(current.FullName, property.Name, prior.EnumValues, property.EnumValues, breaking, compatible);
     }
 
     private static void CompareShape(
@@ -146,7 +158,7 @@ public static class MessageSchemaCompatibility {
             messageType,
             $"property-{label.Replace(" ", "-")}-changed",
             property,
-            $"{label} changed from '{previous ?? "(none)"}' to '{current ?? "(none)"}'"));
+            $"{label} changed from '{previous ?? NoOwner}' to '{current ?? NoOwner}'"));
     }
 
     private static void CompareEnums(

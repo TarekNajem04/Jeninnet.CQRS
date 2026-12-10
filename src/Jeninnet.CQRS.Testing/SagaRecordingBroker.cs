@@ -14,11 +14,9 @@ internal sealed class SagaRecordingBroker : ICqrsBroker {
     private readonly object _sync = new(); // NOSONAR: System.Threading.Lock is unavailable on netstandard2.0/net462; the object lock is the compatible shim.
     private readonly List<object> _messages = [];
 
-    internal IReadOnlyList<object> Messages {
-        get {
-            lock(_sync) {
-                return [.. _messages];
-            }
+    internal IReadOnlyList<object> GetMessages() {
+        lock(_sync) {
+            return [.. _messages];
         }
     }
 

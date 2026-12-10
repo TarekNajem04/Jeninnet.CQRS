@@ -13,6 +13,7 @@ public sealed class CqrsConfigurationValidator(
     IEnumerable<ServiceDescriptor> descriptors) : ICqrsConfigurationValidator {
     private readonly IServiceProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
     private readonly ServiceDescriptor[] _descriptors = descriptors?.ToArray() ?? throw new ArgumentNullException(nameof(descriptors));
+    private const string HandlersCategory = "handlers";
 
     /// <inheritdoc />
     public ICqrsConfigurationReport Validate() {
@@ -62,12 +63,12 @@ public sealed class CqrsConfigurationValidator(
             .ToList();
 
         if(handlers.Count == 0) {
-            findings.Add(new CqrsConfigurationFinding("CFG030", CqrsConfigurationSeverity.Warning, "handlers",
+            findings.Add(new CqrsConfigurationFinding("CFG030", CqrsConfigurationSeverity.Warning, HandlersCategory,
                 "No CQRS handlers were registered.", "Run AddCqrs()/AddCqrsByReflection() after defining handlers."));
             return;
         }
 
-        findings.Add(new CqrsConfigurationFinding("CFG031", CqrsConfigurationSeverity.Info, "handlers",
+        findings.Add(new CqrsConfigurationFinding("CFG031", CqrsConfigurationSeverity.Info, HandlersCategory,
             $"{handlers.Count} handler registration(s) discovered."));
 
         foreach(var group in handlers
@@ -79,14 +80,14 @@ public sealed class CqrsConfigurationValidator(
                 .ToList();
 
             if(implementations.Count > 1) {
-                findings.Add(new CqrsConfigurationFinding("CFG032", CqrsConfigurationSeverity.Error, "handlers",
+                findings.Add(new CqrsConfigurationFinding("CFG032", CqrsConfigurationSeverity.Error, HandlersCategory,
                     $"{group.Key.Kind} '{group.Key.Message.Name}' has {implementations.Count} handlers; only one will run.",
                     $"Keep one of: {string.Join(", ", implementations.Select(static type => type.Name))}."));
             }
         }
 
         foreach(var (descriptor, _, _) in handlers.Where(static item => item.Contract!.Value.OpenGeneric)) {
-            findings.Add(new CqrsConfigurationFinding("CFG033", CqrsConfigurationSeverity.Warning, "handlers",
+            findings.Add(new CqrsConfigurationFinding("CFG033", CqrsConfigurationSeverity.Warning, HandlersCategory,
                 $"Handler '{descriptor.ServiceType.Name}' is an open generic registration.", "Close the registration with a request type."));
         }
 
@@ -94,13 +95,13 @@ public sealed class CqrsConfigurationValidator(
         foreach(var (descriptor, _, _) in handlers.Where(static item => !item.Contract!.Value.OpenGeneric)) {
             try {
                 if(scope.ServiceProvider.GetService(descriptor.ServiceType) is null) {
-                    findings.Add(new CqrsConfigurationFinding("CFG034", CqrsConfigurationSeverity.Error, "handlers",
+                    findings.Add(new CqrsConfigurationFinding("CFG034", CqrsConfigurationSeverity.Error, HandlersCategory,
                         $"Handler '{descriptor.ServiceType.Name}' cannot be resolved.",
                         "Check its constructor dependencies and lifetime."));
                 }
             }
             catch(Exception exception) {
-                findings.Add(new CqrsConfigurationFinding("CFG035", CqrsConfigurationSeverity.Error, "handlers",
+                findings.Add(new CqrsConfigurationFinding("CFG035", CqrsConfigurationSeverity.Error, HandlersCategory,
                     $"Handler '{descriptor.ServiceType.Name}' failed to resolve: {exception.Message}",
                     "Fix the constructor dependency chain."));
             }

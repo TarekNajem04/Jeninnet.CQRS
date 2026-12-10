@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -40,7 +40,6 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
     private readonly HashSet<string> _ensuredTopics = new(StringComparer.Ordinal);
 
     private PublisherServiceApiClient? _publisher;
-    private SubscriberServiceApiClient? _subscriber;
     private Task[] _loops = [];
     private CancellationTokenSource? _lifetime;
     private volatile bool _started;
@@ -103,7 +102,6 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
                 }
 
                 _publisher = publisher;
-                _subscriber = subscriber;
             }
 
             var subscriptions = ResolveSubscriptions();
@@ -150,7 +148,6 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
                 _started = false;
                 _stopping = true;
                 _publisher = null;
-                _subscriber = null;
                 _loops = [];
 
                 if(ReferenceEquals(_lifetime, lifetime)) {
@@ -176,7 +173,6 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
             loops = _loops;
             _lifetime = null;
             _publisher = null;
-            _subscriber = null;
             _loops = [];
         }
 
@@ -284,13 +280,7 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
                     continue;
                 }
 
-                foreach(var received in response.ReceivedMessages) {
-                    if(cancellationToken.IsCancellationRequested) {
-                        return;
-                    }
-
-                    await ProcessMessageAsync(subscriber, subscriptionName, topicId, handlerIndex, handler, received, cancellationToken).ConfigureAwait(false);
-                }
+                await ProcessBatchAsync(subscriber, subscriptionName, topicId, handlerIndex, handler, response.ReceivedMessages, cancellationToken).ConfigureAwait(false);
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 return;
@@ -307,6 +297,23 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
                     return;
                 }
             }
+        }
+    }
+
+    private async Task ProcessBatchAsync(
+        SubscriberServiceApiClient subscriber,
+        SubscriptionName subscriptionName,
+        string topicId,
+        int handlerIndex,
+        IMessageTransportHandler handler,
+        IReadOnlyList<ReceivedMessage> messages,
+        CancellationToken cancellationToken) {
+        foreach(var received in messages) {
+            if(cancellationToken.IsCancellationRequested) {
+                return;
+            }
+
+            await ProcessMessageAsync(subscriber, subscriptionName, topicId, handlerIndex, handler, received, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -453,47 +460,46 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
         return builder.Build();
     }
 
-    private void ConfigurePublisher(PublisherServiceApiClientBuilder builder) {
+    private void ConfigurePublisher(PublisherServiceApiClientBuilder builder) =>
+        ConfigureClient(
+            builder,
+            static (target, value) => target.Endpoint = value,
+            static (target, value) => target.ChannelCredentials = value,
+            static (target, value) => target.EmulatorDetection = value,
+            static (target, value) => target.GoogleCredential = value);
+
+    private void ConfigureSubscriber(SubscriberServiceApiClientBuilder builder) =>
+        ConfigureClient(
+            builder,
+            static (target, value) => target.Endpoint = value,
+            static (target, value) => target.ChannelCredentials = value,
+            static (target, value) => target.EmulatorDetection = value,
+            static (target, value) => target.GoogleCredential = value);
+
+    private void ConfigureClient<TBuilder>(
+        TBuilder builder,
+        Action<TBuilder, string> setEndpoint,
+        Action<TBuilder, ChannelCredentials> setChannelCredentials,
+        Action<TBuilder, EmulatorDetection> setEmulatorDetection,
+        Action<TBuilder, GoogleCredential> setGoogleCredential) {
         if(!StringCompat.IsNullOrWhiteSpace(_options.EmulatorHost)) {
-            builder.Endpoint = _options.EmulatorHost;
-            builder.ChannelCredentials = ChannelCredentials.Insecure;
-            builder.EmulatorDetection = EmulatorDetection.None;
+            setEndpoint(builder, _options.EmulatorHost);
+            setChannelCredentials(builder, ChannelCredentials.Insecure);
+            setEmulatorDetection(builder, EmulatorDetection.None);
 
             return;
         }
 
-        builder.EmulatorDetection = EmulatorDetection.EmulatorOrProduction;
+        setEmulatorDetection(builder, EmulatorDetection.EmulatorOrProduction);
 
         if(!StringCompat.IsNullOrWhiteSpace(_options.Endpoint)) {
-            builder.Endpoint = _options.Endpoint;
+            setEndpoint(builder, _options.Endpoint);
         }
 
         if(!StringCompat.IsNullOrWhiteSpace(_options.CredentialsPath)) {
-            builder.GoogleCredential = CredentialFactory.FromFile<ServiceAccountCredential>(_options.CredentialsPath).ToGoogleCredential();
+            setGoogleCredential(builder, CredentialFactory.FromFile<ServiceAccountCredential>(_options.CredentialsPath).ToGoogleCredential());
         } else if(!StringCompat.IsNullOrWhiteSpace(_options.JsonCredentials)) {
-            builder.GoogleCredential = CredentialFactory.FromJson<ServiceAccountCredential>(_options.JsonCredentials).ToGoogleCredential();
-        }
-    }
-
-    private void ConfigureSubscriber(SubscriberServiceApiClientBuilder builder) {
-        if(!StringCompat.IsNullOrWhiteSpace(_options.EmulatorHost)) {
-            builder.Endpoint = _options.EmulatorHost;
-            builder.ChannelCredentials = ChannelCredentials.Insecure;
-            builder.EmulatorDetection = EmulatorDetection.None;
-
-            return;
-        }
-
-        builder.EmulatorDetection = EmulatorDetection.EmulatorOrProduction;
-
-        if(!StringCompat.IsNullOrWhiteSpace(_options.Endpoint)) {
-            builder.Endpoint = _options.Endpoint;
-        }
-
-        if(!StringCompat.IsNullOrWhiteSpace(_options.CredentialsPath)) {
-            builder.GoogleCredential = CredentialFactory.FromFile<ServiceAccountCredential>(_options.CredentialsPath).ToGoogleCredential();
-        } else if(!StringCompat.IsNullOrWhiteSpace(_options.JsonCredentials)) {
-            builder.GoogleCredential = CredentialFactory.FromJson<ServiceAccountCredential>(_options.JsonCredentials).ToGoogleCredential();
+            setGoogleCredential(builder, CredentialFactory.FromJson<ServiceAccountCredential>(_options.JsonCredentials).ToGoogleCredential());
         }
     }
 
@@ -505,7 +511,7 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
             var explicitSubject = subscription.Subject;
             var subject = StringCompat.IsNullOrWhiteSpace(explicitSubject)
                 ? _namingConvention.Describe(subscription.MessageType).Topic
-                : explicitSubject!;
+                : explicitSubject;
 
             if(seen.Add($"{subscription.MessageType.FullName}|{subject}")) {
                 resolved.Add(new GooglePubSubSubscription {
@@ -528,7 +534,13 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
 
     private static GooglePubSubTransportOptions Validate(GooglePubSubTransportOptions options) {
         Guard.NotNull(options);
+        ValidateEndpoints(options);
+        ValidateTuning(options);
 
+        return options;
+    }
+
+    private static void ValidateEndpoints(GooglePubSubTransportOptions options) {
         if(StringCompat.IsNullOrWhiteSpace(options.ProjectId)) {
             throw new ArgumentException("ProjectId must not be empty.", nameof(options));
         }
@@ -545,6 +557,16 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
             throw new ArgumentException("EmulatorHost cannot be combined with Endpoint or credentials.", nameof(options));
         }
 
+        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterTopicSuffix)) {
+            throw new ArgumentException("DeadLetterTopicSuffix must not be empty when dead-lettering is enabled.", nameof(options));
+        }
+
+        if(options.Subscriptions.Any(subscription => subscription.MessageType is null || subscription.MessageType == typeof(object))) {
+            throw new ArgumentException("Every Google Pub/Sub subscription must set a concrete MessageType.", nameof(options));
+        }
+    }
+
+    private static void ValidateTuning(GooglePubSubTransportOptions options) {
         if(options.AckDeadlineSeconds is < 10 or > 600) {
             throw new ArgumentOutOfRangeException(nameof(options), options.AckDeadlineSeconds, "AckDeadlineSeconds must be between 10 and 600.");
         }
@@ -564,17 +586,5 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
         if(options.MaxDeliveryAttempts is < 5 or > 100) {
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxDeliveryAttempts, "MaxDeliveryAttempts must be between 5 and 100.");
         }
-
-        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterTopicSuffix)) {
-            throw new ArgumentException("DeadLetterTopicSuffix must not be empty when dead-lettering is enabled.", nameof(options));
-        }
-
-        foreach(var subscription in options.Subscriptions) {
-            if(subscription.MessageType is null || subscription.MessageType == typeof(object)) {
-                throw new ArgumentException("Every Google Pub/Sub subscription must set a concrete MessageType.", nameof(options));
-            }
-        }
-
-        return options;
     }
 }

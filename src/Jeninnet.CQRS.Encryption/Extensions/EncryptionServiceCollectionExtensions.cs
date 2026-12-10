@@ -93,5 +93,5 @@ public static class EncryptionServiceCollectionExtensions {
         throw new InvalidOperationException("The registered IMessageSerializer descriptor has no implementation.");
     }
 
-    private sealed class EncryptionRegistrationMarker;
+    private sealed class EncryptionRegistrationMarker; // NOSONAR: Empty marker type used only to make registration idempotent.
 }

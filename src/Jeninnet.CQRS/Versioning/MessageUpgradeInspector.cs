@@ -52,37 +52,41 @@ public static class MessageUpgradeInspector {
         var paths = new List<MessageUpgradePath>();
 
         foreach(var group in (upcasters ?? []).GroupBy(static upcaster => upcaster.MessageType)) {
-            var ordered = group.OrderBy(static upcaster => upcaster.FromVersion).ToList();
-            var steps = new List<MessageUpgradeStep>();
-            var gaps = new List<string>();
-            var seen = new HashSet<int>();
-
-            foreach(var upcaster in ordered) {
-                if(!seen.Add(upcaster.FromVersion)) {
-                    warnings.Add($"{group.Key.Name}: duplicate upcaster from version {upcaster.FromVersion}.");
-                    continue;
-                }
-
-                if(upcaster.ToVersion <= upcaster.FromVersion) {
-                    warnings.Add($"{group.Key.Name}: upcaster {upcaster.GetType().Name} does not increase the version.");
-                    continue;
-                }
-
-                steps.Add(new MessageUpgradeStep(upcaster.FromVersion, upcaster.ToVersion, upcaster.GetType().Name));
-            }
-
-            var current = steps.Count == 0 ? 1 : steps.Max(static step => step.ToVersion);
-            for(var version = 1; version < current; version++) {
-                if(!steps.Any(step => step.FromVersion == version)) {
-                    gaps.Add($"missing upcaster from version {version} to version {version + 1}.");
-                }
-            }
-
-            paths.Add(new MessageUpgradePath(group.Key.Name, current, steps, gaps));
+            paths.Add(BuildPath(group, warnings));
         }
 
         return new MessageUpgradeReport(
             [.. paths.OrderBy(static path => path.MessageType, StringComparer.Ordinal)],
             warnings);
+    }
+
+    private static MessageUpgradePath BuildPath(IGrouping<Type, IMessageUpcaster> group, List<string> warnings) {
+        var ordered = group.OrderBy(static upcaster => upcaster.FromVersion).ToList();
+        var steps = new List<MessageUpgradeStep>();
+        var gaps = new List<string>();
+        var seen = new HashSet<int>();
+
+        foreach(var upcaster in ordered) {
+            if(!seen.Add(upcaster.FromVersion)) {
+                warnings.Add($"{group.Key.Name}: duplicate upcaster from version {upcaster.FromVersion}.");
+                continue;
+            }
+
+            if(upcaster.ToVersion <= upcaster.FromVersion) {
+                warnings.Add($"{group.Key.Name}: upcaster {upcaster.GetType().Name} does not increase the version.");
+                continue;
+            }
+
+            steps.Add(new MessageUpgradeStep(upcaster.FromVersion, upcaster.ToVersion, upcaster.GetType().Name));
+        }
+
+        var current = steps.Count == 0 ? 1 : steps.Max(static step => step.ToVersion);
+        for(var version = 1; version < current; version++) {
+            if(!steps.Any(step => step.FromVersion == version)) {
+                gaps.Add($"missing upcaster from version {version} to version {version + 1}.");
+            }
+        }
+
+        return new MessageUpgradePath(group.Key.Name, current, steps, gaps);
     }
 }

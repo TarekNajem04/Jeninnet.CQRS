@@ -51,7 +51,7 @@ public static class TransportTraceContext {
         var traceParent = current.Id;
 
         if(StringCompat.IsNullOrWhiteSpace(traceParent) ||
-           traceParent!.Length > MaxTraceParentLength ||
+           traceParent.Length > MaxTraceParentLength ||
            ContainsControlCharacter(traceParent) ||
            traceParent.StartsWith("00-00000000000000000000000000000000-", StringComparison.Ordinal)) {
             return;
@@ -63,7 +63,7 @@ public static class TransportTraceContext {
         var traceState = current.TraceStateString;
 
         if(!StringCompat.IsNullOrWhiteSpace(traceState) &&
-           traceState!.Length <= MaxTraceStateLength &&
+           traceState.Length <= MaxTraceStateLength &&
            !ContainsControlCharacter(traceState)) {
             headers[TransportHeaders.TraceState] = traceState;
         } else {
@@ -201,45 +201,52 @@ public static class TransportTraceContext {
         }
 
         foreach(var member in baggage.Split(',')) {
-            var trimmed = member.Trim();
-
-            if(trimmed.Length is 0) {
-                continue;
-            }
-
-            var separator = trimmed.IndexOf('=');
-
-            if(separator <= 0) {
-                continue;
-            }
-
-            var key = trimmed.Substring(0, separator).Trim();
-
-            if(key.Length is 0) {
-                continue;
-            }
-
-            var value = trimmed.Substring(separator + 1).Trim();
-
-            var last = value.Length - 1;
-
-            if(value.Length >= 2 && value[0] is '"' && value[last] is '"') {
-                value = value.Substring(1, value.Length - 2);
-            }
-
-            if(HasInvalidPercentEncoding(key) || HasInvalidPercentEncoding(value)) {
-                continue;
-            }
-
-            try {
-                members.Add(new(key, Uri.UnescapeDataString(value)));
-            }
-            catch(UriFormatException) {
-                // Ignore one malformed member and keep the rest of the baggage.
+            if(TryParseBaggageMember(member, out var parsed)) {
+                members.Add(parsed);
             }
         }
 
         return members;
+    }
+
+    private static bool TryParseBaggageMember(string member, out KeyValuePair<string, string> parsed) {
+        parsed = default;
+
+        var trimmed = member.Trim();
+        if(trimmed.Length is 0) {
+            return false;
+        }
+
+        var separator = trimmed.IndexOf('=');
+        if(separator <= 0) {
+            return false;
+        }
+
+        var key = trimmed.Substring(0, separator).Trim();
+        if(key.Length is 0) {
+            return false;
+        }
+
+        var value = trimmed.Substring(separator + 1).Trim();
+        var last = value.Length - 1;
+
+        if(value.Length >= 2 && value[0] is '"' && value[last] is '"') {
+            value = value.Substring(1, value.Length - 2);
+        }
+
+        if(HasInvalidPercentEncoding(key) || HasInvalidPercentEncoding(value)) {
+            return false;
+        }
+
+        try {
+            parsed = new(key, Uri.UnescapeDataString(value));
+
+            return true;
+        }
+        catch(UriFormatException) {
+            // Ignore one malformed member and keep the rest of the baggage.
+            return false;
+        }
     }
 
     /// <summary>Returns whether <paramref name="name"/> is one of the W3C trace headers.</summary>
@@ -258,13 +265,8 @@ public static class TransportTraceContext {
             return null;
         }
 
-        foreach(var candidate in _traceHeaderNames) {
-            if(string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase)) {
-                return candidate;
-            }
-        }
-
-        return null;
+        return _traceHeaderNames.FirstOrDefault(candidate =>
+            string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? BuildEncoded(IReadOnlyDictionary<string, string> headers, bool includeBaggage) {
@@ -317,19 +319,14 @@ public static class TransportTraceContext {
         return formatted.Length <= MaxBaggageLength ? formatted : null;
     }
 
-    private static bool ContainsControlCharacter(string value) {
-        foreach(var character in value) {
-            if(character < ' ' || character is '\u007F') {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool ContainsControlCharacter(string value) =>
+        value.Any(static character => character < ' ' || character is '\u007F');
 
     private static bool HasInvalidPercentEncoding(string value) {
-        for(var index = 0; index < value.Length; index++) {
+        var index = 0;
+        while(index < value.Length) {
             if(value[index] is not '%') {
+                index++;
                 continue;
             }
 
@@ -339,7 +336,7 @@ public static class TransportTraceContext {
                 return true;
             }
 
-            index += 2;
+            index += 3;
         }
 
         return false;

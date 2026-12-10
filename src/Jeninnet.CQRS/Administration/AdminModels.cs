@@ -103,7 +103,7 @@ public interface IAdminAuditSink {
 
 /// <summary>Process-local audit sink useful for tests and CLI runs without durable audit storage.</summary>
 public sealed class InMemoryAdminAuditSink : IAdminAuditSink {
-    private readonly object _gate = new();
+    private readonly object _gate = new(); // NOSONAR: System.Threading.Lock is unavailable on netstandard2.0/net462; the object lock is the compatible shim.
     private readonly List<AdminAuditRecord> _records = [];
 
     /// <summary>Gets the recorded audit entries.</summary>
@@ -163,12 +163,7 @@ public static class AdminHeaderRedaction {
     public static bool IsSensitive(string name) {
         Guard.NotNull(name);
 
-        foreach(var fragment in _sensitiveFragments) {
-            if(name.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0) {
-                return true;
-            }
-        }
-
-        return false;
+        return _sensitiveFragments.Any(fragment =>
+            name.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0);
     }
 }

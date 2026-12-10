@@ -37,16 +37,7 @@ public static class AssemblyInspector {
         ArgumentNullException.ThrowIfNull(assembly);
 
         var warnings = new List<string>();
-        Type[] types;
-        try {
-            types = assembly.GetTypes();
-        }
-        catch(ReflectionTypeLoadException exception) {
-            types = [.. exception.Types.Where(static type => type is not null).Select(static type => type!)];
-            foreach(var loaderException in exception.LoaderExceptions.Where(static error => error is not null)) {
-                warnings.Add(loaderException!.Message);
-            }
-        }
+        var types = GetTypes(assembly, warnings);
 
         var handlers = new List<HandlerInfo>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -57,24 +48,8 @@ public static class AssemblyInspector {
             }
 
             foreach(var contract in type.GetInterfaces()) {
-                if(!contract.IsGenericType) {
-                    continue;
-                }
-
-                var definition = contract.GetGenericTypeDefinition();
-                var arguments = contract.GetGenericArguments();
-                if(definition == typeof(ICommandHandler<,>) && arguments.Length == 2) {
-                    Add(type, arguments[0], arguments[1], "command");
-                } else if(definition == typeof(ICommandHandler<>) && arguments.Length == 1) {
-                    Add(type, arguments[0], null, "command");
-                } else if(definition == typeof(IQueryHandler<,>) && arguments.Length == 2) {
-                    Add(type, arguments[0], arguments[1], "query");
-                } else if(definition == typeof(IStreamQueryHandler<,>) && arguments.Length == 2) {
-                    Add(type, arguments[0], arguments[1], "stream-query");
-                } else if(definition == typeof(INotificationHandler<>) && arguments.Length == 1) {
-                    Add(type, arguments[0], null, "notification");
-                } else if(definition == typeof(IPipelineBehavior<,>) && arguments.Length == 2) {
-                    Add(type, arguments[0], arguments[1], "behavior");
+                if(DescribeContract(contract) is { } descriptor) {
+                    Add(type, descriptor.Message, descriptor.Result, descriptor.Kind);
                 }
             }
         }
@@ -94,6 +69,52 @@ public static class AssemblyInspector {
                 kind,
                 handlerType.IsGenericTypeDefinition || messageType.IsGenericTypeDefinition));
         }
+    }
+
+    private static Type[] GetTypes(Assembly assembly, List<string> warnings) {
+        try {
+            return assembly.GetTypes();
+        }
+        catch(ReflectionTypeLoadException exception) {
+            warnings.AddRange(exception.LoaderExceptions.OfType<Exception>().Select(static error => error.Message));
+
+            return [.. exception.Types.OfType<Type>()];
+        }
+    }
+
+    private static (Type Message, Type? Result, string Kind)? DescribeContract(Type contract) {
+        if(!contract.IsGenericType) {
+            return null;
+        }
+
+        var definition = contract.GetGenericTypeDefinition();
+        var arguments = contract.GetGenericArguments();
+
+        if(definition == typeof(ICommandHandler<,>) && arguments.Length == 2) {
+            return (arguments[0], arguments[1], "command");
+        }
+
+        if(definition == typeof(ICommandHandler<>) && arguments.Length == 1) {
+            return (arguments[0], null, "command");
+        }
+
+        if(definition == typeof(IQueryHandler<,>) && arguments.Length == 2) {
+            return (arguments[0], arguments[1], "query");
+        }
+
+        if(definition == typeof(IStreamQueryHandler<,>) && arguments.Length == 2) {
+            return (arguments[0], arguments[1], "stream-query");
+        }
+
+        if(definition == typeof(INotificationHandler<>) && arguments.Length == 1) {
+            return (arguments[0], null, "notification");
+        }
+
+        if(definition == typeof(IPipelineBehavior<,>) && arguments.Length == 2) {
+            return (arguments[0], arguments[1], "behavior");
+        }
+
+        return null;
     }
 
     /// <summary>Returns handlers whose message matches the supplied type name.</summary>

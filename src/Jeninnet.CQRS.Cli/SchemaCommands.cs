@@ -13,6 +13,9 @@ public static class SchemaCommands {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
+    private const string ExportOperation = "export";
+    private const string AsyncApiFormat = "asyncapi";
+    private const string SchemaCommand = "schema";
 
     /// <summary>Runs a schema export or check command.</summary>
     /// <param name="options">The parsed command-line options.</param>
@@ -39,10 +42,10 @@ public static class SchemaCommands {
 
         var operation = options.Arguments.Count > 0
             ? options.Arguments[0].ToLowerInvariant()
-            : "export";
+            : ExportOperation;
 
         return operation switch {
-            "export" => Export(options, manifest, types, output),
+            ExportOperation => Export(options, manifest, types, output),
             "check" or "diff" => Check(options, manifest, types, output),
             _ => throw new CliUsageException("schema supports export, check, or diff."),
         };
@@ -57,7 +60,7 @@ public static class SchemaCommands {
             "manifest" => MessageSchemaJson.Write(manifest),
             "json-schema" or "jsonschema" => MessageSchemaJsonSchema.Write(manifest),
             "openapi" => MessageSchemaOpenApi.Write(manifest),
-            "asyncapi" or "async-api" => WriteAsyncApi(options, manifest, types),
+            AsyncApiFormat or "async-api" => WriteAsyncApi(options, manifest, types),
             _ => throw new CliUsageException("--format must be manifest, json-schema, openapi, or asyncapi."),
         };
 
@@ -76,12 +79,12 @@ public static class SchemaCommands {
         File.WriteAllText(fullPath, text);
 
         if(options.Json) {
-            if(format is "asyncapi" or "async-api") {
+            if(format is AsyncApiFormat or "async-api") {
                 WriteJson(output, new {
-                    command = "schema",
-                    operation = "export",
+                    command = SchemaCommand,
+                    operation = ExportOperation,
                     schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
-                    format = "asyncapi",
+                    format = AsyncApiFormat,
                     messages = manifest.Messages.Count,
                     channels = manifest.Messages.Count,
                     operations = manifest.Messages.Count,
@@ -89,8 +92,8 @@ public static class SchemaCommands {
                 });
             } else {
                 WriteJson(output, new {
-                    command = "schema",
-                    operation = "export",
+                    command = SchemaCommand,
+                    operation = ExportOperation,
                     schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
                     format,
                     messages = manifest.Messages.Count,
@@ -110,7 +113,7 @@ public static class SchemaCommands {
         }
 
         if(options.Values.TryGetValue("format", out var configuredFormat) &&
-           (string.Equals(configuredFormat, "asyncapi", StringComparison.OrdinalIgnoreCase) ||
+           (string.Equals(configuredFormat, AsyncApiFormat, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(configuredFormat, "async-api", StringComparison.OrdinalIgnoreCase))) {
             return CheckAsyncApi(options, manifest, types, baselinePath, output);
         }
@@ -120,7 +123,7 @@ public static class SchemaCommands {
 
         if(options.Json) {
             WriteJson(output, new {
-                command = "schema",
+                command = SchemaCommand,
                 operation = "check",
                 schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
                 compatible = report.IsCompatible,
@@ -175,10 +178,10 @@ public static class SchemaCommands {
 
         if(options.Json) {
             WriteJson(output, new {
-                command = "schema",
+                command = SchemaCommand,
                 operation = "check",
                 schemaVersion = MessageSchemaManifest.CurrentSchemaVersion,
-                format = "asyncapi",
+                format = AsyncApiFormat,
                 compatible,
             });
         } else {

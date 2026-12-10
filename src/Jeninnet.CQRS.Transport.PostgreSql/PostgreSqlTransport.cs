@@ -25,6 +25,10 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
     /// <param name="receivePipeline">Applies endpoint filters, retry, and consumption timeout.</param>
     /// <param name="observers">Send, publish, and consume observers.</param>
     /// <param name="faults">Optional test seam that forces completion failures; <see langword="null"/> in production.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Public DI constructor; the optional services are resolved independently, and an options object would break the constructor contract.")]
     public PostgreSqlTransport(
         IOptions<PostgreSqlTransportOptions> options,
         IMessageSerializer serializer,
@@ -44,7 +48,7 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
             ConnectionFactory = () => new NpgsqlConnection(value.ConnectionString),
             SchemaName = value.SchemaName,
             TableName = value.TableName,
-            QueuePrefix = StringCompat.IsNullOrWhiteSpace(value.QueuePrefix) ? namingConvention.Prefix : value.QueuePrefix!,
+            QueuePrefix = StringCompat.IsNullOrWhiteSpace(value.QueuePrefix) ? namingConvention.Prefix : value.QueuePrefix,
             EnsureSchema = value.EnsureSchema,
             PollInterval = value.PollInterval,
             VisibilityTimeout = value.VisibilityTimeout,
@@ -112,5 +116,5 @@ public sealed class PostgreSqlTransport : IMessageTransport, IAsyncDisposable, I
 
     private static bool IsIdentifier(string value) =>
         !string.IsNullOrWhiteSpace(value) &&
-        Regex.IsMatch(value, "^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant);
+        Regex.IsMatch(value, "^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 }

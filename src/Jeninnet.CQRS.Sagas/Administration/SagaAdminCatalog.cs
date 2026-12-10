@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -48,7 +48,11 @@ public sealed class SagaAdminCatalog : ISagaAdminCatalog {
             return;
         }
 
+#if NETSTANDARD2_0 || NET462
         var key = name!;
+#else
+        var key = name;
+#endif
         if(_ambiguous.Contains(key)) {
             return;
         }

@@ -263,6 +263,39 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
         }
     }
 
+    private async Task<bool> HandleStreamAsync(
+        IAsyncStreamReader<TransportMessage> stream,
+        IMessageTransportHandler handler,
+        TaskCompletionSource readiness,
+        bool subscribed,
+        CancellationToken cancellationToken) {
+        await foreach(var message in stream.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
+            if(message.Subscribed) {
+                if(!subscribed) {
+                    subscribed = true;
+                    readiness.TrySetResult();
+                }
+
+                continue;
+            }
+
+            if(message.Envelope is null) {
+                continue;
+            }
+
+            var envelope = GrpcProtocolMapper.FromRequest(message.Envelope);
+            await InvokeHandlerAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
+        }
+
+        return subscribed;
+    }
+
+    private static void CancelReadiness(TaskCompletionSource readiness, bool subscribed, CancellationToken cancellationToken) {
+        if(!subscribed) {
+            readiness.TrySetCanceled(cancellationToken);
+        }
+    }
+
     private async Task SubscriptionLoopAsync(
         CqrsTransport.CqrsTransportClient client,
         GrpcSubscription subscription,
@@ -287,23 +320,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
                     deadline: null,
                     cancellationToken: cancellationToken);
 
-                await foreach(var message in call.ResponseStream.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
-                    if(message.Subscribed) {
-                        if(!subscribed) {
-                            subscribed = true;
-                            readiness.TrySetResult();
-                        }
-
-                        continue;
-                    }
-
-                    if(message.Envelope is null) {
-                        continue;
-                    }
-
-                    var envelope = GrpcProtocolMapper.FromRequest(message.Envelope);
-                    await InvokeHandlerAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
-                }
+                subscribed = await HandleStreamAsync(call.ResponseStream, handler, readiness, subscribed, cancellationToken).ConfigureAwait(false);
 
                 if(!subscribed) {
                     readiness.TrySetException(new GrpcTransportException(
@@ -314,39 +331,43 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
                 return;
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
-                if(!subscribed) {
-                    readiness.TrySetCanceled(cancellationToken);
-                }
+                CancelReadiness(readiness, subscribed, cancellationToken);
 
                 return;
             }
             catch(RpcException exception) when(exception.StatusCode is StatusCode.Cancelled && cancellationToken.IsCancellationRequested) {
-                if(!subscribed) {
-                    readiness.TrySetCanceled(cancellationToken);
-                }
+                CancelReadiness(readiness, subscribed, cancellationToken);
 
                 return;
             }
             catch(Exception exception) {
-                if(_logger is not null) {
-                    _subscriptionLoopFailed(_logger, exception);
-                }
-
-                try {
-                    await Task.Delay(_options.RetryDelay, cancellationToken).ConfigureAwait(false);
-                }
-                catch(OperationCanceledException) {
-                    if(!subscribed) {
-                        readiness.TrySetCanceled(cancellationToken);
-                    }
-
+                if(await HandleSubscriptionFailureAsync(exception, readiness, subscribed, cancellationToken).ConfigureAwait(false)) {
                     return;
                 }
             }
         }
 
-        if(!subscribed) {
-            readiness.TrySetCanceled(cancellationToken);
+        CancelReadiness(readiness, subscribed, cancellationToken);
+    }
+
+    private async Task<bool> HandleSubscriptionFailureAsync(
+        Exception exception,
+        TaskCompletionSource readiness,
+        bool subscribed,
+        CancellationToken cancellationToken) {
+        if(_logger is not null) {
+            _subscriptionLoopFailed(_logger, exception);
+        }
+
+        try {
+            await Task.Delay(_options.RetryDelay, cancellationToken).ConfigureAwait(false);
+
+            return false;
+        }
+        catch(OperationCanceledException) {
+            CancelReadiness(readiness, subscribed, cancellationToken);
+
+            return true;
         }
     }
 
@@ -398,7 +419,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
             var explicitSubject = subscription.Subject;
             var subject = StringCompat.IsNullOrWhiteSpace(explicitSubject)
                 ? _namingConvention.Describe(subscription.MessageType).Topic
-                : explicitSubject!;
+                : explicitSubject;
 
             if(seen.Add($"{subscription.MessageType.FullName}|{subject}")) {
                 resolved.Add(new GrpcSubscription {
@@ -445,10 +466,8 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
             throw new ArgumentOutOfRangeException(nameof(options), options.RetryDelay, "RetryDelay must be greater than zero.");
         }
 
-        foreach(var subscription in options.Subscriptions) {
-            if(subscription.MessageType is null || subscription.MessageType == typeof(object)) {
-                throw new ArgumentException("Every gRPC subscription must set a concrete MessageType.", nameof(options));
-            }
+        if(options.Subscriptions.Any(subscription => subscription.MessageType is null || subscription.MessageType == typeof(object))) {
+            throw new ArgumentException("Every gRPC subscription must set a concrete MessageType.", nameof(options));
         }
 
         return options;

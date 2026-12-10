@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -32,10 +32,7 @@ public sealed class MediatRMigrationCodeFixProvider : CodeFixProvider {
         }
 
         foreach(var diagnostic in context.Diagnostics) {
-            if(!diagnostic.Properties.TryGetValue("MediatRType", out var mediatRType) ||
-               !diagnostic.Properties.TryGetValue("Arity", out var arityText) ||
-               !int.TryParse(arityText, out var arity) ||
-               mediatRType is null) {
+            if(!TryGetMediatRTarget(diagnostic, out var mediatRType, out var arity)) {
                 continue;
             }
 
@@ -58,9 +55,7 @@ public sealed class MediatRMigrationCodeFixProvider : CodeFixProvider {
                 .ToArray();
 
             foreach(var target in GetTargets(mediatRType, arity)) {
-                if(target.RenameHandler &&
-                   (handleMethods.Length is 0 ||
-                    handleMethods.Any(static method => method.ExplicitInterfaceSpecifier is not null))) {
+                if(ShouldSkipTarget(target, handleMethods)) {
                     continue;
                 }
 
@@ -156,18 +151,35 @@ public sealed class MediatRMigrationCodeFixProvider : CodeFixProvider {
             _ => [],
         };
 
+    private static bool TryGetMediatRTarget(Diagnostic diagnostic, out string mediatRType, out int arity) {
+        mediatRType = string.Empty;
+        arity = 0;
+
+        if(!diagnostic.Properties.TryGetValue("MediatRType", out var type) || string.IsNullOrEmpty(type)) {
+            return false;
+        }
+
+        if(!diagnostic.Properties.TryGetValue("Arity", out var arityText) || !int.TryParse(arityText, out arity)) {
+            return false;
+        }
+
+        mediatRType = type!;
+
+        return true;
+    }
+
+    private static bool ShouldSkipTarget(CodeFixTarget target, MethodDeclarationSyntax[] handleMethods) =>
+        target.RenameHandler &&
+        (handleMethods.Length is 0 ||
+         handleMethods.Any(static method => method.ExplicitInterfaceSpecifier is not null));
+
     private static BaseTypeSyntax? FindBaseType(TypeDeclarationSyntax declaration, string mediatRType) {
         if(declaration.BaseList is null) {
             return null;
         }
 
-        foreach(var baseType in declaration.BaseList.Types) {
-            if(string.Equals(GetSimpleName(baseType.Type)?.Identifier.ValueText, mediatRType, StringComparison.Ordinal)) {
-                return baseType;
-            }
-        }
-
-        return null;
+        return declaration.BaseList.Types.FirstOrDefault(baseType =>
+            string.Equals(GetSimpleName(baseType.Type)?.Identifier.ValueText, mediatRType, StringComparison.Ordinal));
     }
 
     private static SimpleNameSyntax? GetSimpleName(TypeSyntax type) =>

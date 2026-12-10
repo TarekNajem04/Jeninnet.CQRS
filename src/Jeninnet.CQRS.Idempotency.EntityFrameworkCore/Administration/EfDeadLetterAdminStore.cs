@@ -13,6 +13,7 @@ public sealed class EfDeadLetterAdminStore(
     IServiceProvider services) : IDeadLetterAdminStore {
     private readonly IDbContextFactory<IdempotencyDbContext> _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private const string DeadLetterKind = "dead-letter";
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
@@ -93,7 +94,7 @@ public sealed class EfDeadLetterAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, DeadLetterKind, "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }
@@ -107,7 +108,7 @@ public sealed class EfDeadLetterAdminStore(
         if(!options.DryRun && !options.Confirm) {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "purge", filter, 0, 0, false, false, "confirmation required"),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, DeadLetterKind, "purge", filter, 0, 0, false, false, "confirmation required"),
                 cancellationToken).ConfigureAwait(false);
 
             throw new InvalidOperationException("Purge requires explicit confirmation. Run with dry run first.");
@@ -148,7 +149,7 @@ public sealed class EfDeadLetterAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "purge", filter, matched, removed, options.DryRun, success),
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, DeadLetterKind, "purge", filter, matched, removed, options.DryRun, success),
                 cancellationToken).ConfigureAwait(false);
         }
     }
@@ -187,7 +188,7 @@ public sealed class EfDeadLetterAdminStore(
     private static AdminMessageSummary ToSummary(DeadLetterRecord row) {
         return new AdminMessageSummary(
             row.Key,
-            "dead-letter",
+            DeadLetterKind,
             AdminStoreSupport.SimplifyTypeName(row.CommandType),
             string.IsNullOrWhiteSpace(row.TenantId) ? null : row.TenantId,
             "failed",

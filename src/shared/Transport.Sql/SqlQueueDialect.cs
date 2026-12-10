@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -82,4 +82,34 @@ internal abstract class SqlQueueDialect {
     public string AbandonSql(SqlTransportSettings settings) =>
         $"UPDATE {QualifiedTable(settings)} SET locked_until_utc = NULL, lock_token = NULL, available_at_utc = @AvailableAtUtc " +
         "WHERE sequence = @Sequence AND queue_name = @QueueName AND lock_token = @LockToken";
+
+    protected static async Task<IReadOnlyList<SqlLeasedMessage>> ReadLeasedMessagesAsync(
+        DbCommand command,
+        string lockToken,
+        CancellationToken cancellationToken) {
+        using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var messages = new List<SqlLeasedMessage>();
+
+        while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) {
+            messages.Add(new SqlLeasedMessage(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetFieldValue<byte[]>(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7),
+                reader.IsDBNull(8) ? null : reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9),
+                reader.GetString(10),
+                reader.GetInt32(11),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(12)),
+                reader.GetInt32(13),
+                reader.GetInt32(14),
+                lockToken));
+        }
+
+        return messages;
+    }
 }

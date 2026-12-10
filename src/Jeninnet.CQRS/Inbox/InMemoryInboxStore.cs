@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -180,7 +180,11 @@ public sealed class InMemoryInboxStore(TimeProvider? clock = null) : IInboxStore
             return true;
         }
 
+#if NETSTANDARD2_0 || NET462
         var expected = status!;
+#else
+        var expected = status;
+#endif
 
         return entry.ProcessedAtUtc is not null
             ? expected.Equals("processed", StringComparison.OrdinalIgnoreCase)

@@ -48,33 +48,13 @@ public sealed class TransactionBehavior<TRequest, TResponse>(
 
         try {
             await _scope.BeginAsync(cancellationToken).ConfigureAwait(false);
-
-            for(var index = 0; index < _participants.Length; index++) {
-                // Count the attempt before the call: a participant that throws during BeginAsync
-                // may already hold partial state and must still receive RollbackAsync.
-                participantsStarted = index + 1;
-                await _participants[index].BeginAsync(cancellationToken).ConfigureAwait(false);
-            }
+            await BeginParticipantsAsync(started => participantsStarted = started, cancellationToken).ConfigureAwait(false);
 
             var response = await next(request, cancellationToken).ConfigureAwait(false);
             await _scope.CommitAsync(cancellationToken).ConfigureAwait(false);
             scopeCommitted = true;
 
-            // Participants observe a successful commit only: publishing before this point could
-            // expose a notification whose database writes the scope later rolled back. A failure
-            // here is post-commit: the business work is durable, so the caller must not be told
-            // the request failed and invited to retry it. The failure is logged for reconciliation.
-            for(var index = 0; index < _participants.Length; index++) {
-                try {
-                    await _participants[index].CommitAsync(cancellationToken).ConfigureAwait(false);
-                    participantsCommitted[index] = true;
-                }
-                catch(Exception exception) {
-                    if(_logger is not null) {
-                        _participantCommitFailed(_logger, _participants[index].GetType().Name, exception);
-                    }
-                }
-            }
+            await CommitParticipantsAsync(participantsCommitted, cancellationToken).ConfigureAwait(false);
 
             return response;
         }
@@ -82,32 +62,64 @@ public sealed class TransactionBehavior<TRequest, TResponse>(
             // The original exception is what the caller must see. Cleanup uses CancellationToken.None
             // so a cancelled request still rolls back the scope and every attempted participant.
             if(!scopeCommitted) {
-                try {
-                    await _scope.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
-                }
-                catch {
-                    // Intentionally ignored: the original failure below takes precedence.
-                }
-            }
-
-            // After a commit the scope is durable; rolling a participant back could compensate
-            // work that already happened. Only pre-commit failures roll participants back.
-            if(!scopeCommitted) {
-                for(var index = 0; index < participantsStarted; index++) {
-                    if(participantsCommitted[index]) {
-                        continue;
-                    }
-
-                    try {
-                        await _participants[index].RollbackAsync(CancellationToken.None).ConfigureAwait(false);
-                    }
-                    catch {
-                        // Intentionally ignored: the original failure below takes precedence.
-                    }
-                }
+                await RollbackScopeAsync().ConfigureAwait(false);
+                await RollbackParticipantsAsync(participantsStarted, participantsCommitted).ConfigureAwait(false);
             }
 
             throw;
+        }
+    }
+
+    private async Task BeginParticipantsAsync(Action<int> markStarted, CancellationToken cancellationToken) {
+        for(var index = 0; index < _participants.Length; index++) {
+            // Count the attempt before the call: a participant that throws during BeginAsync
+            // may already hold partial state and must still receive RollbackAsync.
+            markStarted(index + 1);
+            await _participants[index].BeginAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task CommitParticipantsAsync(bool[] participantsCommitted, CancellationToken cancellationToken) {
+        // Participants observe a successful commit only: publishing before this point could
+        // expose a notification whose database writes the scope later rolled back. A failure
+        // here is post-commit: the business work is durable, so the caller must not be told
+        // the request failed and invited to retry it. The failure is logged for reconciliation.
+        for(var index = 0; index < _participants.Length; index++) {
+            try {
+                await _participants[index].CommitAsync(cancellationToken).ConfigureAwait(false);
+                participantsCommitted[index] = true;
+            }
+            catch(Exception exception) {
+                if(_logger is not null) {
+                    _participantCommitFailed(_logger, _participants[index].GetType().Name, exception);
+                }
+            }
+        }
+    }
+
+    private async Task RollbackScopeAsync() {
+        try {
+            await _scope.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch {
+            // Intentionally ignored: the original failure takes precedence.
+        }
+    }
+
+    private async Task RollbackParticipantsAsync(int participantsStarted, bool[] participantsCommitted) {
+        // After a commit the scope is durable; rolling a participant back could compensate
+        // work that already happened. Only pre-commit failures roll participants back.
+        for(var index = 0; index < participantsStarted; index++) {
+            if(participantsCommitted[index]) {
+                continue;
+            }
+
+            try {
+                await _participants[index].RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch {
+                // Intentionally ignored: the original failure takes precedence.
+            }
         }
     }
 }

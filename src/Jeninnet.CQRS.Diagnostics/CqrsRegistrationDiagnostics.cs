@@ -117,6 +117,7 @@ public sealed class CqrsRegistrationDiagnostics : ICqrsRegistrationDiagnostics {
 
 /// <summary>Routing diagnostics over a service-collection snapshot.</summary>
 public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
+    private const string RegistrationGraphSource = "assembly scan (not used; registration graph is authoritative)";
     private readonly CqrsRegistrationDiagnostics _registrations;
     private readonly IReadOnlyList<string> _components;
     private readonly bool _outboxEnrolled;
@@ -165,7 +166,7 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
                 "unrouted",
                 [],
                 ["IServiceCollection: no matching handler registration"],
-                ["assembly scan (not used; registration graph is authoritative)"],
+                [RegistrationGraphSource],
                 "no local handler was registered for this message type.")];
         }
 
@@ -174,7 +175,7 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
             "local",
             [handler.HandlerType],
             [$"IServiceCollection: {handler.Kind} {handler.HandlerType}"],
-            ["assembly scan (not used; registration graph is authoritative)"],
+            [RegistrationGraphSource],
             "local handler registration."))];
     }
 
@@ -187,7 +188,7 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
                     "unrouted",
                     [],
                     ["IServiceCollection"],
-                    ["assembly scan (not used; registration graph is authoritative)"],
+                    [RegistrationGraphSource],
                     "no local handler was registered for this message type.")
                 : routes[0];
         }
@@ -199,32 +200,49 @@ public sealed class CqrsRoutingDiagnostics : ICqrsRoutingDiagnostics {
             status,
             destinations,
             ["IServiceCollection"],
-            ["assembly scan (not used; registration graph is authoritative)"],
+            [RegistrationGraphSource],
             routes[0].Reason);
     }
 
-    private static IReadOnlyList<string> DescribeComponents(IEnumerable<ServiceDescriptor> descriptors) {
-        var components = new List<string>();
-        foreach(var descriptor in descriptors) {
-            var name = descriptor.ServiceType.Name;
-            if(descriptor.ServiceType == typeof(IMessageTransport)) {
-                components.Add("transport");
-            } else if(descriptor.ServiceType == typeof(IMessageSerializer)) {
-                components.Add("serializer");
-            } else if(descriptor.ServiceType == typeof(IOutboxStore)) {
-                components.Add("outbox");
-            } else if(descriptor.ServiceType == typeof(IDeadLetterStore)) {
-                components.Add("dead-letter");
-            } else if(descriptor.ServiceType == typeof(IMessageScheduler)) {
-                components.Add("scheduler");
-            } else if(name.Contains("SagaStore", StringComparison.Ordinal)) {
-                components.Add("saga");
-            } else if(name.Contains("NotificationPublisher", StringComparison.Ordinal)) {
-                components.Add("notification-publisher");
-            }
+    private static IReadOnlyList<string> DescribeComponents(IEnumerable<ServiceDescriptor> descriptors) =>
+        [.. descriptors
+            .Select(static descriptor => DescribeComponent(descriptor.ServiceType))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(static name => name, StringComparer.Ordinal)];
+
+    private static string? DescribeComponent(Type serviceType) {
+        var name = serviceType.Name;
+
+        if(serviceType == typeof(IMessageTransport)) {
+            return "transport";
         }
 
-        return [.. components.Distinct(StringComparer.Ordinal).OrderBy(static name => name, StringComparer.Ordinal)];
+        if(serviceType == typeof(IMessageSerializer)) {
+            return "serializer";
+        }
+
+        if(serviceType == typeof(IOutboxStore)) {
+            return "outbox";
+        }
+
+        if(serviceType == typeof(IDeadLetterStore)) {
+            return "dead-letter";
+        }
+
+        if(serviceType == typeof(IMessageScheduler)) {
+            return "scheduler";
+        }
+
+        if(name.Contains("SagaStore", StringComparison.Ordinal)) {
+            return "saga";
+        }
+
+        if(name.Contains("NotificationPublisher", StringComparison.Ordinal)) {
+            return "notification-publisher";
+        }
+
+        return null;
     }
 }
 

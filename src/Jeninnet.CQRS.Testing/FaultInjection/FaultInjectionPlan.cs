@@ -18,14 +18,12 @@ public sealed class FaultInjectionPlan {
     public FaultInjectionPlan(params FaultInjectionAction[] actions) {
         _actions = actions is null ? throw new ArgumentNullException(nameof(actions)) : [.. actions];
 
-        foreach(var action in _actions) {
 #if NET5_0_OR_GREATER
-            if(!Enum.IsDefined(action)) {
+        if(_actions.Any(static action => !Enum.IsDefined(action))) {
 #else
-            if(!Enum.IsDefined(typeof(FaultInjectionAction), action)) {
+        if(_actions.Any(action => !Enum.IsDefined(typeof(FaultInjectionAction), action))) {
 #endif
-                throw new ArgumentOutOfRangeException(nameof(actions), action, "Unknown fault-injection action.");
-            }
+            throw new ArgumentOutOfRangeException(nameof(actions), "Unknown fault-injection action.");
         }
     }
 

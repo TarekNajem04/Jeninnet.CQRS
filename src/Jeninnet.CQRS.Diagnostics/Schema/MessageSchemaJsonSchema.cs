@@ -13,6 +13,7 @@ public static class MessageSchemaJsonSchema {
     private static readonly JsonSerializerOptions _options = new() {
         WriteIndented = true,
     };
+    private const string ObjectSchemaType = "object";
 
     /// <summary>Writes the manifest as a JSON Schema document.</summary>
     /// <param name="manifest">The manifest to export.</param>
@@ -28,7 +29,7 @@ public static class MessageSchemaJsonSchema {
         var root = new JsonObject {
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
             ["title"] = "Jeninnet CQRS message schemas",
-            ["type"] = "object",
+            ["type"] = ObjectSchemaType,
             ["$defs"] = definitions,
         };
 
@@ -67,34 +68,7 @@ public static class MessageSchemaJsonSchema {
         var required = new List<string>();
 
         foreach(var property in message.Properties.OrderBy(static item => item.Name, StringComparer.Ordinal)) {
-            var schema = new JsonObject {
-                ["type"] = property.Nullable
-                    ? new JsonArray(property.JsonType, "null")
-                    : property.JsonType,
-            };
-
-            if(!string.IsNullOrWhiteSpace(property.Format)) {
-                schema["format"] = property.Format;
-            }
-
-            if(property.EnumValues is { Count: > 0 }) {
-                var values = new JsonArray();
-                foreach(var value in property.EnumValues) {
-                    values.Add(value);
-                }
-
-                schema["enum"] = values;
-            }
-
-            if(property.JsonType == "array") {
-                schema["items"] = BuildValueSchema(property.ItemJsonType, property.ItemFormat);
-            } else if(property.JsonType == "object") {
-                schema["additionalProperties"] = property.ItemJsonType is null
-                    ? JsonValue.Create(true)
-                    : BuildValueSchema(property.ItemJsonType, property.ItemFormat);
-            }
-
-            properties[property.Name] = schema;
+            properties[property.Name] = BuildPropertySchema(property);
 
             if(property.Required) {
                 required.Add(property.Name);
@@ -102,27 +76,48 @@ public static class MessageSchemaJsonSchema {
         }
 
         var result = new JsonObject {
-            ["type"] = "object",
+            ["type"] = ObjectSchemaType,
             ["properties"] = properties,
             ["additionalProperties"] = true,
         };
 
         if(required.Count > 0) {
             required.Sort(StringComparer.Ordinal);
-            var names = new JsonArray();
-            foreach(var name in required) {
-                names.Add(name);
-            }
-
-            result["required"] = names;
+            result["required"] = new JsonArray([.. required.Select(static name => JsonValue.Create(name))]);
         }
 
         return result;
     }
 
+    private static JsonObject BuildPropertySchema(MessageSchemaProperty property) {
+        var schema = new JsonObject {
+            ["type"] = property.Nullable
+                ? new JsonArray(property.JsonType, "null")
+                : property.JsonType,
+        };
+
+        if(!string.IsNullOrWhiteSpace(property.Format)) {
+            schema["format"] = property.Format;
+        }
+
+        if(property.EnumValues is { Count: > 0 }) {
+            schema["enum"] = new JsonArray([.. property.EnumValues.Select(static value => JsonValue.Create(value))]);
+        }
+
+        if(property.JsonType == "array") {
+            schema["items"] = BuildValueSchema(property.ItemJsonType, property.ItemFormat);
+        } else if(property.JsonType == ObjectSchemaType) {
+            schema["additionalProperties"] = property.ItemJsonType is null
+                ? JsonValue.Create(true)
+                : BuildValueSchema(property.ItemJsonType, property.ItemFormat);
+        }
+
+        return schema;
+    }
+
     private static JsonObject BuildValueSchema(string? jsonType, string? format) {
         var schema = new JsonObject {
-            ["type"] = jsonType ?? "object",
+            ["type"] = jsonType ?? ObjectSchemaType,
         };
 
         if(!string.IsNullOrWhiteSpace(format)) {

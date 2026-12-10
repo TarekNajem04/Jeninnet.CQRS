@@ -250,7 +250,7 @@ internal static class RedisTransportWire {
     private static byte[] ReadPayload(StreamEntry entry) {
         var value = entry[PayloadField];
 
-        return value.IsNull ? [] : (byte[])value!;
+        return value.IsNull ? [] : (byte[]?)value ?? [];
     }
 
     private static string Truncate(string value, int length) =>

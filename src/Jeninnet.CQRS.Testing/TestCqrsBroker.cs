@@ -17,7 +17,7 @@ namespace Jeninnet.CQRS.Testing;
 /// <param name="inner">The real broker doing the work. Never <see langword="null"/>.</param>
 public sealed class TestCqrsBroker(ICqrsBroker inner) : ICqrsBroker {
     private readonly ICqrsBroker _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-    private readonly object _activityGate = new();
+    private readonly object _activityGate = new(); // NOSONAR: System.Threading.Lock is unavailable on netstandard2.0/net462; the object lock is the compatible shim.
     private int _inflight;
     private DateTimeOffset _lastActivity = DateTimeOffset.UtcNow;
 

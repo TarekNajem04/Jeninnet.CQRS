@@ -266,15 +266,7 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
         CancellationToken cancellationToken) {
         while(!cancellationToken.IsCancellationRequested) {
             try {
-                var options = new NatsJSConsumeOpts { MaxMsgs = _options.PrefetchCount };
-
-                await foreach(var message in consumer.ConsumeAsync<byte[]>(opts: options, cancellationToken: cancellationToken).ConfigureAwait(false)) {
-                    if(cancellationToken.IsCancellationRequested) {
-                        return;
-                    }
-
-                    await ProcessMessageAsync(jetStream, message, handlerIndex, handler, cancellationToken).ConfigureAwait(false);
-                }
+                await ConsumeMessagesAsync(jetStream, consumer, handlerIndex, handler, cancellationToken).ConfigureAwait(false);
 
                 return;
             }
@@ -293,6 +285,23 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
                     return;
                 }
             }
+        }
+    }
+
+    private async Task ConsumeMessagesAsync(
+        INatsJSContext jetStream,
+        INatsJSConsumer consumer,
+        int handlerIndex,
+        IMessageTransportHandler handler,
+        CancellationToken cancellationToken) {
+        var options = new NatsJSConsumeOpts { MaxMsgs = _options.PrefetchCount };
+
+        await foreach(var message in consumer.ConsumeAsync<byte[]>(opts: options, cancellationToken: cancellationToken).ConfigureAwait(false)) {
+            if(cancellationToken.IsCancellationRequested) {
+                return;
+            }
+
+            await ProcessMessageAsync(jetStream, message, handlerIndex, handler, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -421,7 +430,7 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
             var explicitSubject = subscription.Subject;
             var subject = StringCompat.IsNullOrWhiteSpace(explicitSubject)
                 ? _namingConvention.Describe(subscription.MessageType).Topic
-                : explicitSubject!;
+                : explicitSubject;
 
             if(seen.Add($"{subscription.MessageType.FullName}|{subject}")) {
                 resolved.Add(new NatsSubscription {
@@ -555,7 +564,21 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
 
     private static NatsTransportOptions Validate(NatsTransportOptions options) {
         Guard.NotNull(options);
+        ValidateUrls(options);
+        ValidateTuning(options);
 
+        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterSubjectSuffix)) {
+            throw new ArgumentException("DeadLetterSubjectSuffix must not be empty when dead-lettering is enabled.", nameof(options));
+        }
+
+        if(options.Subscriptions.Any(subscription => subscription.MessageType is null || subscription.MessageType == typeof(object))) {
+            throw new ArgumentException("Every NATS subscription must set a concrete MessageType.", nameof(options));
+        }
+
+        return options;
+    }
+
+    private static void ValidateUrls(NatsTransportOptions options) {
         if(StringCompat.IsNullOrWhiteSpace(options.Url)) {
             throw new ArgumentException("Url must not be empty.", nameof(options));
         }
@@ -568,7 +591,9 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
                 throw new ArgumentException($"Url contains an invalid NATS server address: '{candidate}'.", nameof(options));
             }
         }
+    }
 
+    private static void ValidateTuning(NatsTransportOptions options) {
         if(options.ConnectTimeout <= TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), options.ConnectTimeout, "ConnectTimeout must be greater than zero.");
         }
@@ -592,17 +617,5 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
         if(options.RetryDelay <= TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), options.RetryDelay, "RetryDelay must be greater than zero.");
         }
-
-        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterSubjectSuffix)) {
-            throw new ArgumentException("DeadLetterSubjectSuffix must not be empty when dead-lettering is enabled.", nameof(options));
-        }
-
-        foreach(var subscription in options.Subscriptions) {
-            if(subscription.MessageType is null || subscription.MessageType == typeof(object)) {
-                throw new ArgumentException("Every NATS subscription must set a concrete MessageType.", nameof(options));
-            }
-        }
-
-        return options;
     }
 }

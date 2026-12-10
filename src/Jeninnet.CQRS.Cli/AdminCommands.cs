@@ -13,6 +13,9 @@ public static class AdminCommands {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
+    private const string OutboxKind = "outbox";
+    private const string DeadLetterKind = "dead-letter";
+    private const string DeferredKind = "deferred";
 
     /// <summary>Runs an outbox, dead-letter, deferred, or saga command.</summary>
     public static int Run(CliOptions options, TextWriter output, TextWriter error) {
@@ -37,9 +40,9 @@ public static class AdminCommands {
 
         var operation = options.Arguments[0].ToLowerInvariant();
         return options.Command.ToLowerInvariant() switch {
-            "outbox" => RunOutbox(options, operation, provider.Outbox, output, error),
-            "dead-letter" or "deadletter" => RunDeadLetter(options, operation, provider.DeadLetters, output, error),
-            "deferred" => RunDeferred(options, operation, provider.Deferred, output, error),
+            OutboxKind => RunOutbox(options, operation, provider.Outbox, output, error),
+            DeadLetterKind or "deadletter" => RunDeadLetter(options, operation, provider.DeadLetters, output, error),
+            DeferredKind => RunDeferred(options, operation, provider.Deferred, output, error),
             "saga" => RunSaga(options, operation, provider.Sagas, output, error),
             _ => throw new CliUsageException($"Unknown admin command '{options.Command}'."),
         };
@@ -52,10 +55,10 @@ public static class AdminCommands {
         }
 
         return operation switch {
-            "list" => List(options, store.ListAsync, "outbox", output),
-            "show" => Show(options, store.GetAsync, "outbox", output),
-            "replay" => Replay(options, store.ReplayAsync, "outbox", output),
-            "purge" => Purge(options, store.PurgeAsync, "outbox", output),
+            "list" => List(options, store.ListAsync, OutboxKind, output),
+            "show" => Show(options, store.GetAsync, OutboxKind, output),
+            "replay" => Replay(options, store.ReplayAsync, OutboxKind, output),
+            "purge" => Purge(options, store.PurgeAsync, OutboxKind, output),
             _ => throw new CliUsageException("outbox supports list, show, replay, or purge."),
         };
     }
@@ -67,10 +70,10 @@ public static class AdminCommands {
         }
 
         return operation switch {
-            "list" => List(options, store.ListAsync, "dead-letter", output),
-            "show" => Show(options, store.GetAsync, "dead-letter", output),
-            "replay" => Replay(options, store.ReplayAsync, "dead-letter", output),
-            "purge" => Purge(options, store.PurgeAsync, "dead-letter", output),
+            "list" => List(options, store.ListAsync, DeadLetterKind, output),
+            "show" => Show(options, store.GetAsync, DeadLetterKind, output),
+            "replay" => Replay(options, store.ReplayAsync, DeadLetterKind, output),
+            "purge" => Purge(options, store.PurgeAsync, DeadLetterKind, output),
             _ => throw new CliUsageException("dead-letter supports list, show, replay, or purge."),
         };
     }
@@ -82,8 +85,8 @@ public static class AdminCommands {
         }
 
         return operation switch {
-            "list" => List(options, store.ListAsync, "deferred", output),
-            "show" => Show(options, store.GetAsync, "deferred", output),
+            "list" => List(options, store.ListAsync, DeferredKind, output),
+            "show" => Show(options, store.GetAsync, DeferredKind, output),
             "cancel" => Cancel(options, store, output),
             "reschedule" => Reschedule(options, store, output),
             _ => throw new CliUsageException("deferred supports list, show, cancel, or reschedule."),
@@ -170,7 +173,7 @@ public static class AdminCommands {
     private static int Cancel(CliOptions options, IDeferredAdminStore store, TextWriter output) {
         var key = Key(options);
         var result = store.CancelAsync(Actor(options), key, CancellationToken.None).GetAwaiter().GetResult();
-        WriteResult(output, options.Json, "deferred", "cancel", result);
+        WriteResult(output, options.Json, DeferredKind, "cancel", result);
         return result.Success ? 0 : 1;
     }
 
@@ -178,7 +181,7 @@ public static class AdminCommands {
         var key = Key(options);
         var due = ParseDue(options);
         var result = store.RescheduleAsync(Actor(options), key, due, CancellationToken.None).GetAwaiter().GetResult();
-        WriteResult(output, options.Json, "deferred", "reschedule", result);
+        WriteResult(output, options.Json, DeferredKind, "reschedule", result);
         return result.Success ? 0 : 1;
     }
 

@@ -17,6 +17,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\shared\EF\EfDurabilitySchemaManager.cs" Link="EfDurabilitySchemaManager.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <EmbeddedResource Include="Schema\*.sql" />
         <None Include="Schema\*.sql" Pack="true" PackagePath="content\Schema" />
     </ItemGroup>

@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -91,73 +91,90 @@ public sealed class OutboxDispatcher(
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            var lease = leases[index];
-            var messageName = lease.Envelope.Command.GetType().FullName ?? lease.Envelope.Command.GetType().Name;
-
             try {
-                using var tenantScope = _tenant?.EnterScope(lease.Envelope.TenantId);
-                using var scope = _scopes.CreateScope();
-                await _relay.RelayAsync(lease.Envelope, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+                if(await DispatchLeaseAsync(leases[index], cancellationToken).ConfigureAwait(false)) {
+                    delivered++;
+                }
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 await ReleaseAsync(leases, index, CancellationToken.None).ConfigureAwait(false);
 
                 throw;
             }
-            catch(Exception exception) {
-                var attempts = lease.Attempts + 1;
-                var poison = attempts >= _relayOptions.MaxAttempts;
-
-                if(poison && _deadLetters is not null) {
-                    var recorded = false;
-
-                    try {
-                        await _deadLetters.RecordAsync(lease.Envelope, exception, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                        recorded = true;
-                    }
-                    catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
-                        await ReleaseAsync(leases, index, CancellationToken.None).ConfigureAwait(false);
-
-                        throw;
-                    }
-                    catch {
-                        // The dead-letter write failed; keep the row pending under backoff.
-                    }
-
-                    if(recorded && await TryCompleteAsync(lease, cancellationToken).ConfigureAwait(false)) {
-                        delivered++;
-
-                        if(_logger is not null) {
-                            _entryDeadLettered(_logger, messageName, exception);
-                        }
-                    } else if(!recorded) {
-                        await FailAsync(lease, attempts, exception, cancellationToken).ConfigureAwait(false);
-
-                        if(_logger is not null) {
-                            _entryFailed(_logger, messageName, exception);
-                        }
-                    }
-
-                    continue;
-                }
-
-                // At-least-once: the entry stays pending and a later poll retries it.
-                await FailAsync(lease, attempts, exception, cancellationToken).ConfigureAwait(false);
-
-                if(_logger is not null) {
-                    _entryFailed(_logger, messageName, exception);
-                }
-
-                continue;
-            }
-
-            // Completion is not delivery: a store failure here means the message may be
-            // redelivered (at-least-once), never that the relay failed.
-            await TryCompleteAsync(lease, cancellationToken).ConfigureAwait(false);
-            delivered++;
         }
 
         return delivered;
+    }
+
+    private async Task<bool> DispatchLeaseAsync(OutboxLease lease, CancellationToken cancellationToken) {
+        try {
+            using var tenantScope = _tenant?.EnterScope(lease.Envelope.TenantId);
+            using var scope = _scopes.CreateScope();
+            await _relay.RelayAsync(lease.Envelope, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
+        catch(Exception exception) {
+            return await HandleFailureAsync(lease, exception, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Completion is not delivery: a store failure here means the message may be
+        // redelivered (at-least-once), never that the relay failed.
+        await TryCompleteAsync(lease, cancellationToken).ConfigureAwait(false);
+
+        return true;
+    }
+
+    private async Task<bool> HandleFailureAsync(OutboxLease lease, Exception exception, CancellationToken cancellationToken) {
+        var messageName = lease.Envelope.Command.GetType().FullName ?? lease.Envelope.Command.GetType().Name;
+        var attempts = lease.Attempts + 1;
+
+        if(attempts >= _relayOptions.MaxAttempts && _deadLetters is not null) {
+            var recorded = await TryRecordDeadLetterAsync(lease, exception, cancellationToken).ConfigureAwait(false);
+
+            if(recorded && await TryCompleteAsync(lease, cancellationToken).ConfigureAwait(false)) {
+                if(_logger is not null) {
+                    _entryDeadLettered(_logger, messageName, exception);
+                }
+
+                return true;
+            }
+
+            if(!recorded) {
+                await FailAndLogAsync(lease, attempts, messageName, exception, cancellationToken).ConfigureAwait(false);
+            }
+
+            return false;
+        }
+
+        // At-least-once: the entry stays pending and a later poll retries it.
+        await FailAndLogAsync(lease, attempts, messageName, exception, cancellationToken).ConfigureAwait(false);
+
+        return false;
+    }
+
+    private async Task<bool> TryRecordDeadLetterAsync(OutboxLease lease, Exception exception, CancellationToken cancellationToken) {
+        try {
+            await _deadLetters!.RecordAsync(lease.Envelope, exception, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+            return true;
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            throw;
+        }
+        catch {
+            // The dead-letter write failed; keep the row pending under backoff.
+            return false;
+        }
+    }
+
+    private async Task FailAndLogAsync(OutboxLease lease, int attempts, string messageName, Exception exception, CancellationToken cancellationToken) {
+        await FailAsync(lease, attempts, exception, cancellationToken).ConfigureAwait(false);
+
+        if(_logger is not null) {
+            _entryFailed(_logger, messageName, exception);
+        }
     }
 
     /// <inheritdoc />
@@ -242,33 +259,6 @@ public sealed class OutboxDispatcher(
         return TimeSpan.FromSeconds(Math.Min(seconds, _relayOptions.MaxRetryDelay.TotalSeconds));
     }
 
-    private static OutboxRelayOptions Validate(OutboxRelayOptions options) {
-        Guard.NotNull(options);
-
-        if(options.BatchSize < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.BatchSize, "BatchSize must be at least 1.");
-        }
-
-        if(options.LeaseDuration <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.LeaseDuration, "LeaseDuration must be greater than zero.");
-        }
-
-        if(options.MaxAttempts < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.MaxAttempts, "MaxAttempts must be at least 1.");
-        }
-
-        if(options.InitialRetryDelay <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.InitialRetryDelay, "InitialRetryDelay must be greater than zero.");
-        }
-
-        if(options.MaxRetryDelay < options.InitialRetryDelay) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.MaxRetryDelay, "MaxRetryDelay must be at least InitialRetryDelay.");
-        }
-
-        if(options.BackoffMultiplier < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.BackoffMultiplier, "BackoffMultiplier must be at least 1.");
-        }
-
-        return options;
-    }
+    private static OutboxRelayOptions Validate(OutboxRelayOptions options) =>
+        OutboxRelayOptionValidation.Validate(options, requirePollInterval: false);
 }

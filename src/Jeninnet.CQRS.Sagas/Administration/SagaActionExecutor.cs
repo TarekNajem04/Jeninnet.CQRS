@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -65,7 +65,11 @@ internal sealed class SagaActionExecutor : ISagaActionExecutor {
             return Reject(sagaId, action, found: false, "Saga state type is unknown or ambiguous.");
         }
 
+#if NETSTANDARD2_0 || NET462
         var canonicalName = canonical!;
+#else
+        var canonicalName = canonical;
+#endif
         var machine = _machines.FirstOrDefault(candidate => Matches(candidate.StateType, canonicalName));
         if(machine is null) {
             return Reject(sagaId, action, found: false, "Saga machine is not registered.");

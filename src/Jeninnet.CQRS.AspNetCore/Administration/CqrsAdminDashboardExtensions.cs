@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -99,283 +99,295 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
         group.MapGet("/", (HttpContext context) => ServePage(context, options));
 
-        group.MapGet("/api/snapshot", async (HttpContext context) => {
-            if(!TryBuildFilter(context, options, out var filter, out var error)) {
-                return error;
-            }
+        MapSnapshotEndpoint(group, options);
+        MapDetailEndpoints(group, options);
+        MapSagaEndpoints(group, options);
+        MapReplayEndpoint(group, options);
 
-            var services = context.RequestServices;
-            var cancellationToken = context.RequestAborted;
+        return group;
+    }
 
-            var outbox = services.GetService<IOutboxAdminStore>();
-            var outboxRows = outbox is null
-                ? new List<CqrsAdminSummary>()
-                : (await outbox.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+    private static void MapSnapshotEndpoint(RouteGroupBuilder group, CqrsAdminOptions options) {
+        // Cast to the generic delegate: a single-HttpContext lambda returning Task<IResult> is
+        // otherwise convertible to RequestDelegate (Task), which skips IResult execution.
+        group.MapGet("/api/snapshot", (Func<HttpContext, Task<IResult>>)(context => BuildSnapshotAsync(context, options)));
+    }
 
-            var deadLetters = services.GetService<IDeadLetterAdminStore>();
-            var deadLetterRows = deadLetters is null
-                ? new List<CqrsAdminSummary>()
-                : (await deadLetters.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+    private static async Task<IResult> BuildSnapshotAsync(HttpContext context, CqrsAdminOptions options) {
+        if(!TryBuildFilter(context, options, out var filter, out var error)) {
+            return error!;
+        }
 
-            var deferred = services.GetService<IDeferredAdminStore>();
-            var deferredRows = deferred is null
-                ? new List<CqrsAdminSummary>()
-                : (await deferred.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+        var services = context.RequestServices;
+        var cancellationToken = context.RequestAborted;
 
-            var inbox = services.GetService<IInboxAdminStore>();
-            var inboxRows = inbox is null
-                ? new List<CqrsAdminSummary>()
-                : (await inbox.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+        var outbox = services.GetService<IOutboxAdminStore>();
+        var deadLetters = services.GetService<IDeadLetterAdminStore>();
+        var deferred = services.GetService<IDeferredAdminStore>();
+        var inbox = services.GetService<IInboxAdminStore>();
+        var scheduler = services.GetService<ISchedulerAdminStore>();
+        var jobs = services.GetService<IJobAdminStore>();
+        var sagas = services.GetService<ISagaAdminStore>();
 
-            var scheduler = services.GetService<ISchedulerAdminStore>();
-            var schedulerRows = scheduler is null
-                ? new List<CqrsAdminSummary>()
-                : (await scheduler.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+        var outboxRows = await ListRowsAsync(outbox, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
+        var deadLetterRows = await ListRowsAsync(deadLetters, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
+        var deferredRows = await ListRowsAsync(deferred, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
+        var inboxRows = await ListRowsAsync(inbox, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
+        var schedulerRows = await ListRowsAsync(scheduler, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
+        var jobRows = await ListRowsAsync(jobs, filter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
 
-            var jobs = services.GetService<IJobAdminStore>();
-            var jobRows = jobs is null
-                ? new List<CqrsAdminSummary>()
-                : (await jobs.ListAsync(filter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+        var stuckOnly = IsTrue(context.Request.Query["stuck"]);
+        var sagaFilter = stuckOnly ? filter with { Limit = 1000, Offset = 0 } : filter;
+        var sagaRows = await ListRowsAsync(sagas, sagaFilter, static (store, value, token) => store.ListAsync(value, token), cancellationToken).ConfigureAwait(false);
 
-            var stuckOnly = IsTrue(context.Request.Query["stuck"]);
-            var sagaFilter = stuckOnly ? filter with { Limit = 1000, Offset = 0 } : filter;
-            var sagas = services.GetService<ISagaAdminStore>();
-            var sagaRows = sagas is null
-                ? new List<CqrsAdminSummary>()
-                : (await sagas.ListAsync(sagaFilter, cancellationToken).ConfigureAwait(false)).Select(Project).ToList();
+        if(stuckOnly) {
+            var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            var sagaCatalog = services.GetService<ISagaAdminCatalog>();
+            sagaRows = sagaRows
+                .Where(row => !IsTerminal(sagaCatalog, row) && IsStuck(row, now, options.SagaStuckAfter))
+                .Take(filter.Limit)
+                .ToList();
+        }
 
-            if(stuckOnly) {
-                var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-                var sagaCatalog = services.GetService<ISagaAdminCatalog>();
-                sagaRows = sagaRows
-                    .Where(row => !IsTerminal(sagaCatalog, row) && IsStuck(row, now, options.SagaStuckAfter))
-                    .Take(filter.Limit)
-                    .ToList();
-            }
+        return Results.Json(new CqrsAdminSnapshot(
+            outboxRows,
+            deadLetterRows,
+            deferredRows,
+            inboxRows,
+            schedulerRows,
+            jobRows,
+            sagaRows,
+            [
+                new CqrsAdminStoreStatus("outbox", outbox is not null, outboxRows.Count),
+                new CqrsAdminStoreStatus("dead-letter", deadLetters is not null, deadLetterRows.Count),
+                new CqrsAdminStoreStatus("deferred", deferred is not null, deferredRows.Count),
+                new CqrsAdminStoreStatus("inbox", inbox is not null, inboxRows.Count),
+                new CqrsAdminStoreStatus("scheduler", scheduler is not null, schedulerRows.Count),
+                new CqrsAdminStoreStatus("jobs", jobs is not null, jobRows.Count),
+                new CqrsAdminStoreStatus("saga", sagas is not null, sagaRows.Count),
+            ],
+            options.EnableSagaActions,
+            new CqrsAdminFilterView(
+                filter.TenantId,
+                filter.MessageType,
+                filter.Status,
+                filter.CorrelationId,
+                filter.NewerThanUtc,
+                filter.OlderThanUtc,
+                filter.Limit,
+                filter.Offset)));
+    }
 
-            return Results.Json(new CqrsAdminSnapshot(
-                outboxRows,
-                deadLetterRows,
-                deferredRows,
-                inboxRows,
-                schedulerRows,
-                jobRows,
-                sagaRows,
-                [
-                    new CqrsAdminStoreStatus("outbox", outbox is not null, outboxRows.Count),
-                    new CqrsAdminStoreStatus("dead-letter", deadLetters is not null, deadLetterRows.Count),
-                    new CqrsAdminStoreStatus("deferred", deferred is not null, deferredRows.Count),
-                    new CqrsAdminStoreStatus("inbox", inbox is not null, inboxRows.Count),
-                    new CqrsAdminStoreStatus("scheduler", scheduler is not null, schedulerRows.Count),
-                    new CqrsAdminStoreStatus("jobs", jobs is not null, jobRows.Count),
-                    new CqrsAdminStoreStatus("saga", sagas is not null, sagaRows.Count),
-                ],
-                options.EnableSagaActions,
-                new CqrsAdminFilterView(
-                    filter.TenantId,
-                    filter.MessageType,
-                    filter.Status,
-                    filter.CorrelationId,
-                    filter.NewerThanUtc,
-                    filter.OlderThanUtc,
-                    filter.Limit,
-                    filter.Offset)));
-        });
+    private static async Task<List<CqrsAdminSummary>> ListRowsAsync<TStore>(
+        TStore? store,
+        AdminMessageFilter filter,
+        Func<TStore, AdminMessageFilter, CancellationToken, Task<IReadOnlyList<AdminMessageSummary>>> list,
+        CancellationToken cancellationToken)
+        where TStore : class {
+        if(store is null) {
+            return [];
+        }
 
-        group.MapGet("/api/outbox/{**key}", async (HttpContext context, string key, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<IOutboxAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("outbox");
-            }
+        var rows = await list(store, filter, cancellationToken).ConfigureAwait(false);
 
-            var details = await store.GetAsync(key, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+        return [.. rows.Select(Project)];
+    }
 
-        group.MapGet("/api/dead-letters/{**key}", async (HttpContext context, string key, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<IDeadLetterAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("dead-letter");
-            }
+    private static void MapDetailEndpoints(RouteGroupBuilder group, CqrsAdminOptions options) {
+        group.MapGet("/api/outbox/{**key}", (HttpContext context, string key, bool includePayload = false) =>
+            GetOutboxDetailsAsync(context, key, includePayload, options));
+        group.MapGet("/api/dead-letters/{**key}", (HttpContext context, string key, bool includePayload = false) =>
+            GetDeadLetterDetailsAsync(context, key, includePayload, options));
+        group.MapGet("/api/deferred/{**key}", (HttpContext context, string key, bool includePayload = false) =>
+            GetDeferredDetailsAsync(context, key, includePayload, options));
+        group.MapGet("/api/inbox/{**id}", (HttpContext context, string id, string? tenant = null, bool includePayload = false) =>
+            GetInboxDetailsAsync(context, id, tenant, includePayload, options));
+        group.MapGet("/api/scheduler/{**key}", (HttpContext context, string key, string? tenant = null, bool includePayload = false) =>
+            GetSchedulerDetailsAsync(context, key, tenant, includePayload, options));
+        group.MapGet("/api/jobs/{**id}", (HttpContext context, string id, bool includePayload = false) =>
+            GetJobDetailsAsync(context, id, includePayload, options));
+        group.MapGet("/api/sagas/{stateType}/{**id}", (HttpContext context, string stateType, string id, bool includePayload = false) =>
+            GetSagaDetailsAsync(context, stateType, id, includePayload, options));
+    }
 
-            var details = await store.GetAsync(key, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> GetOutboxDetailsAsync(HttpContext context, string key, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<IOutboxAdminStore>();
+        return store is null
+            ? StoreNotRegistered("outbox")
+            : await GetDetailsAsync(store.GetAsync(key, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-        group.MapGet("/api/deferred/{**key}", async (HttpContext context, string key, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<IDeferredAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("deferred");
-            }
+    private static async Task<IResult> GetDeadLetterDetailsAsync(HttpContext context, string key, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<IDeadLetterAdminStore>();
+        return store is null
+            ? StoreNotRegistered("dead-letter")
+            : await GetDetailsAsync(store.GetAsync(key, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-            var details = await store.GetAsync(key, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> GetDeferredDetailsAsync(HttpContext context, string key, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<IDeferredAdminStore>();
+        return store is null
+            ? StoreNotRegistered("deferred")
+            : await GetDetailsAsync(store.GetAsync(key, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-        group.MapGet("/api/inbox/{**id}", async (HttpContext context, string id, string? tenant = null, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<IInboxAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("inbox");
-            }
+    private static async Task<IResult> GetInboxDetailsAsync(HttpContext context, string id, string? tenant, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<IInboxAdminStore>();
+        return store is null
+            ? StoreNotRegistered("inbox")
+            : await GetDetailsAsync(store.GetAsync(id, tenant, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-            var details = await store.GetAsync(id, tenant, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> GetSchedulerDetailsAsync(HttpContext context, string key, string? tenant, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<ISchedulerAdminStore>();
+        return store is null
+            ? StoreNotRegistered("scheduler")
+            : await GetDetailsAsync(store.GetAsync(key, tenant, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-        group.MapGet("/api/scheduler/{**key}", async (HttpContext context, string key, string? tenant = null, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<ISchedulerAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("scheduler");
-            }
+    private static async Task<IResult> GetJobDetailsAsync(HttpContext context, string id, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<IJobAdminStore>();
+        return store is null
+            ? StoreNotRegistered("jobs")
+            : await GetDetailsAsync(store.GetAsync(id, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-            var details = await store.GetAsync(key, tenant, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> GetSagaDetailsAsync(HttpContext context, string stateType, string id, bool includePayload, CqrsAdminOptions options) {
+        var store = context.RequestServices.GetService<ISagaAdminStore>();
+        if(store is null) {
+            return StoreNotRegistered("saga");
+        }
 
-        group.MapGet("/api/jobs/{**id}", async (HttpContext context, string id, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<IJobAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("jobs");
-            }
+        var canonical = context.RequestServices.GetService<ISagaAdminCatalog>()?.ResolveStateType(stateType) ?? stateType;
+        return await GetDetailsAsync(store.GetAsync(canonical, id, context.RequestAborted), includePayload, options).ConfigureAwait(false);
+    }
 
-            var details = await store.GetAsync(id, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> GetDetailsAsync(Task<AdminMessageDetails?> pending, bool includePayload, CqrsAdminOptions options) {
+        var details = await pending.ConfigureAwait(false);
+        return details is null
+            ? Results.NotFound()
+            : Results.Json(Project(details, includePayload, options));
+    }
 
-        group.MapGet("/api/sagas/{stateType}/{**id}", async (HttpContext context, string stateType, string id, bool includePayload = false) => {
-            var store = context.RequestServices.GetService<ISagaAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("saga");
-            }
+    private static void MapSagaEndpoints(RouteGroupBuilder group, CqrsAdminOptions options) {
+        group.MapGet("/api/sagas/timeline/{stateType}/{**id}", (HttpContext context, string stateType, string id, int? limit = null) =>
+            BuildTimelineAsync(context, stateType, id, limit, options));
+        group.MapGet("/api/sagas/{stateType}/{sagaId}/actions", (HttpContext context, string stateType, string sagaId) =>
+            GetSagaActionsAsync(context, stateType, sagaId, options));
+        group.MapPost("/api/sagas/{stateType}/{sagaId}/actions/{action}", (HttpContext context, string stateType, string sagaId, string action) =>
+            RunSagaActionAsync(context, stateType, sagaId, action, options));
+    }
 
-            var canonical = context.RequestServices.GetService<ISagaAdminCatalog>()?.ResolveStateType(stateType) ?? stateType;
-            var details = await store.GetAsync(canonical, id, context.RequestAborted).ConfigureAwait(false);
-            return details is null
-                ? Results.NotFound()
-                : Results.Json(Project(details, includePayload, options));
-        });
+    private static async Task<IResult> BuildTimelineAsync(HttpContext context, string stateType, string id, int? limit, CqrsAdminOptions options) {
+        var timelineStore = context.RequestServices.GetService<ISagaTimelineStore>();
+        if(timelineStore is null) {
+            return StoreNotRegistered("saga timeline");
+        }
 
-        group.MapGet("/api/sagas/timeline/{stateType}/{**id}", async (HttpContext context, string stateType, string id, int? limit = null) => {
-            var timelineStore = context.RequestServices.GetService<ISagaTimelineStore>();
-            if(timelineStore is null) {
-                return StoreNotRegistered("saga timeline");
-            }
-
-            var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
-            var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
-            var sagaStore = context.RequestServices.GetService<ISagaAdminStore>();
-            AdminMessageDetails? details = null;
-            if(sagaStore is not null) {
-                details = await sagaStore.GetAsync(canonical, id, context.RequestAborted).ConfigureAwait(false);
-                if(details is null) {
-                    return Results.NotFound();
-                }
-            }
-
-            var entries = await timelineStore.ListAsync(
-                canonical,
-                id,
-                Math.Clamp(limit ?? options.TimelineLimit, 1, 1000),
-                context.RequestAborted).ConfigureAwait(false);
-
-            var last = entries.Count == 0 ? null : entries[entries.Count - 1];
-            var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-            var state = details?.Summary.Status ?? last?.ToState ?? string.Empty;
-            var terminal = catalog?.IsTerminal(canonical, state) ?? false;
-            var updated = details?.Summary.TimestampUtc ?? last?.TimestampUtc;
-            var stuck = !terminal && updated is { } timestamp && now - timestamp >= options.SagaStuckAfter;
-
-            var deadLetterStore = context.RequestServices.GetService<IDeadLetterAdminStore>();
-            IReadOnlyList<CqrsAdminDeadLetterLink> deadLetters = deadLetterStore is null
-                ? []
-                : (await deadLetterStore.ListAsync(
-                        new AdminMessageFilter { CorrelationId = id, Limit = 20 },
-                        context.RequestAborted).ConfigureAwait(false))
-                    .Select(row => new CqrsAdminDeadLetterLink(
-                        row.Key,
-                        row.MessageType,
-                        row.Status,
-                        row.Attempts,
-                        row.ErrorMessage,
-                        BuildDeadLetterUrl(options, row.Key)))
-                    .ToList();
-
-            return Results.Json(new CqrsAdminSagaTimeline(
-                details is null ? null : Project(details.Summary),
-                canonical,
-                entries.Select(ProjectTimeline).ToList(),
-                deadLetters,
-                terminal,
-                stuck,
-                options.SagaStuckAfter.TotalSeconds));
-        });
-
-        group.MapGet("/api/sagas/{stateType}/{sagaId}/actions", async (HttpContext context, string stateType, string sagaId) => {
-            if(!options.EnableSagaActions) {
-                return SagaActionsDisabled();
-            }
-
-            var store = context.RequestServices.GetService<ISagaAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("saga");
-            }
-
-            var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
-            var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
-            var details = await store.GetAsync(canonical, sagaId, context.RequestAborted).ConfigureAwait(false);
+        var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
+        var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
+        var sagaStore = context.RequestServices.GetService<ISagaAdminStore>();
+        AdminMessageDetails? details = null;
+        if(sagaStore is not null) {
+            details = await sagaStore.GetAsync(canonical, id, context.RequestAborted).ConfigureAwait(false);
             if(details is null) {
                 return Results.NotFound();
             }
+        }
 
-            var actions = catalog?.GetActions(canonical) ?? [];
-            var terminal = catalog?.IsTerminal(canonical, details.Summary.Status) ?? false;
+        var entries = await timelineStore.ListAsync(
+            canonical,
+            id,
+            Math.Clamp(limit ?? options.TimelineLimit, 1, 1000),
+            context.RequestAborted).ConfigureAwait(false);
 
-            return Results.Json(new CqrsAdminSagaActions(
-                sagaId,
-                canonical,
-                details.Summary.Status,
-                terminal,
-                actions.Select(ProjectAction).ToList()));
-        });
+        var last = entries.Count == 0 ? null : entries[entries.Count - 1];
+        var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var state = details?.Summary.Status ?? last?.ToState ?? string.Empty;
+        var terminal = catalog?.IsTerminal(canonical, state) ?? false;
+        var updated = details?.Summary.TimestampUtc ?? last?.TimestampUtc;
+        var stuck = !terminal && updated is { } timestamp && now - timestamp >= options.SagaStuckAfter;
 
-        group.MapPost("/api/sagas/{stateType}/{sagaId}/actions/{action}", async (HttpContext context, string stateType, string sagaId, string action) => {
-            if(!options.EnableSagaActions) {
-                return SagaActionsDisabled();
-            }
+        var deadLetterStore = context.RequestServices.GetService<IDeadLetterAdminStore>();
+        IReadOnlyList<CqrsAdminDeadLetterLink> deadLetters = deadLetterStore is null
+            ? []
+            : (await deadLetterStore.ListAsync(
+                    new AdminMessageFilter { CorrelationId = id, Limit = 20 },
+                    context.RequestAborted).ConfigureAwait(false))
+                .Select(row => new CqrsAdminDeadLetterLink(
+                    row.Key,
+                    row.MessageType,
+                    row.Status,
+                    row.Attempts,
+                    row.ErrorMessage,
+                    BuildDeadLetterUrl(options, row.Key)))
+                .ToList();
 
-            var antiforgeryError = await ValidateAntiforgeryAsync(context, options).ConfigureAwait(false);
-            if(antiforgeryError is not null) {
-                return antiforgeryError;
-            }
+        return Results.Json(new CqrsAdminSagaTimeline(
+            details is null ? null : Project(details.Summary),
+            canonical,
+            entries.Select(ProjectTimeline).ToList(),
+            deadLetters,
+            terminal,
+            stuck,
+            options.SagaStuckAfter.TotalSeconds));
+    }
 
-            var store = context.RequestServices.GetService<ISagaAdminStore>();
-            if(store is null) {
-                return StoreNotRegistered("saga");
-            }
+    private static async Task<IResult> GetSagaActionsAsync(HttpContext context, string stateType, string sagaId, CqrsAdminOptions options) {
+        if(!options.EnableSagaActions) {
+            return SagaActionsDisabled();
+        }
 
-            var actor = context.User.Identity?.Name;
-            var result = await store.ExecuteActionAsync(
-                string.IsNullOrWhiteSpace(actor) ? DefaultActor : actor,
-                stateType,
-                sagaId,
-                action,
-                context.RequestAborted).ConfigureAwait(false);
+        var store = context.RequestServices.GetService<ISagaAdminStore>();
+        if(store is null) {
+            return StoreNotRegistered("saga");
+        }
 
-            return Results.Json(result);
-        });
+        var catalog = context.RequestServices.GetService<ISagaAdminCatalog>();
+        var canonical = catalog?.ResolveStateType(stateType) ?? stateType;
+        var details = await store.GetAsync(canonical, sagaId, context.RequestAborted).ConfigureAwait(false);
+        if(details is null) {
+            return Results.NotFound();
+        }
 
+        var actions = catalog?.GetActions(canonical) ?? [];
+        var terminal = catalog?.IsTerminal(canonical, details.Summary.Status) ?? false;
+
+        return Results.Json(new CqrsAdminSagaActions(
+            sagaId,
+            canonical,
+            details.Summary.Status,
+            terminal,
+            actions.Select(ProjectAction).ToList()));
+    }
+
+    private static async Task<IResult> RunSagaActionAsync(HttpContext context, string stateType, string sagaId, string action, CqrsAdminOptions options) {
+        if(!options.EnableSagaActions) {
+            return SagaActionsDisabled();
+        }
+
+        var antiforgeryError = await ValidateAntiforgeryAsync(context, options).ConfigureAwait(false);
+        if(antiforgeryError is not null) {
+            return antiforgeryError;
+        }
+
+        var store = context.RequestServices.GetService<ISagaAdminStore>();
+        if(store is null) {
+            return StoreNotRegistered("saga");
+        }
+
+        var actor = context.User.Identity?.Name;
+        var result = await store.ExecuteActionAsync(
+            string.IsNullOrWhiteSpace(actor) ? DefaultActor : actor,
+            stateType,
+            sagaId,
+            action,
+            context.RequestAborted).ConfigureAwait(false);
+
+        return Results.Json(result);
+    }
+
+    private static void MapReplayEndpoint(RouteGroupBuilder group, CqrsAdminOptions options) {
         group.MapPost("/api/dead-letters/replay", async (HttpContext context, string? key = null) => {
             if(string.IsNullOrWhiteSpace(key)) {
                 return Results.Problem(
@@ -408,8 +420,6 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
 
             return Results.Json(result);
         });
-
-        return group;
     }
 
     private static async Task<IResult?> ValidateAntiforgeryAsync(HttpContext context, CqrsAdminOptions options) {
@@ -453,15 +463,19 @@ public static class CqrsAdminEndpointRouteBuilderExtensions {
         !string.IsNullOrWhiteSpace(options.AuthorizationPolicy) || options.RequiredRoles is { Length: > 0 };
 
     private static IResult ServePage(HttpContext context, CqrsAdminOptions options) {
+        // The page has one inline style and one inline script. A per-response nonce keeps the CSP
+        // restrictive without 'unsafe-inline'; every inline handler is delegated from the script.
+        var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         context.Response.Headers.ContentSecurityPolicy =
-            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'";
+            $"default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'";
 
         var token = options.RequireAntiforgeryToken
             ? context.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(context).RequestToken
             : null;
         var html = CqrsAdminPage.Html
             .Replace("__CQRS_REQUIRE_ANTIFORGERY__", options.RequireAntiforgeryToken ? "true" : "false", StringComparison.Ordinal)
-            .Replace("__CQRS_ANTIFORGERY_TOKEN__", token ?? string.Empty, StringComparison.Ordinal);
+            .Replace("__CQRS_ANTIFORGERY_TOKEN__", token ?? string.Empty, StringComparison.Ordinal)
+            .Replace("__CQRS_NONCE__", nonce, StringComparison.Ordinal);
 
         return Results.Content(html, "text/html; charset=utf-8");
     }
@@ -745,7 +759,7 @@ internal static class CqrsAdminPage {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="cqrs-antiforgery" content="__CQRS_ANTIFORGERY_TOKEN__" />
           <title>Jeninnet CQRS Admin</title>
-          <style>
+          <style nonce="__CQRS_NONCE__">
             body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
             h1 { margin-bottom: .25rem; }
             .muted { color: #666; }
@@ -775,7 +789,7 @@ internal static class CqrsAdminPage {
             <input id="correlation" placeholder="correlation" />
             <input id="limit" value="50" size="4" />
             <input id="stuck" type="checkbox" /><label for="stuck">Stuck only</label>
-            <button onclick="refresh()">Refresh</button>
+            <button type="button" data-cqrs-action="refresh">Refresh</button>
           </div>
           <section><h2>Store status</h2><table><thead><tr><th>Store</th><th>Registered</th><th>Rows (filtered)</th></tr></thead><tbody id="stores"></tbody></table></section>
           <section><h2>Outbox</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Timestamp</th></tr></thead><tbody id="outbox"></tbody></table></section>
@@ -786,12 +800,12 @@ internal static class CqrsAdminPage {
           <section><h2>Jobs</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Attempts</th><th>Error</th></tr></thead><tbody id="jobs"></tbody></table></section>
           <section><h2>Sagas</h2><table><thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Tenant</th><th>Timestamp</th><th>Timeline</th><th>Actions</th></tr></thead><tbody id="sagas"></tbody></table></section>
           <section id="actionsPanel" hidden>
-            <h2>Actions: <span id="actionsTitle"></span> <button type="button" onclick="document.getElementById('actionsPanel').hidden = true">Close</button></h2>
+            <h2>Actions: <span id="actionsTitle"></span> <button type="button" data-cqrs-close="actionsPanel">Close</button></h2>
             <p class="muted" id="actionsMeta"></p>
             <div id="actions"></div>
           </section>
           <section id="timelinePanel" hidden>
-            <h2>Timeline: <span id="timelineTitle"></span> <button type="button" onclick="document.getElementById('timelinePanel').hidden = true">Close</button></h2>
+            <h2>Timeline: <span id="timelineTitle"></span> <button type="button" data-cqrs-close="timelinePanel">Close</button></h2>
             <p class="muted" id="timelineMeta"></p>
             <table>
               <thead><tr><th>Time</th><th>Kind</th><th>Message</th><th>From</th><th>To</th><th>Version</th><th>Detail</th></tr></thead>
@@ -800,7 +814,7 @@ internal static class CqrsAdminPage {
             <h3>Linked dead letters</h3>
             <ul id="timelineDeadLetters"></ul>
           </section>
-          <script>
+          <script nonce="__CQRS_NONCE__">
             function esc(value) {
               return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             }
@@ -818,7 +832,7 @@ internal static class CqrsAdminPage {
             }
             function sagaRow(item) {
               const actions = sagaActionsEnabled
-                ? '<td><button type="button" onclick="showActions(this)" data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Actions</button></td>'
+                ? '<td><button type="button" data-cqrs-show-actions data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Actions</button></td>'
                 : '<td></td>';
               return '<tr>' +
                 '<td>' + esc(item.key) + '</td>' +
@@ -826,7 +840,7 @@ internal static class CqrsAdminPage {
                 '<td>' + esc(item.status) + '</td>' +
                 '<td>' + esc(item.tenantId) + '</td>' +
                 '<td>' + esc(item.timestampUtc) + '</td>' +
-                '<td><button type="button" onclick="showTimeline(this)" data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Timeline</button></td>' +
+                '<td><button type="button" data-cqrs-show-timeline data-type="' + esc(item.messageType) + '" data-id="' + esc(item.key) + '">Timeline</button></td>' +
                 actions +
                 '</tr>';
             }
@@ -849,7 +863,7 @@ internal static class CqrsAdminPage {
               const data = await response.json();
               meta.textContent = 'state ' + esc(data.state) + (data.isTerminal ? ' · terminal' : '');
               list.innerHTML = data.actions.length
-                ? data.actions.map(a => '<button type="button" onclick="runAction(this)" data-type="' + esc(data.stateType) + '" data-id="' + esc(data.sagaId) + '" data-action="' + esc(a.name) + '">' + esc(a.name) + ' · ' + esc(a.kind) + (a.targetState ? ' → ' + esc(a.targetState) : '') + '</button>').join('')
+                ? data.actions.map(a => '<button type="button" data-cqrs-run-action data-type="' + esc(data.stateType) + '" data-id="' + esc(data.sagaId) + '" data-action="' + esc(a.name) + '">' + esc(a.name) + ' · ' + esc(a.kind) + (a.targetState ? ' → ' + esc(a.targetState) : '') + '</button>').join('')
                 : '<span class="muted">No actions are declared for this saga.</span>';
             }
             async function runAction(button) {
@@ -934,6 +948,16 @@ internal static class CqrsAdminPage {
             function base() {
               return location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
             }
+            document.addEventListener('click', event => {
+              const element = event.target;
+              const button = element instanceof Element ? element.closest('button') : null;
+              if (!button) return;
+              if (button.dataset.cqrsAction === 'refresh') { refresh(); return; }
+              if (button.dataset.cqrsClose) { document.getElementById(button.dataset.cqrsClose).hidden = true; return; }
+              if ('cqrsShowActions' in button.dataset) { showActions(button); return; }
+              if ('cqrsShowTimeline' in button.dataset) { showTimeline(button); return; }
+              if ('cqrsRunAction' in button.dataset) { runAction(button); }
+            });
             refresh();
             setInterval(refresh, 5000);
           </script>

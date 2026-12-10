@@ -17,17 +17,19 @@ public sealed record CqrsMetricInfo(
 
 /// <summary>Semantic conventions, metric catalogue, and cardinality rules.</summary>
 public static class CqrsObservability {
+    private const string ObservableGauge = "observable gauge";
+    private const string StoreLabel = "store";
     /// <summary>Gets the documented metrics.</summary>
     public static IReadOnlyList<CqrsMetricInfo> Metrics { get; } = [
         new(CqrsDiagnosticNames.DISPATCH_DURATION, "histogram", "ms", "request type + outcome", "Wall-clock time per dispatched request."),
         new(CqrsDiagnosticNames.DISPATCH_ERRORS, "counter", "1", "request type + outcome + exception type", "Requests whose handler threw."),
-        new(CqrsDiagnosticNames.DEFERRED_PENDING, "observable gauge", "rows", "store", "Deferred messages waiting to run."),
-        new(CqrsDiagnosticNames.DEFERRED_OLDEST_DUE_SECONDS, "observable gauge", "s", "store", "Age of the oldest due deferred message."),
-        new(CqrsDiagnosticNames.OUTBOX_PENDING, "observable gauge", "rows", "store", "Outbox rows waiting to publish."),
+        new(CqrsDiagnosticNames.DEFERRED_PENDING, ObservableGauge, "rows", StoreLabel, "Deferred messages waiting to run."),
+        new(CqrsDiagnosticNames.DEFERRED_OLDEST_DUE_SECONDS, ObservableGauge, "s", StoreLabel, "Age of the oldest due deferred message."),
+        new(CqrsDiagnosticNames.OUTBOX_PENDING, ObservableGauge, "rows", StoreLabel, "Outbox rows waiting to publish."),
         new(CqrsDiagnosticNames.OUTBOX_PUBLISHED, "counter", "1", "transport", "Outbox rows published."),
         new(CqrsDiagnosticNames.OUTBOX_FAILED, "counter", "1", "transport", "Outbox publish failures."),
-        new(CqrsDiagnosticNames.OUTBOX_LAG_SECONDS, "observable gauge", "s", "transport", "Age of the oldest pending outbox row."),
-        new(CqrsDiagnosticNames.DEADLETTER_COUNT, "observable gauge", "rows", "store", "Dead letters waiting for inspection."),
+        new(CqrsDiagnosticNames.OUTBOX_LAG_SECONDS, ObservableGauge, "s", "transport", "Age of the oldest pending outbox row."),
+        new(CqrsDiagnosticNames.DEADLETTER_COUNT, ObservableGauge, "rows", StoreLabel, "Dead letters waiting for inspection."),
     ];
 
     /// <summary>Gets the tags that are safe as metric labels.</summary>

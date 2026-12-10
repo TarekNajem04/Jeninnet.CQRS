@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -102,27 +102,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
 
             producer = new ProducerBuilder<string, byte[]>(CreateProducerConfig()).Build();
-
-            if(_handlers.Length > 0 && topics.Count > 0) {
-                var batchOptions = ValidateBatchHandlerOptions();
-
-                for(var index = 0; index < _handlers.Length; index++) {
-                    var consumer = new ConsumerBuilder<string, byte[]>(CreateConsumerConfig(index)).Build();
-                    consumer.Subscribe(topics);
-                    consumers.Add(consumer);
-
-                    var handler = _handlers[index];
-                    var handlerIndex = index;
-
-                    if(handler is IMessageBatchTransportHandler batchHandler) {
-                        loops.Add(Task.Run(
-                            () => ConsumeBatchLoopAsync(consumer, handlerIndex, batchHandler, batchOptions[handlerIndex]!, lifetime.Token),
-                            CancellationToken.None));
-                    } else {
-                        loops.Add(Task.Run(() => ConsumeLoopAsync(consumer, handlerIndex, handler, lifetime.Token), CancellationToken.None));
-                    }
-                }
-            }
+            StartConsumers(topics, consumers, loops, lifetime.Token);
 
             lock(_sync) {
                 if(_stopping) {
@@ -135,18 +115,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
         }
         catch {
-            producer?.Dispose();
-
-            foreach(var consumer in consumers) {
-                try {
-                    consumer.Close();
-                }
-                catch {
-                    // Best effort on a failed start.
-                }
-
-                consumer.Dispose();
-            }
+            CleanupFailedStart(producer, consumers);
 
             lock(_sync) {
                 _started = false;
@@ -156,6 +125,50 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
 
             throw;
+        }
+    }
+
+    private void StartConsumers(
+        List<string> topics,
+        List<IConsumer<string, byte[]>> consumers,
+        List<Task> loops,
+        CancellationToken cancellationToken) {
+        if(_handlers.Length == 0 || topics.Count == 0) {
+            return;
+        }
+
+        var batchOptions = ValidateBatchHandlerOptions();
+
+        for(var index = 0; index < _handlers.Length; index++) {
+            var consumer = new ConsumerBuilder<string, byte[]>(CreateConsumerConfig(index)).Build();
+            consumer.Subscribe(topics);
+            consumers.Add(consumer);
+
+            var handler = _handlers[index];
+            var handlerIndex = index;
+
+            if(handler is IMessageBatchTransportHandler batchHandler) {
+                loops.Add(Task.Run(
+                    () => ConsumeBatchLoopAsync(consumer, handlerIndex, batchHandler, batchOptions[handlerIndex]!, cancellationToken),
+                    CancellationToken.None));
+            } else {
+                loops.Add(Task.Run(() => ConsumeLoopAsync(consumer, handlerIndex, handler, cancellationToken), CancellationToken.None));
+            }
+        }
+    }
+
+    private static void CleanupFailedStart(IProducer<string, byte[]>? producer, List<IConsumer<string, byte[]>> consumers) {
+        producer?.Dispose();
+
+        foreach(var consumer in consumers) {
+            try {
+                consumer.Close();
+            }
+            catch {
+                // Best effort on a failed start.
+            }
+
+            consumer.Dispose();
         }
     }
 
@@ -362,6 +375,97 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         }
     }
 
+    private static async Task<(List<BatchRecord> Records, bool ConsumeFailed)?> CollectBatchAsync(
+        IConsumer<string, byte[]> consumer,
+        ConsumeResult<string, byte[]> first,
+        int handlerIndex,
+        BatchReceiveOptions options,
+        CancellationToken cancellationToken) {
+        var records = new List<BatchRecord>(options.MaxBatchSize) {
+            CreateBatchRecord(first, handlerIndex),
+        };
+        var deadline = DateTimeOffset.UtcNow + options.BatchTimeout;
+        var consumeFailed = false;
+
+        while(records.Count < options.MaxBatchSize && !cancellationToken.IsCancellationRequested) {
+            var remaining = deadline - DateTimeOffset.UtcNow;
+
+            if(remaining <= TimeSpan.Zero) {
+                break;
+            }
+
+            ConsumeResult<string, byte[]>? next;
+
+            try {
+                next = consumer.Consume(remaining);
+            }
+            catch(OperationCanceledException) {
+                return null;
+            }
+            catch(ConsumeException) {
+                consumeFailed = true;
+
+                break;
+            }
+            catch(KafkaException) {
+                consumeFailed = true;
+
+                break;
+            }
+
+            if(next is null) {
+                break;
+            }
+
+            if(next.IsPartitionEOF) {
+                continue;
+            }
+
+            records.Add(CreateBatchRecord(next, handlerIndex));
+        }
+
+        return (records, consumeFailed);
+    }
+
+    private async Task<bool> HandleOutcomeAsync(
+        BatchApplyOutcome outcome,
+        List<BatchRecord> records,
+        bool consumeFailed,
+        Dictionary<TopicPartitionOffset, int> batchAttempts,
+        IConsumer<string, byte[]> consumer,
+        CancellationToken cancellationToken) {
+        if(outcome is BatchApplyOutcome.Stop) {
+            return true;
+        }
+
+        if(outcome is BatchApplyOutcome.Retry) {
+            var key = records[0].Result.TopicPartitionOffset;
+            var attempt = batchAttempts.TryGetValue(key, out var previous) ? previous + 1 : 1;
+
+            // Bound batch poison: after the cap, dead-letter the failed records and commit past
+            // them so one bad batch cannot block the partition forever.
+            if(attempt >= _options.MaxHandlerAttempts) {
+                batchAttempts.Remove(key);
+
+                if(await TryDeadLetterBatchAsync(records, cancellationToken).ConfigureAwait(false)) {
+                    await CommitBatchOffsetsAsync(consumer, records, cancellationToken).ConfigureAwait(false);
+
+                    return false;
+                }
+            } else {
+                batchAttempts[key] = attempt;
+            }
+
+            // The collected records are already owned by this consumer; deliver them and pace the
+            // next poll instead of hot-looping on a poison batch.
+            await DelayAsync(cancellationToken).ConfigureAwait(false);
+        } else if(consumeFailed) {
+            await DelayAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
     private async Task ConsumeBatchLoopAsync(
         IConsumer<string, byte[]> consumer,
         int handlerIndex,
@@ -395,78 +499,14 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
                     continue;
                 }
 
-                var records = new List<BatchRecord>(options.MaxBatchSize) {
-                    CreateBatchRecord(first, handlerIndex),
-                };
-                var deadline = DateTimeOffset.UtcNow + options.BatchTimeout;
-                var consumeFailed = false;
-
-                while(records.Count < options.MaxBatchSize && !cancellationToken.IsCancellationRequested) {
-                    var remaining = deadline - DateTimeOffset.UtcNow;
-
-                    if(remaining <= TimeSpan.Zero) {
-                        break;
-                    }
-
-                    ConsumeResult<string, byte[]>? next;
-
-                    try {
-                        next = consumer.Consume(remaining);
-                    }
-                    catch(OperationCanceledException) {
-                        return;
-                    }
-                    catch(ConsumeException) {
-                        consumeFailed = true;
-
-                        break;
-                    }
-                    catch(KafkaException) {
-                        consumeFailed = true;
-
-                        break;
-                    }
-
-                    if(next is null) {
-                        break;
-                    }
-
-                    if(next.IsPartitionEOF) {
-                        continue;
-                    }
-
-                    records.Add(CreateBatchRecord(next, handlerIndex));
-                }
-
-                var outcome = await ApplyBatchAsync(consumer, handler, records, cancellationToken).ConfigureAwait(false);
-
-                if(outcome is BatchApplyOutcome.Stop) {
+                var collected = await CollectBatchAsync(consumer, first, handlerIndex, options, cancellationToken).ConfigureAwait(false);
+                if(collected is not { } batch) {
                     return;
                 }
 
-                if(outcome is BatchApplyOutcome.Retry) {
-                    var key = records[0].Result.TopicPartitionOffset;
-                    var attempt = batchAttempts.TryGetValue(key, out var previous) ? previous + 1 : 1;
-
-                    // Bound batch poison: after the cap, dead-letter the failed records and commit
-                    // past them so one bad batch cannot block the partition forever.
-                    if(attempt >= _options.MaxHandlerAttempts) {
-                        batchAttempts.Remove(key);
-
-                        if(await TryDeadLetterBatchAsync(records, cancellationToken).ConfigureAwait(false)) {
-                            await CommitBatchOffsetsAsync(consumer, records, cancellationToken).ConfigureAwait(false);
-
-                            continue;
-                        }
-                    } else {
-                        batchAttempts[key] = attempt;
-                    }
-
-                    // The collected records are already owned by this consumer; deliver them and
-                    // pace the next poll instead of hot-looping on a poison batch.
-                    await DelayAsync(cancellationToken).ConfigureAwait(false);
-                } else if(consumeFailed) {
-                    await DelayAsync(cancellationToken).ConfigureAwait(false);
+                var outcome = await ApplyBatchAsync(consumer, handler, batch.Records, cancellationToken).ConfigureAwait(false);
+                if(await HandleOutcomeAsync(outcome, batch.Records, batch.ConsumeFailed, batchAttempts, consumer, cancellationToken).ConfigureAwait(false)) {
+                    return;
                 }
             }
         }
@@ -485,58 +525,59 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         IMessageBatchTransportHandler handler,
         List<BatchRecord> records,
         CancellationToken cancellationToken) {
-        var handled = new List<BatchRecord>(records.Count);
+        var handled = records.Where(static record => record.Handled).ToList();
 
-        foreach(var record in records) {
-            if(record.Handled) {
-                handled.Add(record);
-            }
+        if(handled.Count == 0) {
+            return await CommitBatchProgressAsync(consumer, records, cancellationToken).ConfigureAwait(false)
+                ? BatchApplyOutcome.Continue
+                : BatchApplyOutcome.Stop;
         }
 
-        if(handled.Count > 0) {
-            TransportBatchResult result;
-
-            try {
-                var envelopes = new TransportEnvelope[handled.Count];
-
-                for(var index = 0; index < handled.Count; index++) {
-                    envelopes[index] = handled[index].Envelope;
-                }
-
-                result = await handler
-                    .HandleBatchAsync(new TransportBatch(envelopes), cancellationToken)
-                    .ConfigureAwait(false)
-                    ?? throw new InvalidOperationException(
-                        $"Kafka batch consumer '{handler.GetType().Name}' returned a null result.");
-
-                if(result.Items.Count != handled.Count) {
-                    throw new InvalidOperationException(
-                        $"Kafka batch consumer '{handler.GetType().Name}' returned {result.Items.Count} results for {handled.Count} envelopes.");
-                }
-            }
-            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
-                return BatchApplyOutcome.Stop;
-            }
-            catch {
-                // A whole-batch failure has no per-item outcome: rewind every touched partition
-                // so no accepted offset is acknowledged without its handler decision.
-                return RewindBatch(consumer, records) ? BatchApplyOutcome.Retry : BatchApplyOutcome.Stop;
-            }
-
-            for(var index = 0; index < handled.Count; index++) {
-                handled[index].Succeeded = result.Items[index].Succeeded;
-            }
-
-            if(!await CommitBatchProgressAsync(consumer, records, cancellationToken).ConfigureAwait(false)) {
-                return BatchApplyOutcome.Stop;
-            }
-
-            return result.FirstFailedIndex is null ? BatchApplyOutcome.Continue : BatchApplyOutcome.Retry;
+        var (result, terminal) = await InvokeBatchAsync(consumer, handler, handled, records, cancellationToken).ConfigureAwait(false);
+        if(terminal is { } outcome) {
+            return outcome;
         }
 
-        return await CommitBatchProgressAsync(consumer, records, cancellationToken).ConfigureAwait(false)
-            ? BatchApplyOutcome.Continue
-            : BatchApplyOutcome.Stop;
+        for(var index = 0; index < handled.Count; index++) {
+            handled[index].Succeeded = result!.Items[index].Succeeded;
+        }
+
+        if(!await CommitBatchProgressAsync(consumer, records, cancellationToken).ConfigureAwait(false)) {
+            return BatchApplyOutcome.Stop;
+        }
+
+        return result!.FirstFailedIndex is null ? BatchApplyOutcome.Continue : BatchApplyOutcome.Retry;
+    }
+
+    private static async Task<(TransportBatchResult? Result, BatchApplyOutcome? Terminal)> InvokeBatchAsync(
+        IConsumer<string, byte[]> consumer,
+        IMessageBatchTransportHandler handler,
+        List<BatchRecord> handled,
+        List<BatchRecord> records,
+        CancellationToken cancellationToken) {
+        try {
+            var envelopes = handled.Select(static record => record.Envelope).ToArray();
+            var result = await handler
+                .HandleBatchAsync(new TransportBatch(envelopes), cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException(
+                    $"Kafka batch consumer '{handler.GetType().Name}' returned a null result.");
+
+            if(result.Items.Count != handled.Count) {
+                throw new InvalidOperationException(
+                    $"Kafka batch consumer '{handler.GetType().Name}' returned {result.Items.Count} results for {handled.Count} envelopes.");
+            }
+
+            return (result, null);
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            return (null, BatchApplyOutcome.Stop);
+        }
+        catch {
+            // A whole-batch failure has no per-item outcome: rewind every touched partition so no
+            // accepted offset is acknowledged without its handler decision.
+            return (null, RewindBatch(consumer, records) ? BatchApplyOutcome.Retry : BatchApplyOutcome.Stop);
+        }
     }
 
     private static async Task<bool> CommitBatchProgressAsync(
@@ -544,32 +585,43 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
         List<BatchRecord> records,
         CancellationToken cancellationToken) {
         foreach(var partition in records.GroupBy(static record => record.Result.TopicPartition)) {
-            BatchRecord? lastSuccess = null;
-            BatchRecord? firstFailure = null;
-
-            foreach(var record in partition) {
-                if(record.Succeeded) {
-                    if(firstFailure is null) {
-                        lastSuccess = record;
-                    }
-                } else {
-                    firstFailure ??= record;
-                }
+            if(!await CommitPartitionAsync(consumer, partition, cancellationToken).ConfigureAwait(false)) {
+                return false;
             }
+        }
 
-            // Kafka commits a cumulative offset, so only the contiguous successful prefix can be
-            // acknowledged. A failed item and everything after it in that partition replay.
-            if(lastSuccess is not null) {
-                await CommitAsync(consumer, lastSuccess.Result, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    private static async Task<bool> CommitPartitionAsync(
+        IConsumer<string, byte[]> consumer,
+        IEnumerable<BatchRecord> partition,
+        CancellationToken cancellationToken) {
+        BatchRecord? lastSuccess = null;
+        BatchRecord? firstFailure = null;
+
+        foreach(var record in partition) {
+            if(record.Succeeded) {
+                if(firstFailure is null) {
+                    lastSuccess = record;
+                }
+            } else {
+                firstFailure ??= record;
             }
+        }
 
-            if(firstFailure is not null) {
-                try {
-                    consumer.Seek(firstFailure.Result.TopicPartitionOffset);
-                }
-                catch(KafkaException) {
-                    return false;
-                }
+        // Kafka commits a cumulative offset, so only the contiguous successful prefix can be
+        // acknowledged. A failed item and everything after it in that partition replay.
+        if(lastSuccess is not null) {
+            await CommitAsync(consumer, lastSuccess.Result, cancellationToken).ConfigureAwait(false);
+        }
+
+        if(firstFailure is not null) {
+            try {
+                consumer.Seek(firstFailure.Result.TopicPartitionOffset);
+            }
+            catch(KafkaException) {
+                return false;
             }
         }
 
@@ -685,6 +737,8 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
             await admin.CreateTopicsAsync(specifications).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch(CreateTopicsException exception) when(!exception.Results.Any(static result => result.Error.Code is not ErrorCode.TopicAlreadyExists)) {
+            // Every topic already exists; keep the exception for the filter's intent.
+            _ = exception;
         }
     }
 

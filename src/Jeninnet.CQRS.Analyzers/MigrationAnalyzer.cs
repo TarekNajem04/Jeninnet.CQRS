@@ -22,6 +22,8 @@ public sealed class MigrationAnalyzer : DiagnosticAnalyzer {
     private const string NSERVICEBUS_NAMESPACE = "NServiceBus";
     private const string REBUS_NAMESPACE = "Rebus";
     private const string CAP_NAMESPACE = "DotNetCore.CAP";
+    private const string MEDIATR_REQUEST_HANDLER = "IRequestHandler";
+    private const string MEDIATR_REQUEST = "IRequest";
 
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
@@ -354,15 +356,15 @@ public sealed class MigrationAnalyzer : DiagnosticAnalyzer {
         }
 
         return (contract.Name, contract.Arity) switch {
-            ("IRequestHandler", 2) => new MediatRMapping(
+            (MEDIATR_REQUEST_HANDLER, 2) => new MediatRMapping(
                 "RequestHandler",
-                "IRequestHandler",
+                MEDIATR_REQUEST_HANDLER,
                 "ICommandHandler<TRequest,TResponse> or IQueryHandler<TRequest,TResponse>",
                 arity: 2,
                 priority: 0),
-            ("IRequestHandler", 1) => new MediatRMapping(
+            (MEDIATR_REQUEST_HANDLER, 1) => new MediatRMapping(
                 "RequestHandler",
-                "IRequestHandler",
+                MEDIATR_REQUEST_HANDLER,
                 "ICommandHandler<TRequest>",
                 arity: 1,
                 priority: 0),
@@ -384,15 +386,15 @@ public sealed class MigrationAnalyzer : DiagnosticAnalyzer {
                 "IStreamQueryHandler<TQuery,TItem>",
                 arity: 2,
                 priority: 3),
-            ("IRequest", 1) => new MediatRMapping(
+            (MEDIATR_REQUEST, 1) => new MediatRMapping(
                 "Request",
-                "IRequest",
+                MEDIATR_REQUEST,
                 "ICommand<TResponse> or IQuery<TResponse>",
                 arity: 1,
                 priority: 4),
-            ("IRequest", 0) => new MediatRMapping(
+            (MEDIATR_REQUEST, 0) => new MediatRMapping(
                 "Request",
-                "IRequest",
+                MEDIATR_REQUEST,
                 "ICommand",
                 arity: 0,
                 priority: 4),
@@ -458,30 +460,16 @@ public sealed class MigrationAnalyzer : DiagnosticAnalyzer {
             return ContainsPeerType(array.ElementType, expected);
         }
 
-        if(type is INamedTypeSymbol named) {
-            foreach(var argument in named.TypeArguments) {
-                if(ContainsPeerType(argument, expected)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return type is INamedTypeSymbol named &&
+               named.TypeArguments.Any(argument => ContainsPeerType(argument, expected));
     }
 
-    private static bool HasAttribute(ISymbol symbol, string expectedNamespace, string attributeName) {
-        foreach(var attribute in symbol.GetAttributes()) {
-            var attributeClass = attribute.AttributeClass;
-
-            if(attributeClass is not null &&
-               string.Equals(attributeClass.Name, attributeName, StringComparison.Ordinal) &&
-               IsInNamespace(attributeClass.ContainingNamespace, expectedNamespace)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool HasAttribute(ISymbol symbol, string expectedNamespace, string attributeName) =>
+        symbol.GetAttributes()
+            .Select(static attribute => attribute.AttributeClass)
+            .Any(attributeClass => attributeClass is not null &&
+                string.Equals(attributeClass.Name, attributeName, StringComparison.Ordinal) &&
+                IsInNamespace(attributeClass.ContainingNamespace, expectedNamespace));
 
     private static bool IsInNamespace(INamespaceSymbol? namespaceSymbol, string expected) {
         var name = namespaceSymbol?.ToDisplayString();

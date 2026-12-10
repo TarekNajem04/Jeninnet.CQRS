@@ -60,8 +60,16 @@ public static class DiagnosticDescriptors {
 
     private const string CATEGORY = "Usage";
     private const string MIGRATION_CATEGORY = "Migration";
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Minor Code Smell",
+        "S1075:URIs should not be hardcoded",
+        Justification = "The analyzer help link is a published documentation URL, not a configurable endpoint.")]
     private const string MIGRATION_GUIDE_URL =
         "https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-mediatr-masstransit.html";
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Minor Code Smell",
+        "S1075:URIs should not be hardcoded",
+        Justification = "The analyzer help link is a published documentation URL, not a configurable endpoint.")]
     private const string SECOND_TIER_GUIDE_URL =
         "https://tareknajem04.github.io/Jeninnet.CQRS/guides/migration-nservicebus-rebus-cap.html";
     private const string NSERVICEBUS_HANDLER_GUIDE_URL = SECOND_TIER_GUIDE_URL + "#handlers";

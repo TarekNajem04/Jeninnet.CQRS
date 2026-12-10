@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -11,6 +11,18 @@ namespace Jeninnet.CQRS.Diagnostics.Schema;
 /// build-time CLI; the runtime pipeline never calls this generator.
 /// </summary>
 public static class MessageSchemaGenerator {
+    private const string StringSchemaType = "string";
+    private const string ObjectSchemaType = "object";
+    private const string IntegerSchemaType = "integer";
+    private const string NumberSchemaType = "number";
+    private const string BooleanSchemaType = "boolean";
+    private const string Int32Format = "int32";
+    private const string Int64Format = "int64";
+    private const string FloatFormat = "float";
+    private const string DoubleFormat = "double";
+    private const string DecimalFormat = "decimal";
+    private static readonly Dictionary<Type, (string JsonType, string? Format)> _simpleShapes = CreateSimpleShapes();
+
     /// <summary>
     /// Generates a manifest from the message types in an assembly, or from an explicit set.
     /// Message and property ordering is stable, so repeated runs produce byte-identical output.
@@ -167,84 +179,18 @@ public static class MessageSchemaGenerator {
                 .Cast<object>()
                 .Select(static value => Convert.ToInt64(value, CultureInfo.InvariantCulture))
                 .ToArray();
-
             Array.Sort(numbers);
+            var values = numbers.Select(static value => value.ToString(CultureInfo.InvariantCulture)).ToArray();
 
-            var values = new string[numbers.Length];
-            for(var index = 0; index < numbers.Length; index++) {
-                values[index] = numbers[index].ToString(CultureInfo.InvariantCulture);
-            }
-
-            return ("integer", null, null, null, values);
+            return (IntegerSchemaType, null, null, null, values);
         }
 
-        if(underlying == typeof(string)) {
-            return ("string", null, null, null, null);
+        if(typeof(JsonNode).IsAssignableFrom(underlying)) {
+            return (ObjectSchemaType, null, null, null, null);
         }
 
-        if(underlying == typeof(char)) {
-            return ("string", null, null, null, null);
-        }
-
-        if(underlying == typeof(Guid)) {
-            return ("string", "uuid", null, null, null);
-        }
-
-        if(underlying == typeof(DateTime) || underlying == typeof(DateTimeOffset)) {
-            return ("string", "date-time", null, null, null);
-        }
-
-        if(underlying == typeof(TimeSpan)) {
-            return ("string", "duration", null, null, null);
-        }
-
-        if(underlying == typeof(Uri)) {
-            return ("string", "uri", null, null, null);
-        }
-
-        if(underlying == typeof(byte[])) {
-            return ("string", "byte", null, null, null);
-        }
-
-#if NET6_0_OR_GREATER
-        if(underlying == typeof(DateOnly)) {
-            return ("string", "date", null, null, null);
-        }
-
-        if(underlying == typeof(TimeOnly)) {
-            return ("string", "time", null, null, null);
-        }
-#endif
-
-        if(underlying == typeof(bool)) {
-            return ("boolean", null, null, null, null);
-        }
-
-        if(underlying == typeof(byte) || underlying == typeof(sbyte) ||
-           underlying == typeof(short) || underlying == typeof(ushort) ||
-           underlying == typeof(int) || underlying == typeof(uint)) {
-            return ("integer", "int32", null, null, null);
-        }
-
-        if(underlying == typeof(long) || underlying == typeof(ulong)) {
-            return ("integer", "int64", null, null, null);
-        }
-
-        if(underlying == typeof(float)) {
-            return ("number", "float", null, null, null);
-        }
-
-        if(underlying == typeof(double)) {
-            return ("number", "double", null, null, null);
-        }
-
-        if(underlying == typeof(decimal)) {
-            return ("number", "decimal", null, null, null);
-        }
-
-        if(underlying == typeof(object) || underlying == typeof(JsonElement) || underlying == typeof(JsonDocument) ||
-           typeof(JsonNode).IsAssignableFrom(underlying)) {
-            return ("object", null, null, null, null);
+        if(_simpleShapes.TryGetValue(underlying, out var shape)) {
+            return (shape.JsonType, shape.Format, null, null, null);
         }
 
         if(TryGetDictionaryValueType(underlying, out var valueType)) {
@@ -260,6 +206,41 @@ public static class MessageSchemaGenerator {
         }
 
         return ("object", null, null, null, null);
+    }
+
+    private static Dictionary<Type, (string JsonType, string? Format)> CreateSimpleShapes() {
+        var shapes = new Dictionary<Type, (string JsonType, string? Format)> {
+            [typeof(string)] = (StringSchemaType, null),
+            [typeof(char)] = (StringSchemaType, null),
+            [typeof(Guid)] = (StringSchemaType, "uuid"),
+            [typeof(DateTime)] = (StringSchemaType, "date-time"),
+            [typeof(DateTimeOffset)] = (StringSchemaType, "date-time"),
+            [typeof(TimeSpan)] = (StringSchemaType, "duration"),
+            [typeof(Uri)] = (StringSchemaType, "uri"),
+            [typeof(byte[])] = (StringSchemaType, "byte"),
+            [typeof(bool)] = (BooleanSchemaType, null),
+            [typeof(byte)] = (IntegerSchemaType, Int32Format),
+            [typeof(sbyte)] = (IntegerSchemaType, Int32Format),
+            [typeof(short)] = (IntegerSchemaType, Int32Format),
+            [typeof(ushort)] = (IntegerSchemaType, Int32Format),
+            [typeof(int)] = (IntegerSchemaType, Int32Format),
+            [typeof(uint)] = (IntegerSchemaType, Int32Format),
+            [typeof(long)] = (IntegerSchemaType, Int64Format),
+            [typeof(ulong)] = (IntegerSchemaType, Int64Format),
+            [typeof(float)] = (NumberSchemaType, FloatFormat),
+            [typeof(double)] = (NumberSchemaType, DoubleFormat),
+            [typeof(decimal)] = (NumberSchemaType, DecimalFormat),
+            [typeof(object)] = (ObjectSchemaType, null),
+            [typeof(JsonElement)] = (ObjectSchemaType, null),
+            [typeof(JsonDocument)] = (ObjectSchemaType, null),
+        };
+
+#if NET6_0_OR_GREATER
+        shapes[typeof(DateOnly)] = (StringSchemaType, "date");
+        shapes[typeof(TimeOnly)] = (StringSchemaType, "time");
+#endif
+
+        return shapes;
     }
 
     private static bool TryGetDictionaryValueType(Type type, out Type valueType) {

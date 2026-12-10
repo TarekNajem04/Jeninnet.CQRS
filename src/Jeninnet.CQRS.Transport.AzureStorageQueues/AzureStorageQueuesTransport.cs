@@ -56,7 +56,7 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
             serializer ?? throw new ArgumentNullException(nameof(serializer)),
             namingConvention.Describe);
 
-        var prefix = StringCompat.IsNullOrWhiteSpace(_options.QueuePrefix) ? namingConvention.Prefix : _options.QueuePrefix!;
+        var prefix = StringCompat.IsNullOrWhiteSpace(_options.QueuePrefix) ? namingConvention.Prefix : _options.QueuePrefix;
         var count = Math.Max(_handlers.Length, 1);
         _clients = new QueueClient[count];
 
@@ -136,7 +136,13 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
             _loops = [];
         }
 
+#if NET8_0_OR_GREATER
+        if(lifetime is not null) {
+            await lifetime.CancelAsync().ConfigureAwait(false);
+        }
+#else
         lifetime?.Cancel();
+#endif
 
         try {
             if(loops.Length > 0) {

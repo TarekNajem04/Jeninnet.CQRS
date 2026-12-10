@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -22,11 +22,11 @@ namespace Jeninnet.CQRS.Outbox;
 /// <typeparam name="TTransport">The registered transport implementation used as the metric tag.</typeparam>
 public sealed class OutboxRelayWorker<TTransport> : BackgroundService
     where TTransport : class, IMessageTransport {
-    private static readonly Action<ILogger, Exception?> _loopFailed =
+    private readonly Action<ILogger, Exception?> _loopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "OutboxRelayLoopFailed"), "Outbox relay poll failed; the next tick retries.");
-    private static readonly Action<ILogger, Exception?> _releaseFailed =
+    private readonly Action<ILogger, Exception?> _releaseFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(2, "OutboxRelayReleaseFailed"), "Outbox lease release failed; the lease expires on its own.");
-    private static readonly Action<ILogger, Exception?> _completionFailed =
+    private readonly Action<ILogger, Exception?> _completionFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(3, "OutboxRelayCompletionFailed"), "The outbox row was delivered but its lease completion failed; the broker may redeliver it (at-least-once).");
 
     private readonly IOutboxStore _store;
@@ -251,37 +251,6 @@ public sealed class OutboxRelayWorker<TTransport> : BackgroundService
         return TimeSpan.FromSeconds(Math.Min(seconds, _options.MaxRetryDelay.TotalSeconds));
     }
 
-    private static OutboxRelayOptions Validate(OutboxRelayOptions options) {
-        Guard.NotNull(options);
-
-        if(options.BatchSize < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.BatchSize, "BatchSize must be at least 1.");
-        }
-
-        if(options.PollInterval <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.PollInterval, "PollInterval must be greater than zero.");
-        }
-
-        if(options.LeaseDuration <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.LeaseDuration, "LeaseDuration must be greater than zero.");
-        }
-
-        if(options.MaxAttempts < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.MaxAttempts, "MaxAttempts must be at least 1.");
-        }
-
-        if(options.InitialRetryDelay <= TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.InitialRetryDelay, "InitialRetryDelay must be greater than zero.");
-        }
-
-        if(options.MaxRetryDelay < options.InitialRetryDelay) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.MaxRetryDelay, "MaxRetryDelay must be at least InitialRetryDelay.");
-        }
-
-        if(options.BackoffMultiplier < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), options.BackoffMultiplier, "BackoffMultiplier must be at least 1.");
-        }
-
-        return options;
-    }
+    private static OutboxRelayOptions Validate(OutboxRelayOptions options) =>
+        OutboxRelayOptionValidation.Validate(options, requirePollInterval: true);
 }

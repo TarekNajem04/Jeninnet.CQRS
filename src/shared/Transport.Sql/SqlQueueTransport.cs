@@ -23,6 +23,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     private static readonly JsonSerializerOptions _headerJson = new() {
         PropertyNamingPolicy = null,
     };
+    private const string QueueNameParameter = "@QueueName";
 
     private readonly SqlTransportSettings _settings;
     private readonly SqlQueueDialect _dialect;
@@ -40,6 +41,10 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     private volatile bool _stopping;
     private bool _disposed;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Internal provider-neutral constructor mirrors the public transport constructors.")]
     public SqlQueueTransport(
         SqlTransportSettings settings,
         SqlQueueDialect dialect,
@@ -190,7 +195,11 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     private async Task EnsureSchemaAsync(CancellationToken cancellationToken) {
         using var connection = _settings.ConnectionFactory();
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+#if NET8_0_OR_GREATER
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+#else
         using var transaction = connection.BeginTransaction();
+#endif
 
         using(var lockCommand = connection.CreateCommand()) {
             lockCommand.CommandText = _dialect.SchemaLockSql;
@@ -208,7 +217,11 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+#if NET8_0_OR_GREATER
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+#else
         transaction.Commit();
+#endif
     }
 
     private async Task EnqueueAsync(IReadOnlyList<string> queueNames, TransportEnvelope envelope, CancellationToken cancellationToken) {
@@ -220,7 +233,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             command.CommandText = _dialect.InsertSql(_settings);
             command.CommandTimeout = _settings.CommandTimeoutSeconds;
 
-            AddParameter(command, "@QueueName", queueName);
+            AddParameter(command, QueueNameParameter, queueName);
             AddParameter(command, "@MessageId", envelope.MessageId);
             AddParameter(command, "@MessageType", envelope.MessageType);
             AddParameter(command, "@ContentType", envelope.ContentType);
@@ -247,50 +260,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             try {
                 using var connection = _settings.ConnectionFactory();
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
-                while(!cancellationToken.IsCancellationRequested) {
-                    var now = DateTimeOffset.UtcNow;
-                    var lockToken = Guid.NewGuid().ToString("N");
-                    var messages = await _dialect.LeaseAsync(
-                        connection,
-                        _settings,
-                        queueName,
-                        lockToken,
-                        now,
-                        cancellationToken).ConfigureAwait(false);
-
-                    if(messages.Count == 0) {
-                        await Task.Delay(_settings.PollInterval, cancellationToken).ConfigureAwait(false);
-
-                        continue;
-                    }
-
-                    // Keep every leased row alive while the (sequential) handlers run. Without
-                    // this a handler longer than VisibilityTimeout lets another consumer re-lease
-                    // the row and process it twice.
-                    using var renewal = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    var renewals = new Task[messages.Count];
-
-                    for(var index = 0; index < messages.Count; index++) {
-                        renewals[index] = RenewLeaseAsync(messages[index], renewal.Token);
-                    }
-
-                    try {
-                        foreach(var message in messages) {
-                            await ProcessAsync(connection, message, handler, cancellationToken).ConfigureAwait(false);
-                        }
-                    }
-                    finally {
-                        renewal.Cancel();
-
-                        try {
-                            await Task.WhenAll(renewals).ConfigureAwait(false);
-                        }
-                        catch(OperationCanceledException) {
-                            // Expected when the handlers finished before the next renewal tick.
-                        }
-                    }
-                }
+                await DrainConnectionAsync(connection, queueName, handler, cancellationToken).ConfigureAwait(false);
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 return;
@@ -300,6 +270,56 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             }
             catch(InvalidOperationException) {
                 await DelayAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task DrainConnectionAsync(DbConnection connection, string queueName, IMessageTransportHandler handler, CancellationToken cancellationToken) {
+        while(!cancellationToken.IsCancellationRequested) {
+            var now = DateTimeOffset.UtcNow;
+            var lockToken = Guid.NewGuid().ToString("N");
+            var messages = await _dialect.LeaseAsync(
+                connection,
+                _settings,
+                queueName,
+                lockToken,
+                now,
+                cancellationToken).ConfigureAwait(false);
+
+            if(messages.Count == 0) {
+                await Task.Delay(_settings.PollInterval, cancellationToken).ConfigureAwait(false);
+
+                continue;
+            }
+
+            // Keep every leased row alive while the (sequential) handlers run. Without this a
+            // handler longer than VisibilityTimeout lets another consumer re-lease the row and
+            // process it twice.
+            using var renewal = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var renewals = new Task[messages.Count];
+
+            for(var index = 0; index < messages.Count; index++) {
+                renewals[index] = RenewLeaseAsync(messages[index], renewal.Token);
+            }
+
+            try {
+                foreach(var message in messages) {
+                    await ProcessAsync(connection, message, handler, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally {
+#if NET8_0_OR_GREATER
+                await renewal.CancelAsync().ConfigureAwait(false);
+#else
+                renewal.Cancel();
+#endif
+
+                try {
+                    await Task.WhenAll(renewals).ConfigureAwait(false);
+                }
+                catch(OperationCanceledException) {
+                    // Expected when the handlers finished before the next renewal tick.
+                }
             }
         }
     }
@@ -320,7 +340,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
                 command.CommandTimeout = _settings.CommandTimeoutSeconds;
                 AddParameter(command, "@LockedUntilUtc", DateTimeOffset.UtcNow + _settings.VisibilityTimeout);
                 AddParameter(command, "@Sequence", message.Sequence);
-                AddParameter(command, "@QueueName", message.QueueName);
+                AddParameter(command, QueueNameParameter, message.QueueName);
                 AddParameter(command, "@LockToken", message.LockToken);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -350,37 +370,45 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             throw;
         }
         catch(Exception exception) {
-            var now = DateTimeOffset.UtcNow;
+            await HandleDeliveryFailureAsync(connection, message, envelope, exception).ConfigureAwait(false);
 
-            if(message.DeliveryCount >= _settings.MaxDeliveryCount) {
-                var recorded = false;
+            return;
+        }
 
-                try {
-                    await _deadLetters.RecordAsync(
-                        new TransportEnvelopeDeadLetter(envelope),
-                        exception,
-                        now,
-                        CancellationToken.None).ConfigureAwait(false);
-                    recorded = true;
-                }
-                catch {
-                    // A failed record must not lose the row; abandon it for another attempt.
-                }
+        await TryCompleteAsync(connection, message, cancellationToken).ConfigureAwait(false);
+    }
 
-                if(recorded) {
-                    await CompleteAsync(connection, message, CancellationToken.None).ConfigureAwait(false);
-                } else {
-                    await AbandonAsync(connection, message, now + _settings.RetryDelay, CancellationToken.None).ConfigureAwait(false);
-                }
+    private async Task HandleDeliveryFailureAsync(DbConnection connection, SqlLeasedMessage message, TransportEnvelope envelope, Exception exception) {
+        var now = DateTimeOffset.UtcNow;
 
-                return;
-            }
-
+        if(message.DeliveryCount < _settings.MaxDeliveryCount) {
             await AbandonAsync(connection, message, now + _settings.RetryDelay, CancellationToken.None).ConfigureAwait(false);
 
             return;
         }
 
+        var recorded = false;
+
+        try {
+            await _deadLetters.RecordAsync(
+                new TransportEnvelopeDeadLetter(envelope),
+                exception,
+                now,
+                CancellationToken.None).ConfigureAwait(false);
+            recorded = true;
+        }
+        catch {
+            // A failed record must not lose the row; abandon it for another attempt.
+        }
+
+        if(recorded) {
+            await CompleteAsync(connection, message, CancellationToken.None).ConfigureAwait(false);
+        } else {
+            await AbandonAsync(connection, message, now + _settings.RetryDelay, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private async Task TryCompleteAsync(DbConnection connection, SqlLeasedMessage message, CancellationToken cancellationToken) {
         // Completion is not part of the handler transaction: a failed delete/complete means the
         // row is redelivered (at-least-once), never that the handler failed or that the message
         // should be dead-lettered.
@@ -407,7 +435,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
         command.CommandText = _dialect.CompleteSql(_settings);
         command.CommandTimeout = _settings.CommandTimeoutSeconds;
         AddParameter(command, "@Sequence", message.Sequence);
-        AddParameter(command, "@QueueName", message.QueueName);
+        AddParameter(command, QueueNameParameter, message.QueueName);
         AddParameter(command, "@LockToken", message.LockToken);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -418,7 +446,7 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
         command.CommandTimeout = _settings.CommandTimeoutSeconds;
         AddParameter(command, "@AvailableAtUtc", ToUnixMilliseconds(availableAtUtc));
         AddParameter(command, "@Sequence", message.Sequence);
-        AddParameter(command, "@QueueName", message.QueueName);
+        AddParameter(command, QueueNameParameter, message.QueueName);
         AddParameter(command, "@LockToken", message.LockToken);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

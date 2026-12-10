@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -44,42 +44,52 @@ public static partial class ScaffoldingCommands {
         }
 
         if(!dryRun) {
-            foreach(var file in files) {
-                var path = Path.Combine(outputDirectory, file.RelativePath);
-                if(File.Exists(path) && !force) {
-                    throw new InvalidOperationException($"'{path}' already exists. Pass --force to overwrite.");
-                }
-            }
+            WriteFiles(files, outputDirectory, force);
+        }
 
-            foreach(var file in files) {
-                var path = Path.Combine(outputDirectory, file.RelativePath);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, file.Content);
+        PrintResult(options, output, new ScaffoldResult(kind, name, namespaceName, outputDirectory, dryRun, files));
+
+        return 0;
+    }
+
+    private static void WriteFiles(IReadOnlyList<ScaffoldFile> files, string outputDirectory, bool force) {
+        foreach(var file in files) {
+            var path = Path.Combine(outputDirectory, file.RelativePath);
+            if(File.Exists(path) && !force) {
+                throw new InvalidOperationException($"'{path}' already exists. Pass --force to overwrite.");
             }
         }
 
+        foreach(var file in files) {
+            var path = Path.Combine(outputDirectory, file.RelativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, file.Content);
+        }
+    }
+
+    private static void PrintResult(CliOptions options, TextWriter output, ScaffoldResult result) {
         if(options.Json) {
             output.WriteLine(JsonSerializer.Serialize(new {
                 command = "new",
                 schemaVersion = 1,
-                kind,
-                name,
-                @namespace = namespaceName,
-                output = outputDirectory,
-                dryRun,
-                files = files.Select(file => file.RelativePath),
+                kind = result.Kind,
+                name = result.Name,
+                @namespace = result.Namespace,
+                output = result.OutputDirectory,
+                dryRun = result.DryRun,
+                files = result.Files.Select(file => file.RelativePath),
             }, _json));
-        } else {
-            foreach(var file in files) {
-                output.WriteLine($"{(dryRun ? "plan" : "write")}: {Path.Combine(outputDirectory, file.RelativePath)}");
-            }
 
-            output.WriteLine(dryRun
-                ? "dry-run: no files were written."
-                : $"created {files.Count} file(s) in {outputDirectory}.");
+            return;
         }
 
-        return 0;
+        foreach(var file in result.Files) {
+            output.WriteLine($"{(result.DryRun ? "plan" : "write")}: {Path.Combine(result.OutputDirectory, file.RelativePath)}");
+        }
+
+        output.WriteLine(result.DryRun
+            ? "dry-run: no files were written."
+            : $"created {result.Files.Count} file(s) in {result.OutputDirectory}.");
     }
 
     private static IEnumerable<ScaffoldFile> BuildFiles(string kind, string name, string ns) {
@@ -128,4 +138,12 @@ public static partial class ScaffoldingCommands {
     }
 
     private sealed record ScaffoldFile(string RelativePath, string Content);
+
+    private sealed record ScaffoldResult(
+        string Kind,
+        string Name,
+        string Namespace,
+        string OutputDirectory,
+        bool DryRun,
+        IReadOnlyList<ScaffoldFile> Files);
 }
