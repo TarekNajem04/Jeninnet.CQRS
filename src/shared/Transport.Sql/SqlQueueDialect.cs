@@ -87,7 +87,7 @@ internal abstract class SqlQueueDialect {
         DbCommand command,
         string lockToken,
         CancellationToken cancellationToken) {
-        using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var messages = new List<SqlLeasedMessage>();
 
         while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) {
