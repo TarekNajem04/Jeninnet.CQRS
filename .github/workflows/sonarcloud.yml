@@ -58,8 +58,49 @@ jobs:
   build-analyze:
     name: Build, Test, Analyze
     runs-on: ubuntu-latest
+
+    timeout-minutes: 60
+
     # This job will completely bypass the check if the PR is opened from an external account that does not have access to secrets.
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+
+    # The database and Azurite suites skip without their services; running them here keeps the
+    # Sonar coverage measurement aligned with the 80% CI coverage gate.
+    services:
+
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Dev_Passw0rd!123"
+        ports:
+          - 14330:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dev_Passw0rd!123' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: "Dev_Passw0rd!123"
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:latest
+        ports:
+          - 10000:10000
+          - 10001:10001
+          - 10002:10002
 
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -100,6 +141,19 @@ jobs:
           global-json-file: global.json
 
       # ---------------------------------------------------------
+      # 4b) Read the product version for Sonar's new-code period
+      # ---------------------------------------------------------
+      - name: Read product version
+        id: version
+        shell: pwsh
+        run: |
+          $version = dotnet msbuild src/Jeninnet.CQRS/Jeninnet.CQRS.csproj -getProperty:Version -nologo
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($version)) {
+            throw "Could not read Version from Directory.Build.props."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      # ---------------------------------------------------------
       # 5) Cache NuGet packages
       # ---------------------------------------------------------
       - name: Cache NuGet packages
@@ -133,17 +187,19 @@ jobs:
             /k:"jeninnet-cqrs" \
             /n:"Jeninnet.CQRS" \
             /o:"jeninnet" \
+            /v:"${{ steps.version.outputs.version }}" \
             /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.projectVersion="${{ steps.version.outputs.version }}" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx" \
             /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
             /d:sonar.cs.cobertura.reportsPaths="**/coverage.cobertura.xml" \
             /d:sonar.coverage.exclusions="**/*.ps1,**/*.md,scripts/**,.github/**,assets/**,badges/**,docs/**,**/Documents/**,src/Jeninnet.CQRS.Generators/**,src/Jeninnet.CQRS.Polyfills/**,tests/**" \
-            /d:sonar.cpd.exclusions="src/Jeninnet.CQRS.Generators/**,src/shared/**,src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore/*Record*.cs,**/Documents/**,tests/**" \
+            /d:sonar.cpd.exclusions="src/Jeninnet.CQRS.Generators/**,src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore/*Record*.cs,**/Documents/**,tests/**" \
             /d:sonar.scm.provider=git \
             /d:sonar.scm.forceReloadAll=true \
-            /d:sonar.exclusions="samples/**,docs/**,**/Documents/**,scripts/**,.github/**,assets/**,badges/**,artifacts/**,**/*.ps1,**/*.md,src/Jeninnet.CQRS.Generators/**,tests/**,**/bin/**,**/obj/**,**/TestResults/**" \
+            /d:sonar.exclusions="samples/**,docs/**,**/Documents/**,scripts/**,.github/**,assets/**,badges/**,artifacts/**,**/*.ps1,**/*.md,src/Jeninnet.CQRS.Generators/**,src/**/Schema/*.sql,tests/**,**/bin/**,**/obj/**,**/TestResults/**" \
             /d:sonar.test.exclusions="tests/**"
 
       # ---------------------------------------------------------
@@ -162,6 +218,11 @@ jobs:
       # 11) Run tests with coverage
       # ---------------------------------------------------------
       - name: Run tests with coverage
+        env:
+          CQRS_REQUIRE_DOCKER: "1"
+          CQRS_SQLSERVER_CONNECTION: "Server=localhost,14330;User Id=sa;Password=Dev_Passw0rd!123;TrustServerCertificate=True"
+          CQRS_POSTGRESQL_CONNECTION: "Host=localhost;Port=5432;Username=dev;Password=Dev_Passw0rd!123;Database=postgres"
+          CQRS_AZURITE_CONNECTION: "UseDevelopmentStorage=true"
         run: >
           dotnet test Jeninnet.CQRS.slnx
           -c Release
