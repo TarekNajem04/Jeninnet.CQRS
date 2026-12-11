@@ -94,10 +94,10 @@ with a clean session.
 | `ReconnectDelay` | 1 s | First reconnect delay |
 | `MaxReconnectDelay` | 30 s | Backoff ceiling |
 | `Subscriptions` | empty | Message types (and optional filters) to consume |
-| `ConfigureClient` | `null` | Customize `MqttClientOptionsBuilder` (certificates, WebSocket, and so on) |
+| `ConfigureClient` | `null` | Customize the MQTTnet 5 `MqttClientOptionsBuilder` (certificates, WebSocket, and so on) |
 
-The package targets `netstandard2.0`, `net10.0`, and `net11.0` on MQTTnet 4.3.7. MQTTnet 5 dropped
-the `netstandard2.0` asset; `ADR-0011` records the dependency decision and revisit trigger.
+The package targets `net10.0` and `net11.0` on MQTTnet 5.2.0.1603. The `netstandard2.0` MQTT asset
+was frozen at MQTTnet 4.3.7; `ADR-0011` records the decision and the legacy-package trigger.
 
 ## AOT and trimming
 

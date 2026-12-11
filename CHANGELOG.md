@@ -39,8 +39,10 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 - Dependency refresh: AWSSDK.S3 4.1.4.3, AWSSDK.SQS/SimpleNotificationService 4.1.0.6,
   Google.Protobuf 3.37.0, MessagePack 4.1.1, Jeninnet.Assertions 1.3.0, and
-  Microsoft.Bcl.Cryptography 11.0.1. MQTTnet stays on 4.3 (ADR-0011); EF Core stays on the
-  framework-specific 10.0.16/11.0.1 split.
+  Microsoft.Bcl.Cryptography 11.0.1. EF Core stays on the framework-specific 10.0.16/11.0.1 split.
+- The MQTT transport moved to MQTTnet 5.2.0.1603 and targets `net10.0;net11.0`. The
+  `netstandard2.0` MQTT asset is frozen at the last MQTTnet 4.3.7 package; ADR-0011 records the
+  breaking TFM change and the legacy-package trigger.
 - Explicit `using` directives in the product source moved to each project's `GlobalUsings.cs`.
 - GitHub Actions were verified against their latest releases; no workflow version changes were
   required.

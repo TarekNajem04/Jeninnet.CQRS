@@ -20,8 +20,8 @@
   href: ADR-0009-handler-contracts-stay-in-core.md
 - name: ADR-0010 SignalR transport stays on modern TFMs
   href: ADR-0010-signalr-modern-tfms.md
-- name: ADR-0011 MQTT stays on MQTTnet 4.3
-  href: ADR-0011-mqttnet-4-netstandard.md
+- name: ADR-0011 MQTT 5 is the primary transport
+  href: ADR-0011-mqttnet-5-modern-tfm.md
 - name: ADR-0012 Shared Jeninnet samples
   href: ADR-0012-shared-jeninnet-samples.md
 - name: ADR-0013 Enterprise transport boundary

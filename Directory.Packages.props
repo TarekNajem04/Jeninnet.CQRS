@@ -21,8 +21,9 @@
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="MessagePack" Version="4.1.1" />
-    <!-- MQTTnet 5 drops the netstandard2.0 surface; pin 4.x per ADR-0011. -->
-    <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />
+    <!-- MQTTnet 5 is the primary MQTT transport; legacy reaches stay on the frozen 4.x package. -->
+    <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Google.Cloud.PubSub.V1" Version="3.40.0" />
     <PackageVersion Include="Google.Protobuf" Version="3.37.0" />

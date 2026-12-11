@@ -172,7 +172,7 @@ public sealed class MqttLoopbackTransportTests : TransportContractTests {
     }
 
     private static MqttServer CreateServer(int port) =>
-        new MqttFactory().CreateMqttServer(
+        new MqttServerFactory().CreateMqttServer(
             new MqttServerOptionsBuilder()
                 .WithDefaultEndpoint()
                 .WithDefaultEndpointPort(port)

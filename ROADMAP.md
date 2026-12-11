@@ -38,8 +38,7 @@ summary.
 **Goal:** collect API feedback from `1.0.0-preview.2`, stabilize the public surface for `1.0.0`,
 ship compiled EF Core models and schema-registry integration, and revisit the deferred ADRs
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
-`netstandard2.0` client split, `ADR-0011` MQTTnet 5). Run the quarterly release audit before the
-next preview.
+`netstandard2.0` client split). Run the quarterly release audit before the next preview.
 
 ### Known gaps and dependency pins (2026-12-11)
 
@@ -53,8 +52,9 @@ next preview.
   RabbitMQ and MQTT carrying documented reflection exceptions.
 - Shared cross-product samples remain a post-1.0 decision.
 - Dependency pins: EF Core stays on 10.0.16 for `net10.0` because EF Core 11 ships a `net11.0`
-  asset only; MQTTnet stays on 4.3.7 because 5.x has no `netstandard2.0` asset; the Validation
-  packages stay on `1.0.0-preview.4` until preview.5 is published.
+  asset only; the MQTT transport is on MQTTnet 5 for `net10.0;net11.0`, with the 4.3
+  `netstandard2.0` package frozen (ADR-0011); the Validation packages stay on
+  `1.0.0-preview.4` until preview.5 is published.
 - Exactly-once messaging, event sourcing, multi-region, commercial SLA, and handler authorization
   remain explicit boundaries (ADR-0015–0018).
 

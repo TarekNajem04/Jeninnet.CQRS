@@ -34,7 +34,7 @@
 - **Compatibility:** previews are development snapshots. There is **no source or binary compatibility guarantee between previews**; breaking changes are allowed and recorded in MIGRATIONS. Compatibility begins at `1.0.0.0` (SemVer after that).
 - **Features:** 41 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
-- **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
+- **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for portable packages except the modern-only MQTT transport, and
   `net462` for the dispatch/observability surface.
 - **Release notes / roadmap:**
   [CHANGELOG](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md) ·
@@ -48,9 +48,8 @@ handling, metrics, validation, transactions, caching, idempotency, resilience,
 notifications, diagnostics, health checks, rate limiting, JSON/Newtonsoft/MessagePack wire
 formats, payload encryption, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
 riders, AWS SQS/SNS, Azure Service Bus/Azure Storage Queues/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub, SQL Server/PostgreSQL queue transports, and an optional read-only MCP operations server). 41 packable packages:
-`net10.0` + `net11.0`, a `netstandard2.0` asset for every portable package, and `net462` for
-the dispatch/observability
-surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
+`net10.0` + `net11.0`, a `netstandard2.0` asset for portable packages except the modern-only MQTT
+transport, and `net462` for the dispatch/observability surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
 FluentValidation, EF Core, ASP.NET Core, and payload-encryption packages are framework-blocked
 with dated ADRs.
 
@@ -116,7 +115,8 @@ Each sample has run instructions in its own `README.md`.
 | Core, Caching, Idempotency, Resilience, Diagnostics, HealthChecks, Testing, Sagas | `net462`, `netstandard2.0`, `net10.0`, `net11.0` | Dispatch pipeline and in-memory stores; `net462` is a supported but frozen surface (ADR-0006). |
 | ClaimCheck (Amazon S3, Azure Blob, FileSystem) | `netstandard2.0`, `net10.0`, `net11.0` | Content-addressed payload storage; provider SDKs ship `netstandard2.0` legs. |
 | `Jeninnet.CQRS.Contracts` | `netstandard2.0`, `net10.0`, `net11.0` | Zero-dependency message markers and metadata; handler interfaces stay in core (ADR-0009). |
-| Transports (AWS SQS/SNS, Azure Service Bus, Azure Storage Queues, Google Pub/Sub, HTTP, Kafka, MQTT, NATS, RabbitMQ, Redis, SQL Server, PostgreSQL) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
+| Transports (AWS SQS/SNS, Azure Service Bus, Azure Storage Queues, Google Pub/Sub, HTTP, Kafka, NATS, RabbitMQ, Redis, SQL Server, PostgreSQL) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs. |
+| `Jeninnet.CQRS.Transport.Mqtt` | `net10.0`, `net11.0` | MQTTnet 5 is the primary path; the 4.3 `netstandard2.0` package is frozen (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
 | `Jeninnet.CQRS.Transport.Grpc` | `net10.0`, `net11.0` | gRPC server and client use the ASP.NET Core shared framework and HTTP/2; no `netstandard2.0` asset. |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
