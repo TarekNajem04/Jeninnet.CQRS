@@ -19,7 +19,7 @@ namespace Jeninnet.CQRS.Transport.Sql;
 /// visibility timeout, retry, poison/dead-letter, and at-least-once delivery. Provider packages
 /// supply the connection factory, identifier quoting, schema, and the atomic lease statement.
 /// </summary>
-internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+internal sealed class SqlQueueTransport : LifecycleTransportBase {
     private static readonly JsonSerializerOptions _headerJson = new() {
         PropertyNamingPolicy = null,
     };
@@ -33,13 +33,6 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     private readonly MessageObserverInvoker? _observers;
     private readonly ITransportFaultInjector? _faults;
     private readonly TransportEnvelopeBuilder _envelopes;
-    private readonly Lock _sync = new();
-
-    private CancellationTokenSource? _lifetime;
-    private Task[] _loops = [];
-    private volatile bool _started;
-    private volatile bool _stopping;
-    private bool _disposed;
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Major Code Smell",
@@ -67,127 +60,42 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
             (namingConvention ?? throw new ArgumentNullException(nameof(namingConvention))).Describe);
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource lifetime;
-        var loops = new List<Task>();
+    /// <inheritdoc />
+    public override Task StartAsync(CancellationToken cancellationToken = default) =>
+        StartLifecycleAsync(StartCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
-
-            if(_started) {
-                return;
-            }
-
-            _started = true;
-            _stopping = false;
-            _lifetime = new CancellationTokenSource();
-            lifetime = _lifetime;
+    private async Task StartCoreAsync(CancellationToken cancellationToken) {
+        if(_settings.EnsureSchema) {
+            await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        try {
-            if(_settings.EnsureSchema) {
-                await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            for(var index = 0; index < _handlers.Length; index++) {
-                var handlerIndex = index;
-                var handler = _handlers[index];
-                loops.Add(Task.Run(() => ReceiveLoopAsync(handlerIndex, handler, lifetime.Token), CancellationToken.None));
-            }
-
-            lock(_sync) {
-                if(_stopping) {
-                    throw new OperationCanceledException("The SQL transport stopped while starting.");
-                }
-
-                _loops = [.. loops];
-            }
-        }
-        catch {
-            lock(_sync) {
-                _started = false;
-                _stopping = true;
-                _lifetime?.Dispose();
-                _lifetime = null;
-            }
-
-            throw;
-        }
+        AddHandlerLoops(_handlers, ReceiveLoopAsync);
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource? lifetime;
-        Task[] loops;
+    /// <inheritdoc />
+    public override Task StopAsync(CancellationToken cancellationToken = default) =>
+        StopLifecycleAsync(static _ => default, cancellationToken);
 
-        lock(_sync) {
-            _stopping = true;
-            _started = false;
-            lifetime = _lifetime;
-            loops = _loops;
-            _lifetime = null;
-            _loops = [];
-        }
-
-        lifetime?.Cancel(); // NOSONAR: The synchronous API is intentional for netstandard2.0 compatibility.
-
-        try {
-            if(loops.Length > 0) {
-                try {
-                    await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
-                }
-                catch {
-                    // Shutdown is best effort; the cancellation token unblocks the loops.
-                }
-            }
-        }
-        finally {
-            lifetime?.Dispose();
-        }
-    }
-
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) {
+    /// <inheritdoc />
+    protected override Task ProduceAsync(
+        object message,
+        Type messageType,
+        TransportMessageOptions? options,
+        TransportDeliveryMode deliveryMode,
+        CancellationToken cancellationToken) {
         EnsureStarted();
-        var envelope = _envelopes.Create(message, messageType, options, TransportDeliveryMode.Send);
+        IReadOnlyList<string> queues = deliveryMode is TransportDeliveryMode.Send || _handlers.Length == 0
+            ? [QueueName(0)]
+            : [.. Enumerable.Range(0, _handlers.Length).Select(QueueName)];
 
-        return TransportOperation.SendAsync(
-            _observers,
+        return BrokerProduce.OperationAsync(
+            new BrokerOperation(_envelopes, _observers, (envelope, ct) => EnqueueAsync(queues, envelope, ct)),
             message,
             messageType,
-            envelope,
-            ct => EnqueueAsync([QueueName(0)], envelope, ct),
+            options,
+            deliveryMode,
             cancellationToken);
     }
-
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) {
-        EnsureStarted();
-        var envelope = _envelopes.Create(message, messageType, options, TransportDeliveryMode.Publish);
-        var queues = _handlers.Length == 0
-            ? new[] { QueueName(0) }
-            : Enumerable.Range(0, _handlers.Length).Select(QueueName).ToArray();
-
-        return TransportOperation.PublishAsync(
-            _observers,
-            message,
-            messageType,
-            envelope,
-            ct => EnqueueAsync(queues, envelope, ct),
-            cancellationToken);
-    }
-
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private string QueueName(int handlerIndex) =>
         $"{_settings.QueuePrefix}.{handlerIndex}";
@@ -493,10 +401,8 @@ internal sealed class SqlQueueTransport : IMessageTransport, IAsyncDisposable, I
     }
 
     private void EnsureStarted() {
-        lock(_sync) {
-            if(!_started || _stopping) {
-                throw new InvalidOperationException("The SQL transport is not started. Call StartAsync before sending or publishing.");
-            }
+        if(!IsStarted || IsStopping) {
+            throw new InvalidOperationException("The SQL transport is not started. Call StartAsync before sending or publishing.");
         }
     }
 }

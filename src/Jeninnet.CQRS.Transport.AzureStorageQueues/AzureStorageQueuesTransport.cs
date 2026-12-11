@@ -12,7 +12,7 @@ namespace Jeninnet.CQRS.Transport.AzureStorageQueues;
 /// handler, visibility timeout on receive, dequeue-count poison handling, and the shared CQRS
 /// dead-letter store. Delivery is at-least-once.
 /// </summary>
-public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class AzureStorageQueuesTransport : LifecycleTransportBase {
     private readonly AzureStorageQueuesTransportOptions _options;
     private readonly IMessageTransportHandler[] _handlers;
     private readonly IDeadLetterStore _deadLetters;
@@ -20,13 +20,6 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
     private readonly MessageObserverInvoker? _observers;
     private readonly TransportEnvelopeBuilder _envelopes;
     private readonly QueueClient[] _clients;
-    private readonly Lock _sync = new();
-
-    private CancellationTokenSource? _lifetime;
-    private Task[] _loops = [];
-    private volatile bool _started;
-    private volatile bool _stopping;
-    private bool _disposed;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Connection, queue naming, visibility, and retry options.</param>
@@ -72,138 +65,43 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource lifetime;
-        var loops = new List<Task>();
+    public override Task StartAsync(CancellationToken cancellationToken = default) =>
+        StartLifecycleAsync(StartCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
-
-            if(_started) {
-                return;
-            }
-
-            _started = true;
-            _stopping = false;
-            _lifetime = new CancellationTokenSource();
-            lifetime = _lifetime;
-        }
-
-        try {
-            if(_options.EnsureQueues) {
-                foreach(var client in _clients) {
-                    await client.CreateIfNotExistsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            for(var index = 0; index < _handlers.Length; index++) {
-                var handlerIndex = index;
-                var handler = _handlers[index];
-                loops.Add(Task.Run(() => ReceiveLoopAsync(handlerIndex, handler, lifetime.Token), CancellationToken.None));
-            }
-
-            lock(_sync) {
-                if(_stopping) {
-                    throw new OperationCanceledException("The Azure Storage Queues transport stopped while starting.");
-                }
-
-                _loops = [.. loops];
+    private async Task StartCoreAsync(CancellationToken cancellationToken) {
+        if(_options.EnsureQueues) {
+            foreach(var client in _clients) {
+                await client.CreateIfNotExistsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             }
         }
-        catch {
-            lock(_sync) {
-                _started = false;
-                _stopping = true;
-                _lifetime?.Dispose();
-                _lifetime = null;
-            }
 
-            throw;
-        }
+        AddHandlerLoops(_handlers, ReceiveLoopAsync);
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource? lifetime;
-        Task[] loops;
-
-        lock(_sync) {
-            _stopping = true;
-            _started = false;
-            lifetime = _lifetime;
-            loops = _loops;
-            _lifetime = null;
-            _loops = [];
-        }
-
-#if NET8_0_OR_GREATER
-        if(lifetime is not null) {
-            await lifetime.CancelAsync().ConfigureAwait(false);
-        }
-#else
-        lifetime?.Cancel();
-#endif
-
-        try {
-            if(loops.Length > 0) {
-                try {
-                    await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
-                }
-                catch {
-                    // Shutdown is best effort; the cancellation token unblocks the loops.
-                }
-            }
-        }
-        finally {
-            lifetime?.Dispose();
-        }
-    }
+    public override Task StopAsync(CancellationToken cancellationToken = default) =>
+        StopLifecycleAsync(static _ => default, cancellationToken);
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) {
+    protected override Task ProduceAsync(
+        object message,
+        Type messageType,
+        TransportMessageOptions? options,
+        TransportDeliveryMode deliveryMode,
+        CancellationToken cancellationToken) {
         EnsureStarted();
-        var envelope = _envelopes.Create(message, messageType, options, TransportDeliveryMode.Send);
+        IReadOnlyList<QueueClient> clients = deliveryMode is TransportDeliveryMode.Send || _handlers.Length == 0
+            ? [_clients[0]]
+            : _clients;
 
-        return TransportOperation.SendAsync(
-            _observers,
+        return BrokerProduce.OperationAsync(
+            new BrokerOperation(_envelopes, _observers, (envelope, ct) => SendToQueuesAsync(clients, envelope, options, ct)),
             message,
             messageType,
-            envelope,
-            ct => SendToQueuesAsync([_clients[0]], envelope, options, ct),
+            options,
+            deliveryMode,
             cancellationToken);
     }
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) {
-        EnsureStarted();
-        var envelope = _envelopes.Create(message, messageType, options, TransportDeliveryMode.Publish);
-        var clients = _handlers.Length == 0 ? new[] { _clients[0] } : _clients;
-
-        return TransportOperation.PublishAsync(
-            _observers,
-            message,
-            messageType,
-            envelope,
-            ct => SendToQueuesAsync(clients, envelope, options, ct),
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     private async Task SendToQueuesAsync(
         IReadOnlyList<QueueClient> clients,
@@ -390,10 +288,8 @@ public sealed class AzureStorageQueuesTransport : IMessageTransport, IAsyncDispo
     }
 
     private void EnsureStarted() {
-        lock(_sync) {
-            if(!_started || _stopping) {
-                throw new InvalidOperationException("The Azure Storage Queues transport is not started. Call StartAsync before sending or publishing.");
-            }
+        if(!IsStarted || IsStopping) {
+            throw new InvalidOperationException("The Azure Storage Queues transport is not started. Call StartAsync before sending or publishing.");
         }
     }
 

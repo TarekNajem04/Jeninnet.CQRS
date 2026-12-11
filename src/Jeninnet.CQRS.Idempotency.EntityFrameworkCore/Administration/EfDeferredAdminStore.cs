@@ -107,23 +107,13 @@ public sealed class EfDeferredAdminStore(
         }
     }
 
-    private static IQueryable<DeferredRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) {
-        IQueryable<DeferredRecord> query = db.DeferredCommands;
-
-        if(!string.IsNullOrWhiteSpace(filter.TenantId)) {
-            query = query.Where(row => row.TenantId == filter.TenantId);
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.MessageType)) {
-            query = query.Where(row => row.CommandType.Contains(filter.MessageType));
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.CorrelationId)) {
-            query = query.Where(row => row.Key.Contains(filter.CorrelationId));
-        }
-
-        return query;
-    }
+    private static IQueryable<DeferredRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) =>
+        AdminQueryFilter.Apply(
+            db.DeferredCommands,
+            filter,
+            static row => row.TenantId,
+            static row => row.CommandType,
+            static row => row.Key);
 
     private static bool Matches(DeferredRecord row, AdminMessageFilter filter, DateTimeOffset now) {
         if(filter.NewerThanUtc is { } newer && row.DueUtc < newer) {

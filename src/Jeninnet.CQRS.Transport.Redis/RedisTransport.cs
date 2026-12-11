@@ -20,7 +20,7 @@ namespace Jeninnet.CQRS.Transport.Redis;
 /// delivery-mode field keeps send point-to-point (only the first handler handles it) while publish
 /// fans out to every handler.
 /// </remarks>
-public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class RedisTransport : LifecycleTransportBase {
     private static readonly Action<ILogger, Exception?> _consumeLoopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "RedisConsumeLoopFailed"), "Redis consume loop failed; retrying.");
     private static readonly Action<ILogger, string, int, Exception?> _handlerFailed =
@@ -38,15 +38,9 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     private readonly ILogger<RedisTransport>? _logger;
     private readonly TransportEnvelopeBuilder _envelopes;
     private readonly string _consumerName;
-    private readonly Lock _sync = new();
 
     private ConnectionMultiplexer? _connection;
     private IDatabase? _database;
-    private Task[] _loops = [];
-    private CancellationTokenSource? _lifetime;
-    private volatile bool _started;
-    private volatile bool _stopping;
-    private bool _disposed;
 
     private readonly record struct RedisDelivery(
         IDatabase Database,
@@ -94,22 +88,10 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource lifetime;
+    public override Task StartAsync(CancellationToken cancellationToken = default) =>
+        StartLifecycleAsync(StartCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
-
-            if(_started) {
-                return;
-            }
-
-            _started = true;
-            _stopping = false;
-            _lifetime = new CancellationTokenSource();
-            lifetime = _lifetime;
-        }
-
+    private async Task StartCoreAsync(CancellationToken cancellationToken) {
         ConnectionMultiplexer? connection = null;
 
         try {
@@ -118,8 +100,8 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
 
             await database.PingAsync().WaitAsync(_options.ConnectTimeout, cancellationToken).ConfigureAwait(false);
 
-            lock(_sync) {
-                if(_stopping) {
+            lock(Sync) {
+                if(IsStopping) {
                     throw new OperationCanceledException("The Redis transport stopped while connecting.");
                 }
 
@@ -128,7 +110,6 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
 
             var subscriptions = ResolveSubscriptions();
-            var loops = new List<Task>();
 
             foreach(var subject in subscriptions.Select(static subscription => subscription.Subject!)) {
                 for(var handlerIndex = 0; handlerIndex < _handlers.Length; handlerIndex++) {
@@ -138,35 +119,13 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
                     var handler = _handlers[handlerIndex];
                     var index = handlerIndex;
 
-                    loops.Add(Task.Run(
-                        () => ConsumeLoopAsync(database, subject, group, index, handler, lifetime.Token),
+                    AddLoop(Task.Run(
+                        () => ConsumeLoopAsync(database, subject, group, index, handler, LifetimeToken),
                         CancellationToken.None));
                 }
             }
-
-            lock(_sync) {
-                if(_stopping) {
-                    throw new OperationCanceledException("The Redis transport stopped while starting consumers.");
-                }
-
-                _loops = [.. loops];
-            }
         }
         catch {
-            lock(_sync) {
-                _started = false;
-                _stopping = true;
-                _connection = null;
-                _database = null;
-                _loops = [];
-
-                if(ReferenceEquals(_lifetime, lifetime)) {
-                    _lifetime = null;
-                    lifetime.Cancel();
-                    lifetime.Dispose();
-                }
-            }
-
             if(connection is not null) {
                 await connection.DisposeAsync().ConfigureAwait(false);
             }
@@ -176,72 +135,25 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource? lifetime;
-        ConnectionMultiplexer? connection;
-        Task[] loops;
+    public override Task StopAsync(CancellationToken cancellationToken = default) =>
+        StopLifecycleAsync(StopCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            _stopping = true;
-            _started = false;
-            lifetime = _lifetime;
+    private async ValueTask StopCoreAsync(CancellationToken cancellationToken) {
+        ConnectionMultiplexer? connection;
+
+        lock(Sync) {
             connection = _connection;
-            loops = _loops;
-            _lifetime = null;
             _connection = null;
             _database = null;
-            _loops = [];
         }
 
-        lifetime?.Cancel(); // NOSONAR: The synchronous API is intentional for the shared transport contract.
-
-        try {
-            if(loops.Length > 0) {
-                try {
-                    await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
-                }
-                catch(Exception exception) {
-                    if(_logger is not null) {
-                        _consumeLoopFailed(_logger, exception);
-                    }
-                }
-            }
-        }
-        finally {
-            if(connection is not null) {
-                await connection.DisposeAsync().ConfigureAwait(false);
-            }
-
-            lifetime?.Dispose();
+        if(connection is not null) {
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(
+    protected override async Task ProduceAsync(
         object message,
         Type messageType,
         TransportMessageOptions? options,
@@ -560,7 +472,7 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     private IDatabase GetDatabase() {
-        if(!_started || _stopping) {
+        if(!IsStarted || IsStopping) {
             throw new InvalidOperationException("The Redis transport is not started. Call StartAsync before publishing.");
         }
 

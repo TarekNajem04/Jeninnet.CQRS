@@ -4,6 +4,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+using Jeninnet.CQRS.Durability.EntityFrameworkCore;
+
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 
 /// <summary>
@@ -222,14 +224,10 @@ public sealed class EfSagaStore(
 
         foreach(var candidate in candidates) {
             var version = candidate.Version;
-            var updated = await db.SagaEffects
-                .Where(record => record.TenantId == candidate.TenantId && record.Key == candidate.Key && record.Version == version)
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(static record => record.LeaseOwner, owner)
-                        .SetProperty(static record => record.LeaseExpiresAtUtc, leaseExpiresAtUtc)
-                        .SetProperty(static record => record.Version, version + 1),
-                    cancellationToken).ConfigureAwait(false);
+            var updated = await VersionedLeaseClaim.ClaimAsync(
+                db.SagaEffects,
+                new LeaseClaim<long, DateTime?>(candidate.TenantId, candidate.Key, version, version + 1, owner, leaseExpiresAtUtc),
+                cancellationToken).ConfigureAwait(false);
 
             if(updated is not 1) {
                 break;

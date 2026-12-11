@@ -7,5 +7,9 @@
         <Compile Include="$(MSBuildThisFileDirectory)SqlQueueTransport.cs" Link="SqlQueueTransport.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)SqlQueueDialect.cs" Link="SqlQueueDialect.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)SqlTransportSettings.cs" Link="SqlTransportSettings.cs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SqlTransportOptionsBase.cs" Link="SqlTransportOptionsBase.cs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SqlTransportValidation.cs" Link="SqlTransportValidation.cs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SqlTransportSettingsFactory.cs" Link="SqlTransportSettingsFactory.cs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SqlTransportDelegation.cs" Link="SqlTransportDelegation.cs" />
     </ItemGroup>
 </Project>

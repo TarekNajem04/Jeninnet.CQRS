@@ -20,7 +20,7 @@ namespace Jeninnet.CQRS.Transport.GooglePubSub;
 /// point-to-point (only the first handler processes it) while publish fans out to every handler
 /// subscription.
 /// </remarks>
-public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class GooglePubSubTransport : BrokerTransportBase {
     private static readonly Action<ILogger, Exception?> _consumeLoopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "GooglePubSubConsumeLoopFailed"), "Google Pub/Sub consume loop failed; retrying.");
     private static readonly Action<ILogger, string, int, Exception?> _handlerFailed =
@@ -44,7 +44,6 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
     private CancellationTokenSource? _lifetime;
     private volatile bool _started;
     private volatile bool _stopping;
-    private bool _disposed;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Connection, subscription, ordering, and dead-letter options.</param>
@@ -73,11 +72,11 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
+    public override async Task StartAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource lifetime;
 
         lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
+            Guard.NotDisposed(IsDisposed, this);
 
             if(_started) {
                 return;
@@ -162,7 +161,7 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
+    public override async Task StopAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource? lifetime;
         Task[] loops;
 
@@ -196,31 +195,7 @@ public sealed class GooglePubSubTransport : IMessageTransport, IAsyncDisposable,
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(
+    protected override async Task ProduceAsync(
         object message,
         Type messageType,
         TransportMessageOptions? options,

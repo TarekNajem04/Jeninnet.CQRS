@@ -18,7 +18,7 @@ namespace Jeninnet.CQRS.Transport.Nats;
 /// both write to the message type's subject; the delivery-mode header keeps send point-to-point
 /// (only the first handler handles it) while publish fans out to every handler.
 /// </remarks>
-public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class NatsTransport : LifecycleTransportBase {
     private const string DeliveryModeHeader = "x-cqrs-delivery-mode";
     private const string DeadLetterHeader = "x-cqrs-dead-letter";
     private const string DeadLetterSourceHeader = "x-cqrs-original-subject";
@@ -39,17 +39,11 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
     private readonly MessageObserverInvoker? _observers;
     private readonly ILogger<NatsTransport>? _logger;
     private readonly TransportEnvelopeBuilder _envelopes;
-    private readonly Lock _sync = new();
     private readonly SemaphoreSlim _streamGate = new(1, 1);
     private readonly HashSet<string> _ensuredSubjects = new(StringComparer.Ordinal);
 
     private NatsConnection? _connection;
     private INatsJSContext? _jetStream;
-    private Task[] _loops = [];
-    private CancellationTokenSource? _lifetime;
-    private volatile bool _started;
-    private volatile bool _stopping;
-    private bool _disposed;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Connection, consumer, redelivery, and dead-letter options.</param>
@@ -78,22 +72,10 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource lifetime;
+    public override Task StartAsync(CancellationToken cancellationToken = default) =>
+        StartLifecycleAsync(StartCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
-
-            if(_started) {
-                return;
-            }
-
-            _started = true;
-            _stopping = false;
-            _lifetime = new CancellationTokenSource();
-            lifetime = _lifetime;
-        }
-
+    private async Task StartCoreAsync(CancellationToken cancellationToken) {
         NatsConnection? connection = null;
 
         try {
@@ -103,8 +85,8 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
             var jetStream = new NatsJSContext(connection);
             var subscriptions = ResolveSubscriptions();
 
-            lock(_sync) {
-                if(_stopping) {
+            lock(Sync) {
+                if(IsStopping) {
                     throw new OperationCanceledException("The NATS transport stopped while connecting.");
                 }
 
@@ -116,8 +98,6 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
                 await EnsureStreamAsync(jetStream, subscription.Subject!, cancellationToken).ConfigureAwait(false);
             }
 
-            var loops = new List<Task>();
-
             if(_handlers.Length > 0 && subscriptions.Count > 0) {
                 foreach(var subscription in subscriptions) {
                     for(var handlerIndex = 0; handlerIndex < _handlers.Length; handlerIndex++) {
@@ -128,31 +108,14 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
 
                         var handler = _handlers[handlerIndex];
                         var index = handlerIndex;
-                        loops.Add(Task.Run(
-                            () => ConsumeLoopAsync(jetStream, consumer, index, handler, lifetime.Token),
+                        AddLoop(Task.Run(
+                            () => ConsumeLoopAsync(jetStream, consumer, index, handler, LifetimeToken),
                             CancellationToken.None));
                     }
                 }
             }
-
-            lock(_sync) {
-                if(_stopping) {
-                    throw new OperationCanceledException("The NATS transport stopped while starting consumers.");
-                }
-
-                _loops = [.. loops];
-            }
         }
         catch {
-            lock(_sync) {
-                _started = false;
-                _stopping = true;
-                _lifetime?.Dispose();
-                _lifetime = null;
-                _connection = null;
-                _jetStream = null;
-            }
-
             if(connection is not null) {
                 await connection.DisposeAsync().ConfigureAwait(false);
             }
@@ -162,72 +125,25 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource? lifetime;
-        NatsConnection? connection;
-        Task[] loops;
+    public override Task StopAsync(CancellationToken cancellationToken = default) =>
+        StopLifecycleAsync(StopCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            _stopping = true;
-            _started = false;
-            lifetime = _lifetime;
+    private async ValueTask StopCoreAsync(CancellationToken cancellationToken) {
+        NatsConnection? connection;
+
+        lock(Sync) {
             connection = _connection;
-            loops = _loops;
-            _lifetime = null;
             _connection = null;
             _jetStream = null;
-            _loops = [];
         }
 
-        lifetime?.Cancel(); // NOSONAR: The synchronous API is intentional for netstandard2.0 compatibility.
-
-        try {
-            if(loops.Length > 0) {
-                try {
-                    await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
-                }
-                catch(Exception exception) {
-                    if(_logger is not null) {
-                        _consumeLoopFailed(_logger, exception);
-                    }
-                }
-            }
-        }
-        finally {
-            if(connection is not null) {
-                await connection.DisposeAsync().ConfigureAwait(false);
-            }
-
-            lifetime?.Dispose();
+        if(connection is not null) {
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
+    protected override async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
         Guard.NotNull(message);
         Guard.NotNull(messageType);
 
@@ -549,7 +465,7 @@ public sealed class NatsTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     private INatsJSContext GetJetStream() {
-        if(!_started || _stopping) {
+        if(!IsStarted || IsStopping) {
             throw new InvalidOperationException("The NATS transport is not started. Call StartAsync before publishing.");
         }
 

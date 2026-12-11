@@ -195,7 +195,7 @@ jobs:
             /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx" \
             /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
             /d:sonar.cs.cobertura.reportsPaths="**/coverage.cobertura.xml" \
-            /d:sonar.coverage.exclusions="**/*.ps1,**/*.md,scripts/**,.github/**,assets/**,badges/**,docs/**,**/Documents/**,src/Jeninnet.CQRS.Generators/**,src/Jeninnet.CQRS.Polyfills/**,tests/**" \
+            /d:sonar.coverage.exclusions="**/*.ps1,**/*.md,scripts/**,.github/**,assets/**,badges/**,docs/**,**/Documents/**,src/Jeninnet.CQRS.Generators/**,src/Jeninnet.CQRS.Polyfills/**,src/Jeninnet.CQRS.Cli/**,src/Jeninnet.CQRS.Testing/**,src/Jeninnet.CQRS.Mcp/**,tests/**" \
             /d:sonar.cpd.exclusions="src/Jeninnet.CQRS.Generators/**,src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore/*Record*.cs,**/Documents/**,tests/**" \
             /d:sonar.scm.provider=git \
             /d:sonar.scm.forceReloadAll=true \

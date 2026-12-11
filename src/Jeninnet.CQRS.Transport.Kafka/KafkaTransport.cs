@@ -26,7 +26,7 @@ namespace Jeninnet.CQRS.Transport.Kafka;
 /// transactions/exactly-once.
 /// </para>
 /// </remarks>
-public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class KafkaTransport : BrokerTransportBase {
     private const string MessageIdHeader = "x-message-id";
     private const string CorrelationHeader = "x-correlation-id";
     private const string CausationHeader = "x-causation-id";
@@ -48,7 +48,6 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     private CancellationTokenSource? _lifetime;
     private volatile bool _started;
     private volatile bool _stopping;
-    private bool _disposed;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Producer, consumer-group, topic, and partitioning options.</param>
@@ -74,11 +73,11 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
+    public override async Task StartAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource lifetime;
 
         lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
+            Guard.NotDisposed(IsDisposed, this);
 
             if(_started) {
                 return;
@@ -173,7 +172,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
+    public override async Task StopAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource? lifetime;
         IProducer<string, byte[]>? producer;
         IConsumer<string, byte[]>[] consumers;
@@ -222,31 +221,7 @@ public sealed class KafkaTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
+    protected override async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
         Guard.NotNull(message);
         Guard.NotNull(messageType);
 

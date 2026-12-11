@@ -83,6 +83,39 @@ internal abstract class SqlQueueDialect {
         $"UPDATE {QualifiedTable(settings)} SET locked_until_utc = NULL, lock_token = NULL, available_at_utc = @AvailableAtUtc " +
         "WHERE sequence = @Sequence AND queue_name = @QueueName AND lock_token = @LockToken";
 
+    protected static async Task<IReadOnlyList<SqlLeasedMessage>> ExecuteLeaseAsync(
+        DbConnection connection,
+        string sql,
+        SqlTransportSettings settings,
+        string queueName,
+        string lockToken,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) {
+#if NET8_0_OR_GREATER
+        await using var command = connection.CreateCommand();
+#else
+#pragma warning disable RCS1261 // DbCommand has no IAsyncDisposable on netstandard2.0.
+        using var command = connection.CreateCommand();
+#pragma warning restore RCS1261
+#endif
+        command.CommandText = sql;
+        command.CommandTimeout = settings.CommandTimeoutSeconds;
+        AddParameter(command, "@BatchSize", settings.BatchSize);
+        AddParameter(command, "@QueueName", queueName);
+        AddParameter(command, "@Now", now.ToUnixTimeMilliseconds());
+        AddParameter(command, "@LockedUntil", now.Add(settings.VisibilityTimeout).ToUnixTimeMilliseconds());
+        AddParameter(command, "@LockToken", lockToken);
+
+        return await ReadLeasedMessagesAsync(command, lockToken, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void AddParameter(DbCommand command, string name, object value) {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
+
     protected static async Task<IReadOnlyList<SqlLeasedMessage>> ReadLeasedMessagesAsync(
         DbCommand command,
         string lockToken,
@@ -90,7 +123,9 @@ internal abstract class SqlQueueDialect {
 #if NET8_0_OR_GREATER
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
 #else
+#pragma warning disable RCS1261 // DbDataReader has no IAsyncDisposable on netstandard2.0.
         using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+#pragma warning restore RCS1261
 #endif
         var messages = new List<SqlLeasedMessage>();
 

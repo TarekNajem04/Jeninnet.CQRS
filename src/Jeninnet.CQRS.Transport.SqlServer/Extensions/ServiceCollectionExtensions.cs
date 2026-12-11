@@ -15,7 +15,7 @@ public static class ServiceCollectionExtensions {
     /// </summary>
     /// <remarks>
     /// The application owns the queue table and its migration. Set
-    /// <see cref="SqlServerTransportOptions.EnsureSchema"/> only for local development or tests.
+    /// <see cref="SqlTransportOptionsBase.EnsureSchema"/> only for local development or tests.
     /// Add at least one <see cref="IMessageTransportHandler"/>; each handler polls its own queue
     /// name, while publish fans out one row per handler. The core dead-letter store is registered.
     /// </remarks>

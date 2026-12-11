@@ -10,10 +10,10 @@ namespace Jeninnet.CQRS.Transport.SqlServer;
 
 /// <summary>
 /// SQL Server queue transport. A row is leased with <c>READPAST</c>/<c>UPDLOCK</c>, completed only
-/// after the handler succeeds, and dead-lettered after <see cref="SqlServerTransportOptions.MaxDeliveryCount"/>.
+/// after the handler succeeds, and dead-lettered after <see cref="SqlTransportOptionsBase.MaxDeliveryCount"/>.
 /// Delivery is at-least-once; the table is shared by all consumer endpoints in the application.
 /// </summary>
-public sealed class SqlServerTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class SqlServerTransport : BrokerTransportBase {
     private readonly SqlQueueTransport _inner;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
@@ -42,21 +42,14 @@ public sealed class SqlServerTransport : IMessageTransport, IAsyncDisposable, ID
         Guard.NotNull(namingConvention);
 
         var value = options.Value;
-        Validate(value);
-
-        var settings = new SqlTransportSettings {
-            ConnectionFactory = () => new SqlConnection(value.ConnectionString),
-            SchemaName = value.SchemaName,
-            TableName = value.TableName,
-            QueuePrefix = StringCompat.IsNullOrWhiteSpace(value.QueuePrefix) ? namingConvention.Prefix : value.QueuePrefix,
-            EnsureSchema = value.EnsureSchema,
-            PollInterval = value.PollInterval,
-            VisibilityTimeout = value.VisibilityTimeout,
-            RetryDelay = value.RetryDelay,
-            MaxDeliveryCount = value.MaxDeliveryCount,
-            BatchSize = value.BatchSize,
-            CommandTimeoutSeconds = value.CommandTimeoutSeconds,
-        };
+        var settings = SqlTransportSettingsFactory.Create(
+            value.ConnectionString,
+            value.SchemaName,
+            value.TableName,
+            value,
+            () => new SqlConnection(value.ConnectionString),
+            namingConvention,
+            "SQL Server");
 
         _inner = new SqlQueueTransport(
             settings,
@@ -71,50 +64,18 @@ public sealed class SqlServerTransport : IMessageTransport, IAsyncDisposable, ID
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken cancellationToken = default) => _inner.StartAsync(cancellationToken);
+    public override Task StartAsync(CancellationToken cancellationToken = default) => SqlTransportDelegation.StartAsync(_inner, cancellationToken);
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken cancellationToken = default) => _inner.StopAsync(cancellationToken);
+    public override Task StopAsync(CancellationToken cancellationToken = default) => SqlTransportDelegation.StopAsync(_inner, cancellationToken);
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        _inner.SendAsync(message, messageType, options, cancellationToken);
+    protected override Task ProduceAsync(
+        object message,
+        Type messageType,
+        TransportMessageOptions? options,
+        TransportDeliveryMode deliveryMode,
+        CancellationToken cancellationToken) =>
+        SqlTransportDelegation.ProduceAsync(_inner, message, messageType, options, deliveryMode, cancellationToken);
 
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        _inner.PublishAsync(message, messageType, options, cancellationToken);
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync() => _inner.DisposeAsync();
-
-    /// <inheritdoc />
-    public void Dispose() => _inner.Dispose();
-
-    private static void Validate(SqlServerTransportOptions options) {
-        if(StringCompat.IsNullOrWhiteSpace(options.ConnectionString)) {
-            throw new ArgumentException("A SQL Server connection string is required.", nameof(options));
-        }
-
-        if(!IsIdentifier(options.SchemaName)) {
-            throw new ArgumentException("The schema name must be a simple SQL identifier.", nameof(options));
-        }
-
-        if(!IsIdentifier(options.TableName)) {
-            throw new ArgumentException("The table name must be a simple SQL identifier.", nameof(options));
-        }
-
-        if(options.PollInterval <= TimeSpan.Zero ||
-           options.VisibilityTimeout <= TimeSpan.Zero ||
-           options.RetryDelay < TimeSpan.Zero) {
-            throw new ArgumentOutOfRangeException(nameof(options), "Poll and visibility timeouts must be greater than zero; retry delay must not be negative.");
-        }
-
-        if(options.MaxDeliveryCount < 1 || options.BatchSize < 1 || options.CommandTimeoutSeconds < 1) {
-            throw new ArgumentOutOfRangeException(nameof(options), "MaxDeliveryCount, BatchSize, and CommandTimeoutSeconds must be at least 1.");
-        }
-    }
-
-    private static bool IsIdentifier(string value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        Regex.IsMatch(value, "^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 }
