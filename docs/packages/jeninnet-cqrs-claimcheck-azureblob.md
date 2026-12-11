@@ -10,7 +10,7 @@ Azure Blob Storage claim-check provider for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.ClaimCheck.AzureBlob --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.ClaimCheck.AzureBlob --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

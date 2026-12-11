@@ -11,7 +11,7 @@ Developer diagnostics CLI for Jeninnet CQRS applications.
 ## Install
 
 ```powershell
-dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.2
+dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

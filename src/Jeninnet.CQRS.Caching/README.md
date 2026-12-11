@@ -6,7 +6,7 @@ implement `ICacheable<TResponse>` are cached; everything else passes through unc
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Caching --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Caching --version 1.0.0-preview.3
 ```
 
 ## Quick start

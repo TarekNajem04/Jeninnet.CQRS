@@ -14,7 +14,7 @@ CAP.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Analyzers --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Analyzers --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

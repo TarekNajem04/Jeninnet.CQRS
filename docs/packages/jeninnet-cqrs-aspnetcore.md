@@ -10,10 +10,10 @@ ASP.NET Core minimal-API endpoint mapping for the Jeninnet CQRS broker.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.Validation --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.AspNetCore --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.Validation --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.AspNetCore --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

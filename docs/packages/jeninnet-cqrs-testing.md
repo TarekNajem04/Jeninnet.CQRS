@@ -10,7 +10,7 @@ CQRS pipeline testing kit: recording broker and specification-style assertions.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

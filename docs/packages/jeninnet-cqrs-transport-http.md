@@ -10,7 +10,7 @@ Outbound HTTP POST transport for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Transport.Http --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Transport.Http --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

@@ -10,7 +10,7 @@ Zero-dependency message contracts for Jeninnet CQRS producers and consumers.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Contracts --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Contracts --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

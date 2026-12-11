@@ -10,7 +10,7 @@ Amazon S3 claim-check provider for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.ClaimCheck.AmazonS3 --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.ClaimCheck.AmazonS3 --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

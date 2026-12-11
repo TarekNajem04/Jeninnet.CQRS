@@ -10,7 +10,7 @@ CQRS pipeline integration for the Jeninnet caching engine.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Caching --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Caching --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

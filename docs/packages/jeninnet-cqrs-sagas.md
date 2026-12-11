@@ -10,7 +10,7 @@ Saga state machines, correlation, and in-memory persistence for the Jeninnet CQR
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Sagas --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Sagas --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

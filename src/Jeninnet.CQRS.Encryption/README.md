@@ -7,7 +7,7 @@ claim-check payloads use the same encrypted envelope without changing their cont
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Encryption --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Encryption --version 1.0.0-preview.3
 ```
 
 ## Quick start

@@ -13,7 +13,7 @@ operations.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Mcp --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Mcp --version 1.0.0-preview.3
 ```
 
 Add `Microsoft.Extensions.Hosting` to the host application if it is not already present.

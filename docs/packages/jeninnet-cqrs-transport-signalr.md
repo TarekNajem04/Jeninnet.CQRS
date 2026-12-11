@@ -10,7 +10,7 @@ SignalR transport for the Jeninnet CQRS pipeline with automatic reconnection.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Transport.SignalR --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Transport.SignalR --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

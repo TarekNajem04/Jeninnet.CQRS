@@ -10,7 +10,7 @@ ErrorOr result adapter for the Jeninnet CQRS validation pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Results.ErrorOr --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Results.ErrorOr --version 1.0.0-preview.3
 ```
 
 ## Target frameworks

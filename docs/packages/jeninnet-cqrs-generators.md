@@ -12,7 +12,7 @@ Compile-time CQRS registration and endpoint metadata source generators for `Jeni
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
