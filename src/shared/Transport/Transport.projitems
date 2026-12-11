@@ -10,8 +10,10 @@
         <Compile Include="$(MSBuildThisFileDirectory)TransportEnvelopeBuilder.cs" Link="TransportEnvelopeBuilder.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)TransportReconnect.cs" Link="TransportReconnect.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)TransportShutdown.cs" Link="TransportShutdown.cs" />
-        <Compile Include="$(MSBuildThisFileDirectory)BrokerTransportBase.cs" Link="BrokerTransportBase.cs" Condition="'$(MSBuildProjectName)' != 'Jeninnet.CQRS'" />
-        <Compile Include="$(MSBuildThisFileDirectory)LifecycleTransportBase.cs" Link="LifecycleTransportBase.cs" Condition="'$(MSBuildProjectName)' != 'Jeninnet.CQRS'" />
-        <Compile Include="$(MSBuildThisFileDirectory)BrokerProduce.cs" Link="BrokerProduce.cs" Condition="'$(MSBuildProjectName)' != 'Jeninnet.CQRS'" />
+        <!-- Only the transports that derive from these bases compile them; linking them into every
+             package would duplicate unused public types and skew per-assembly coverage. -->
+        <Compile Include="$(MSBuildThisFileDirectory)BrokerTransportBase.cs" Link="BrokerTransportBase.cs" Condition="'$(UseCqrsBrokerTransportBase)' == 'true'" />
+        <Compile Include="$(MSBuildThisFileDirectory)LifecycleTransportBase.cs" Link="LifecycleTransportBase.cs" Condition="'$(UseCqrsLifecycleTransportBase)' == 'true'" />
+        <Compile Include="$(MSBuildThisFileDirectory)BrokerProduce.cs" Link="BrokerProduce.cs" Condition="'$(UseCqrsBrokerProduce)' == 'true'" />
     </ItemGroup>
 </Project>

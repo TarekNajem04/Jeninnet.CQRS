@@ -8,6 +8,8 @@
         <UseCqrsLock>true</UseCqrsLock>
         <UseCqrsNetStandardAttributes>true</UseCqrsNetStandardAttributes>
         <UseCqrsTaskWait>true</UseCqrsTaskWait>
+        <UseCqrsBrokerTransportBase>true</UseCqrsBrokerTransportBase>
+        <UseCqrsLifecycleTransportBase>true</UseCqrsLifecycleTransportBase>
     </PropertyGroup>
 
     <ItemGroup>

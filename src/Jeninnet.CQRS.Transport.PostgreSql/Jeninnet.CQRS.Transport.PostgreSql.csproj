@@ -8,6 +8,9 @@
         <UseCqrsGuard>true</UseCqrsGuard>
         <UseCqrsLock>true</UseCqrsLock>
         <UseCqrsTaskWait>true</UseCqrsTaskWait>
+        <UseCqrsBrokerTransportBase>true</UseCqrsBrokerTransportBase>
+        <UseCqrsLifecycleTransportBase>true</UseCqrsLifecycleTransportBase>
+        <UseCqrsBrokerProduce>true</UseCqrsBrokerProduce>
     </PropertyGroup>
 
     <ItemGroup>
