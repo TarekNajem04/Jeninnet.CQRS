@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Jeninnet.CQRS.Sample.MovieManagement": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:10766;http://localhost:10767"
+    }
+  }
+}

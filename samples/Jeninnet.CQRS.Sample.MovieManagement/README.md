@@ -55,7 +55,9 @@ stores.
   labels.
 - **FileQuery:** `/posters` scans image files with the GitIgnore/Glob engine and matches normalized
   file names to localized movie titles.
-- **Font Awesome:** navigation, actions, and status icons use `Jenin.FontAwesome.Blazor`.
+- **Font Awesome:** navigation, actions, and status icons use `Jenin.FontAwesome.Blazor` in
+  webfont mode. The Font Awesome Free CSS, webfonts, and license are self-hosted under
+  `wwwroot/fontawesome`, so the UI works offline and does not depend on a CDN.
 - **Tests:** `tests/Jeninnet.CQRS.Sample.MovieManagement.Tests` covers creation, validation,
   localization, actors, languages, and poster matching on net10.0 and net11.0.
 

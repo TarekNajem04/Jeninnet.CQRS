@@ -107,9 +107,11 @@ app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext
 });
 
 app.MapJeninFontAwesomeAssets(options => {
-    options.AssetMode = FontAwesomeAssetMode.SvgNest;
-    options.StyleSheetUrl = "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css";
-    options.JavaScriptUrl = "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/js/all.min.js";
+    // Self-hosted webfont assets keep the sample working offline and avoid a CDN dependency.
+    // The files and their license live under wwwroot/fontawesome.
+    options.AssetMode = FontAwesomeAssetMode.Webfont;
+    options.StyleSheetUrl = "/fontawesome/css/all.min.css";
+    options.JavaScriptUrl = null;
 });
 app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
