@@ -1,0 +1,140 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@page "/languages"
+@rendermode InteractiveServer
+@inject ICqrsBroker Broker
+@inject UiText Text
+
+<PageTitle>@_title</PageTitle>
+
+<section class="page-head">
+    <h1><Icon IconStyle=IconStyle.Solid IconName="fa-language" /> @_title</h1>
+</section>
+
+<EditForm Model="_model" OnValidSubmit="CreateAsync" class="panel">
+    <DataAnnotationsValidator />
+
+    <div class="grid">
+        <label>
+            <span>@_nameLabel</span>
+            <InputText @bind-Value="_model.Name" />
+        </label>
+
+        <label>
+            <span>@_codeLabel</span>
+            <InputText @bind-Value="_model.CultureCode" />
+        </label>
+    </div>
+
+    <button type="submit" class="primary">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-plus" /> @_createLabel
+    </button>
+
+    @if(!string.IsNullOrWhiteSpace(_error)) {
+        <p class="error">@_error</p>
+    }
+</EditForm>
+
+@if(_languages.Count == 0) {
+    <p class="muted">@_empty</p>
+} else {
+    <table class="table">
+        <thead>
+            <tr>
+                <th>@_nameLabel</th>
+                <th>@_codeLabel</th>
+                <th>@_currentLabel</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach(var language in _languages) {
+                <tr>
+                    <td>@language.Name</td>
+                    <td>@language.CultureCode</td>
+                    <td>@(language.IsCurrent ? "✓" : string.Empty)</td>
+                    <td class="actions">
+                        @if(!language.IsCurrent) {
+                            <button type="button" class="secondary" @onclick="() => SetCurrentAsync(language.Id)">
+                                <Icon IconStyle=IconStyle.Solid IconName="fa-check" />
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<LanguageDto> _languages = [];
+    private readonly CreateLanguageModel _model = new();
+    private string _title = "Languages";
+    private string _nameLabel = "Name";
+    private string _codeLabel = "Culture code";
+    private string _currentLabel = "Current";
+    private string _createLabel = "Create";
+    private string _empty = "No languages yet.";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() {
+        _title = await Text.GetAsync("Nav.Languages");
+        _nameLabel = await Text.GetAsync("Languages.Name");
+        _codeLabel = await Text.GetAsync("Languages.Code");
+        _currentLabel = await Text.GetAsync("Languages.Current");
+        _createLabel = await Text.GetAsync("Common.Create");
+        _empty = await Text.GetAsync("Languages.Empty");
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() {
+        _languages = await Broker.DispatchAsync<GetLanguagesQuery, IReadOnlyList<LanguageDto>>(new GetLanguagesQuery());
+    }
+
+    private async Task CreateAsync() {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync<CreateLanguageCommand, Guid>(new CreateLanguageCommand(
+                Guid.NewGuid(),
+                _model.Name,
+                _model.CultureCode));
+
+            _model.Name = string.Empty;
+            _model.CultureCode = string.Empty;
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private async Task SetCurrentAsync(Guid id) {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync(new SetCurrentLanguageCommand(id));
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private sealed class CreateLanguageModel {
+        [Required]
+        [MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(2)]
+        [MaxLength(5)]
+        public string CultureCode { get; set; } = string.Empty;
+    }
+}

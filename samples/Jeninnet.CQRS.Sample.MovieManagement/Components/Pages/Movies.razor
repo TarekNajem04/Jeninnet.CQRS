@@ -1,0 +1,162 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@page "/movies"
+@rendermode InteractiveServer
+@inject ICqrsBroker Broker
+@inject UiText Text
+
+<PageTitle>@_title</PageTitle>
+
+<section class="page-head">
+    <h1><Icon IconStyle=IconStyle.Solid IconName="fa-clapperboard" /> @_title</h1>
+</section>
+
+<EditForm Model="_model" OnValidSubmit="CreateAsync" class="panel">
+    <DataAnnotationsValidator />
+
+    <div class="grid">
+        <label>
+            <span>@_titleLabel</span>
+            <InputText @bind-Value="_model.Title" />
+        </label>
+
+        <label>
+            <span>@_dateLabel</span>
+            <InputDate @bind-Value="_model.ReleaseDate" />
+        </label>
+
+        <label>
+            <span>@_languageLabel</span>
+            <InputSelect @bind-Value="_model.LanguageCode">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+                <option value="nl">Nederlands</option>
+            </InputSelect>
+        </label>
+    </div>
+
+    <label>
+        <span>@_descriptionLabel</span>
+        <InputTextArea @bind-Value="_model.Description" rows="3" />
+    </label>
+
+    <button type="submit" class="primary">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-plus" /> @_createLabel
+    </button>
+
+    @if(!string.IsNullOrWhiteSpace(_error)) {
+        <p class="error">@_error</p>
+    }
+</EditForm>
+
+@if(_movies.Count == 0) {
+    <p class="muted">@_empty</p>
+} else {
+    <table class="table">
+        <thead>
+            <tr>
+                <th>@_titleLabel</th>
+                <th>@_dateLabel</th>
+                <th>@_actorsLabel</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach(var movie in _movies) {
+                <tr>
+                    <td>@movie.Title</td>
+                    <td>@movie.ReleaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                    <td>@string.Join(", ", movie.Actors.Select(static actor => actor.Name))</td>
+                    <td class="actions">
+                        <button type="button" class="danger" @onclick="() => DeleteAsync(movie.Id)">
+                            <Icon IconStyle=IconStyle.Solid IconName="fa-trash" />
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<MovieDto> _movies = [];
+    private readonly CreateMovieModel _model = new();
+    private string _title = "Movies";
+    private string _titleLabel = "Title";
+    private string _dateLabel = "Release date";
+    private string _languageLabel = "Language";
+    private string _descriptionLabel = "Description";
+    private string _actorsLabel = "Actors";
+    private string _createLabel = "Create";
+    private string _empty = "No movies yet.";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() {
+        _title = await Text.GetAsync("Nav.Movies");
+        _titleLabel = await Text.GetAsync("Movies.Title");
+        _dateLabel = await Text.GetAsync("Movies.ReleaseDate");
+        _languageLabel = await Text.GetAsync("Movies.Language");
+        _descriptionLabel = await Text.GetAsync("Movies.Description");
+        _actorsLabel = await Text.GetAsync("Movies.Actors");
+        _createLabel = await Text.GetAsync("Common.Create");
+        _empty = await Text.GetAsync("Movies.Empty");
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() {
+        _movies = await Broker.DispatchAsync<GetMoviesQuery, IReadOnlyList<MovieDto>>(new GetMoviesQuery());
+    }
+
+    private async Task CreateAsync() {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync<CreateMovieCommand, Guid>(new CreateMovieCommand(
+                Guid.NewGuid(),
+                _model.ReleaseDate,
+                _model.Title,
+                _model.Description,
+                _model.LanguageCode,
+                []));
+
+            _model.Title = string.Empty;
+            _model.Description = string.Empty;
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private async Task DeleteAsync(Guid id) {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync(new SoftDeleteMovieCommand(id));
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private sealed class CreateMovieModel {
+        [Required]
+        [MaxLength(200)]
+        public string Title { get; set; } = string.Empty;
+
+        [MaxLength(2000)]
+        public string Description { get; set; } = string.Empty;
+
+        public DateOnly ReleaseDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+        [Required]
+        public string LanguageCode { get; set; } = "en";
+    }
+}

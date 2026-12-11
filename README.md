@@ -31,6 +31,7 @@
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
 - **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+- **Compatibility:** previews are development snapshots. There is **no source or binary compatibility guarantee between previews**; breaking changes are allowed and recorded in MIGRATIONS. Compatibility begins at `1.0.0.0` (SemVer after that).
 - **Features:** 41 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
 - **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
@@ -104,6 +105,7 @@ public sealed class GetProductHandler : IQueryHandler<GetProductQuery, Product> 
 | `samples/Jeninnet.CQRS.Sample.WebApi` | Pipeline behind controllers, health checks, OpenAPI, SQLite idempotency |
 | `samples/Jeninnet.CQRS.Sample.EndToEnd` | Validation failure, retry success, cache hit, idempotent replay — self-verified |
 | `samples/Jeninnet.CQRS.Sample.AotSmoke` | NativeAOT trim proof for generated dispatch and deferred rehydration (stage → restart → replay) |
+| `samples/Jeninnet.CQRS.Sample.MovieManagement` | Movie management port: CQRS, validation, localization (en/ar/nl), FileQuery poster scan, EF Core SQLite/SQL Server, and Font Awesome Blazor |
 
 Each sample has run instructions in its own `README.md`.
 

@@ -1,0 +1,161 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@page "/actors"
+@rendermode InteractiveServer
+@inject ICqrsBroker Broker
+@inject UiText Text
+
+<PageTitle>@_title</PageTitle>
+
+<section class="page-head">
+    <h1><Icon IconStyle=IconStyle.Solid IconName="fa-users" /> @_title</h1>
+</section>
+
+<EditForm Model="_model" OnValidSubmit="CreateAsync" class="panel">
+    <DataAnnotationsValidator />
+
+    <div class="grid">
+        <label>
+            <span>@_nameLabel</span>
+            <InputText @bind-Value="_model.Name" />
+        </label>
+
+        <label>
+            <span>@_birthDateLabel</span>
+            <InputDate @bind-Value="_model.BirthDate" />
+        </label>
+
+        <label>
+            <span>@_languageLabel</span>
+            <InputSelect @bind-Value="_model.LanguageCode">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+                <option value="nl">Nederlands</option>
+            </InputSelect>
+        </label>
+    </div>
+
+    <label>
+        <span>@_biographyLabel</span>
+        <InputTextArea @bind-Value="_model.Biography" rows="3" />
+    </label>
+
+    <button type="submit" class="primary">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-plus" /> @_createLabel
+    </button>
+
+    @if(!string.IsNullOrWhiteSpace(_error)) {
+        <p class="error">@_error</p>
+    }
+</EditForm>
+
+@if(_actors.Count == 0) {
+    <p class="muted">@_empty</p>
+} else {
+    <table class="table">
+        <thead>
+            <tr>
+                <th>@_nameLabel</th>
+                <th>@_birthDateLabel</th>
+                <th>@_moviesLabel</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach(var actor in _actors) {
+                <tr>
+                    <td>@actor.Name</td>
+                    <td>@actor.BirthDate.ToString("yyyy-MM-dd")</td>
+                    <td>@string.Join(", ", actor.Movies.Select(static movie => movie.Title))</td>
+                    <td class="actions">
+                        <button type="button" class="danger" @onclick="() => DeleteAsync(actor.Id)">
+                            <Icon IconStyle=IconStyle.Solid IconName="fa-trash" />
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<ActorDto> _actors = [];
+    private readonly CreateActorModel _model = new();
+    private string _title = "Actors";
+    private string _nameLabel = "Name";
+    private string _birthDateLabel = "Birth date";
+    private string _languageLabel = "Language";
+    private string _biographyLabel = "Biography";
+    private string _moviesLabel = "Movies";
+    private string _createLabel = "Create";
+    private string _empty = "No actors yet.";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() {
+        _title = await Text.GetAsync("Nav.Actors");
+        _nameLabel = await Text.GetAsync("Actors.Name");
+        _birthDateLabel = await Text.GetAsync("Actors.BirthDate");
+        _languageLabel = await Text.GetAsync("Actors.Language");
+        _biographyLabel = await Text.GetAsync("Actors.Biography");
+        _moviesLabel = await Text.GetAsync("Movies.Title");
+        _createLabel = await Text.GetAsync("Common.Create");
+        _empty = await Text.GetAsync("Actors.Empty");
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() {
+        _actors = await Broker.DispatchAsync<GetActorsQuery, IReadOnlyList<ActorDto>>(new GetActorsQuery());
+    }
+
+    private async Task CreateAsync() {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync<CreateActorCommand, Guid>(new CreateActorCommand(
+                Guid.NewGuid(),
+                _model.BirthDate,
+                _model.Name,
+                _model.Biography,
+                _model.LanguageCode));
+
+            _model.Name = string.Empty;
+            _model.Biography = string.Empty;
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private async Task DeleteAsync(Guid id) {
+        _error = null;
+
+        try {
+            await Broker.DispatchAsync(new SoftDeleteActorCommand(id));
+            await LoadAsync();
+        }
+        catch(ValidationException exception) {
+            _error = string.Join(" ", exception.Errors.Select(static error => error.Message ?? error.MessageId.Id));
+        }
+    }
+
+    private sealed class CreateActorModel {
+        [Required]
+        [MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(2000)]
+        public string Biography { get; set; } = string.Empty;
+
+        public DateOnly BirthDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+        [Required]
+        public string LanguageCode { get; set; } = "en";
+    }
+}

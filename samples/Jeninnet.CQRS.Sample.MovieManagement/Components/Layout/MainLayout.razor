@@ -1,0 +1,41 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<div class="page">
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <main>
+        <div class="top-row">
+            <span class="muted">Jeninnet.CQRS.Sample.MovieManagement</span>
+            <span class="cultures">
+                <a href="/culture/en?returnUrl=@CurrentPath">EN</a>
+                <a href="/culture/ar?returnUrl=@CurrentPath">العربية</a>
+                <a href="/culture/nl?returnUrl=@CurrentPath">NL</a>
+            </span>
+        </div>
+
+        <article class="content">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    private string CurrentPath {
+        get {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+
+            return string.IsNullOrWhiteSpace(relative) ? "/" : "/" + relative;
+        }
+    }
+}
