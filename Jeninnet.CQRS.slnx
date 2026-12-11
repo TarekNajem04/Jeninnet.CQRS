@@ -30,6 +30,7 @@
   <Folder Name="/.github/workflows/">
     <File Path=".github/workflows/auto-approve-dependabot.yml" />
     <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/codeql.yml" />
     <File Path=".github/workflows/docs-pages.yml" />
     <File Path=".github/workflows/nuget-publish.yml" />
     <File Path=".github/workflows/sonarcloud.yml" />
