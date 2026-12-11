@@ -1,4 +1,4 @@
-# Roadmap
+﻿# Roadmap
 
 Direction for Jeninnet.CQRS. Items are ordered by release, not by promised date.
 The delivery ledger is maintained in the maintainer's local workspace; this roadmap is the public
@@ -40,6 +40,23 @@ ship compiled EF Core models and schema-registry integration, and revisit the de
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
 `netstandard2.0` client split, `ADR-0011` MQTTnet 5). Run the quarterly release audit before the
 next preview.
+
+### Known gaps and dependency pins (2026-12-11)
+
+- OpenAPI per-member constraints are pending the published `Jeninnet.Validation.OpenApi`
+  `1.0.0-preview.5`; JSON Schema and client rules remain the authoritative full contract until then.
+- Validation localization/DataAnnotations bridge completeness is owned by the sibling Validation
+  release, not duplicated in CQRS.
+- OpenTelemetry messaging semantic conventions and bulk replay/requeue/dead-letter operations are
+  post-1.0 tasks.
+- Per-transport AOT is certified for InMemory/HTTP/NATS; the other providers are trim-clean, with
+  RabbitMQ and MQTT carrying documented reflection exceptions.
+- Shared cross-product samples remain a post-1.0 decision.
+- Dependency pins: EF Core stays on 10.0.16 for `net10.0` because EF Core 11 ships a `net11.0`
+  asset only; MQTTnet stays on 4.3.7 because 5.x has no `netstandard2.0` asset; the Validation
+  packages stay on `1.0.0-preview.4` until preview.5 is published.
+- Exactly-once messaging, event sourcing, multi-region, commercial SLA, and handler authorization
+  remain explicit boundaries (ADR-0015–0018).
 
 # 1.0.0-preview.2 — Published, 2026-12-09
 

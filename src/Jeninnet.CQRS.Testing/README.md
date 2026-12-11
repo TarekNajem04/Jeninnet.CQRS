@@ -131,3 +131,7 @@ completed.ShouldHavePublished<ShipOrder>();
 Pass an `EfSagaStore` as the second constructor argument to exercise durable persistence.
 `ISagaRepository<TState>` wraps any `ISagaStore`; the in-memory and EF stores pass the same
 repository contract suite, including stale-version rejection.
+
+The recording broker captures follow-up commands and notifications only. It does not execute
+batch dispatch; the three `DispatchBatchAsync`/`DispatchQueryBatchAsync` overloads throw
+`NotSupportedException` by design. Saga transitions do not use batch dispatch.
