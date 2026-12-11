@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <Description>Zero-dependency message contracts for Jeninnet CQRS producers and consumers.</Description>
@@ -8,7 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- netstandard2.0-only package: the build-time net462 reference-assembly package is not a dependency. -->
+        <!-- Portable contract package (netstandard2.0 plus the runtime TFMs): the build-time net462 reference-assembly package is not a dependency. -->
         <PackageReference Remove="Microsoft.NETFramework.ReferenceAssemblies.net462" />
     </ItemGroup>
 

@@ -26,7 +26,33 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 ## [Unreleased]
 
-**Status:** Development and maintenance line after `1.0.0-preview.2`. Nothing has landed yet.
+**Status:** Development and maintenance line after `1.0.0-preview.2`.
+
+### Added
+
+- The developer CLI (`Jeninnet.CQRS.Cli`) now carries `net10.0` and `net11.0` tool assets; the
+  global tool selects the asset matching the installed runtime.
+- A generator regression test covers nullable reference result types (`IQuery<T?>`, `ICommand<T?>`),
+  and the generator docs record the behavior.
+
+### Changed
+
+- Dependency refresh: AWSSDK.S3 4.1.4.3, AWSSDK.SQS/SimpleNotificationService 4.1.0.6,
+  Google.Protobuf 3.37.0, MessagePack 4.1.1, Jeninnet.Assertions 1.3.0, and
+  Microsoft.Bcl.Cryptography 11.0.1. MQTTnet stays on 4.3 (ADR-0011); EF Core stays on the
+  framework-specific 10.0.16/11.0.1 split.
+- Explicit `using` directives in the product source moved to each project's `GlobalUsings.cs`.
+- GitHub Actions were verified against their latest releases; no workflow version changes were
+  required.
+
+### Fixed
+
+- Source-generated registrations preserve nullable reference annotations and no longer fail with
+  CS8631 for `IQuery<T?>`/`ICommand<T?>`.
+- Shared transport bases are compiled only into packages that use them, removing unused public
+  types and duplicate uncovered coverage.
+- The runtime coverage report excludes the compile-time generator assembly; the generator itself
+  is covered by its regression test.
 
 ---
 

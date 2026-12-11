@@ -1,7 +1,7 @@
-# Jeninnet.CQRS.Contracts
+﻿# Jeninnet.CQRS.Contracts
 
 Zero-dependency message contracts for producers and consumers that do not reference the CQRS
-runtime. Target: `netstandard2.0`; no package references.
+runtime. Targets: `netstandard2.0`, `net10.0`, and `net11.0`; no package references.
 
 ```csharp
 using Jeninnet.CQRS;

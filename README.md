@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="https://raw.githubusercontent.com/TarekNajem04/Jeninnet.CQRS/main/assets/icon.png" alt="Jeninnet.CQRS icon" width="128" />
 </p>
 
@@ -112,8 +112,9 @@ Each sample has run instructions in its own `README.md`.
 | Package group | Targets | Notes |
 |---|---|---|
 | Core, Caching, Idempotency, Resilience, Diagnostics, HealthChecks, Testing, Sagas | `net462`, `netstandard2.0`, `net10.0`, `net11.0` | Dispatch pipeline and in-memory stores; `net462` is a supported but frozen surface (ADR-0006). |
-| `Jeninnet.CQRS.Contracts` | `netstandard2.0` | Zero-dependency message markers and metadata (ADR-0009). |
-| Transports (RabbitMQ, Kafka, Azure Service Bus, AWS SQS/SNS, MQTT, HTTP, Redis, Google Pub/Sub) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
+| ClaimCheck (Amazon S3, Azure Blob, FileSystem) | `netstandard2.0`, `net10.0`, `net11.0` | Content-addressed payload storage; provider SDKs ship `netstandard2.0` legs. |
+| `Jeninnet.CQRS.Contracts` | `netstandard2.0`, `net10.0`, `net11.0` | Zero-dependency message markers and metadata; handler interfaces stay in core (ADR-0009). |
+| Transports (AWS SQS/SNS, Azure Service Bus, Azure Storage Queues, Google Pub/Sub, HTTP, Kafka, MQTT, NATS, RabbitMQ, Redis, SQL Server, PostgreSQL) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
 | `Jeninnet.CQRS.Transport.Grpc` | `net10.0`, `net11.0` | gRPC server and client use the ASP.NET Core shared framework and HTTP/2; no `netstandard2.0` asset. |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
@@ -122,8 +123,10 @@ Each sample has run instructions in its own `README.md`.
 | `Jeninnet.CQRS.Validation` + three result adapters | `net10.0`, `net11.0` | Blocked by `Jeninnet.Validation.Abstractions` (ADR-0001/0002); no net462/netstandard2.0. |
 | `Jeninnet.CQRS.FluentValidation` | `net10.0`, `net11.0` | FluentValidation 12 is net8-only (ADR-0003). |
 | `Jeninnet.CQRS.AspNetCore` | `net10.0`, `net11.0` | ASP.NET Core shared framework has no netstandard2.0/net462 (ADR-0005). |
+| `Jeninnet.CQRS.Encryption` | `net10.0`, `net11.0` | Platform AES-GCM; no `netstandard2.0`/`net462` asset. |
 | `Jeninnet.CQRS.Mcp` | `net10.0`, `net11.0` | Optional read-only MCP server; the MCP SDK uses reflection/JSON serialization and is outside the NativeAOT claim. |
-| `Jeninnet.CQRS.Generators` | `netstandard2.0` | Analyzer asset, runtime-agnostic by design. |
+| Analyzers and Generators (`Jeninnet.CQRS.Analyzers`, `Jeninnet.CQRS.Generators`) | `netstandard2.0` | Roslyn assets, runtime-agnostic by design. |
+| `Jeninnet.CQRS.Cli` | `net10.0`, `net11.0` | Global developer tool; not a runtime dependency. |
 | Samples | `net11.0` (`WebApi`, `AotSmoke`), `net10.0;net11.0` (Console, EndToEnd) | Demos only, never packed. |
 
 The shared multi-runtime set is defined once as `RuntimeTargetFrameworks` in `Directory.Build.props`.

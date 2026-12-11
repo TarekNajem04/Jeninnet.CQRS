@@ -53,6 +53,9 @@ Register an open generic pipeline behavior explicitly:
 services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 ```
 
+Nullable reference result types (`IQuery<T?>`, `ICommand<T?>`) keep their annotation in the
+generated registrations, so `AddCqrs()` registers them without the CS8631 nullability mismatch.
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)

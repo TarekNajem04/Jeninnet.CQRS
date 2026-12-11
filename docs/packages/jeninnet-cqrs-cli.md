@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Cli
+﻿# Jeninnet.CQRS.Cli
 
 Developer diagnostics CLI for Jeninnet CQRS applications.
 
@@ -16,7 +16,7 @@ dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.3
 
 ## Target frameworks
 
-`net10.0`
+`net10.0;net11.0`
 
 ## Dependencies
 

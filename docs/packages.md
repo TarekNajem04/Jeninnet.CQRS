@@ -1,4 +1,4 @@
-# Packages
+﻿# Packages
 
 **Current preview:** `1.0.0-preview.2` — 41 packages.
 
@@ -57,8 +57,7 @@ Every package has a dedicated documentation page in this folder and is also docu
 | `netstandard2.0` | 2 | Analyzer/generator assets loaded by Roslyn hosts. |
 | `netstandard2.0;net10.0;net11.0` | 17 | Portable contracts/runtime packages whose dependencies support `netstandard2.0`. |
 | `net462;netstandard2.0;net10.0;net11.0` | 8 | Dispatch/observability/durability surface characterized for .NET Framework 4.6.2 (ADR-0006). |
-| `net10.0` | 1 | Developer CLI tool; not a runtime library. |
-| `net10.0;net11.0` | 13 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, EF Core per ADR-0004, platform AES-GCM, or the MCP SDK). |
+| `net10.0;net11.0` | 14 | Framework/dependency floor (ASP.NET Core, FluentValidation, SignalR, gRPC, validation/result adapters, EF Core per ADR-0004, platform AES-GCM, or the MCP SDK) plus the developer CLI tool. |
 
 Non-packable source-only projects (for example polyfills) are intentionally excluded.
 
