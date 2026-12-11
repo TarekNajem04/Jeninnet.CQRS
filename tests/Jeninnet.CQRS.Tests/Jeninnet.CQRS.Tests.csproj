@@ -26,4 +26,8 @@
       <ProjectReference Include="..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\shared\Jeninnet.CQRS.Outbox.Contracts\Jeninnet.CQRS.Outbox.Contracts.csproj" />
+    </ItemGroup>
+
 </Project>

@@ -77,6 +77,44 @@ The relay leases rows, honors send/publish, sets the store key as the transport 
 completes a row only after the broker accepts it. A lease expiry can redeliver the same row, so
 consumers must be idempotent. A poison row moves to `IDeadLetterStore` with its last error.
 
+## Atomic staging with a business transaction
+
+The shipped `IOutboxStore` stages after the surrounding business transaction commits through the
+transaction participant. It does **not** enlist in an arbitrary `DbTransaction`; that keeps the
+core package provider-neutral and AOT-friendly. Two patterns are supported:
+
+- **Default (recommended for most hosts):** register `AddCqrsTransactionBehavior()` and the
+  notification/command outbox. A rollback discards staged work; a commit stages it. The documented
+  crash window between the business commit and the durable stage remains (ADR-0017).
+- **Strict same-transaction staging:** implement a provider-specific `IOutboxStore` over the same
+  table/connection as the business data. For EF Core, keep the business entities and the outbox
+  row in one `DbContext` transaction; for ADO.NET, insert both rows through the same
+  `DbConnection`/`DbTransaction`. Implement `StageAsync`, `ListAsync`, `CompleteAsync`, and the
+  lease methods on that table and register the store as `IOutboxStore`. The core never references
+  EF Core or a provider SDK.
+
+The conformance suite in `tests/shared/Jeninnet.CQRS.Outbox.Contracts` is the behavioral contract
+a custom store must pass (stage/list/complete, lease exclusivity and expiry, owner checks, retry
+backoff, release, versioning, and concurrent peer claims).
+
+## Retention and cleanup
+
+Completed outbox rows can be archived or deleted by the hosted retention sweeper:
+
+```csharp
+builder.Services.AddCqrsEfRetention(options => {
+    options.DryRun = false;
+    options.Policies[RetentionStoreNames.Outbox] = new RetentionPolicy {
+        Retention = TimeSpan.FromDays(30),
+        Action = RetentionAction.Archive,
+    };
+});
+```
+
+`AddCqrsEfRetention` registers the outbox, inbox, dead-letter, and job adapters; a store without a
+policy is never touched, and dry-run is the default. `AddCqrsRetention()` alone registers the
+sweeper and lets a custom `IRetentionStore` provide the same contract.
+
 ## Guarantees and limits
 
 - **At-least-once, not exactly-once.** The row is staged by the transaction participant after the

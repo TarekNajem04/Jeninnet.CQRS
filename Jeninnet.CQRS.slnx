@@ -212,5 +212,6 @@
   <Folder Name="/Tests/Shared/">
     <Project Path="tests/shared/Jeninnet.CQRS.Sagas.Contracts/Jeninnet.CQRS.Sagas.Contracts.csproj" />
     <Project Path="tests/shared/Jeninnet.CQRS.Transport.Contracts/Jeninnet.CQRS.Transport.Contracts.csproj" />
+    <Project Path="tests/shared/Jeninnet.CQRS.Outbox.Contracts/Jeninnet.CQRS.Outbox.Contracts.csproj" />
   </Folder>
 </Solution>
