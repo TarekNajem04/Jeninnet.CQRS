@@ -6,6 +6,8 @@
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <!-- TFM-specific versions belong here as conditional PackageVersion items; keep
+         PackageReference items versionless under central package management. -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
     <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.6" />
     <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.6" />

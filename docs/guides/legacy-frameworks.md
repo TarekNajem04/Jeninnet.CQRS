@@ -1,4 +1,4 @@
-# Legacy framework support
+﻿# Legacy framework support
 
 ## Why it exists
 
@@ -27,7 +27,7 @@ package metadata.
 | Payload encryption | ❌ | ❌ | `net10`/`net11` only (platform AES-GCM) |
 | EF Core stores | ❌ | ❌ | `net10`/`net11` only (ADR-0004) |
 | ASP.NET Core endpoints | ❌ | ❌ | modern TFMs only (ADR-0005) |
-| CLI / dev host | ❌ | ❌ | developer tooling is net10 |
+| CLI / dev host | ❌ | ❌ | developer tooling targets net10.0/net11.0 |
 
 ## How it is certified
 
@@ -44,6 +44,23 @@ The script:
 
 The existing `Jeninnet.CQRS.Sample.NetFramework` remains the source-level smoke; the consumer script
 is the package-install proof. The `legacy-consumer` CI job runs on Windows.
+
+## MSBuild TFM conditions
+
+The repository uses conditions in three deliberate layers:
+
+- `TargetFrameworks` selects the supported TFMs.
+- `Directory.Packages.props` carries conditional `PackageVersion` items when the same package has
+  different versions per TFM (EF Core is the current example). This is the preferred place for a
+  version split: `PackageReference` items stay versionless under central package management.
+- Project `ItemGroup` conditions add packages or source files that exist only for some TFMs (the
+  `netstandard2.0`/`net462` shims are the current example).
+
+Use the exact TFM (`net11.0`, not `net11`). `TargetFramework` is empty in the outer multi-targeting
+build; conditions are evaluated in the inner build. For code, prefer `#if NET11_0_OR_GREATER` over
+a project condition. A condition selects package or compile inputs, not API compatibility: when two
+package majors have different APIs (MQTTnet 4 vs 5), a condition alone is not enough; the source must
+also be ported or split.
 
 ## Limits
 
