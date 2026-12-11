@@ -5,8 +5,6 @@
 // Licensed under the MIT License.
 //
 
-using Jeninnet.CQRS.Transports;
-
 namespace Jeninnet.CQRS.Transport.Nats.Tests;
 
 [TestClass]

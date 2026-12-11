@@ -5,13 +5,6 @@
 // Licensed under the MIT License.
 //
 #pragma warning disable RCS1261 // netstandard2.0 data providers expose synchronous disposal only.
-using System.Data.Common;
-using System.Text.Json;
-using Jeninnet.CQRS.DeadLetters;
-using Jeninnet.CQRS.DeferredDelivery;
-using Jeninnet.CQRS.Serialization;
-using Jeninnet.CQRS.Transports;
-
 namespace Jeninnet.CQRS.Transport.Sql;
 
 /// <summary>

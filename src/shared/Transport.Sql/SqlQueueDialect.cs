@@ -4,8 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Data.Common;
-
 namespace Jeninnet.CQRS.Transport.Sql;
 
 /// <summary>One row leased from the SQL queue for a single handler attempt.</summary>

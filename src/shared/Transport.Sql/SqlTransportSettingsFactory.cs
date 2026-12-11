@@ -4,9 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Data.Common;
-using Jeninnet.CQRS.Transports;
-
 namespace Jeninnet.CQRS.Transport.Sql;
 
 /// <summary>Maps provider options into the shared queue settings and validates them once.</summary>

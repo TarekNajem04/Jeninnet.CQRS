@@ -4,8 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Linq.Expressions;
-
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 /// <summary>Shared filter composition for the read-only EF admin stores.</summary>

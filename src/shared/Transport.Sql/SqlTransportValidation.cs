@@ -4,8 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using System.Text.RegularExpressions;
-
 namespace Jeninnet.CQRS.Transport.Sql;
 
 /// <summary>Shared option validation for the SQL Server and PostgreSQL transports.</summary>

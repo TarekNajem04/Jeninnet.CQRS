@@ -4,8 +4,6 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
-using Jeninnet.CQRS.Durability.EntityFrameworkCore;
-
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 
 /// <summary>
