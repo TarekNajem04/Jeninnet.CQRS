@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
@@ -87,7 +87,11 @@ internal abstract class SqlQueueDialect {
         DbCommand command,
         string lockToken,
         CancellationToken cancellationToken) {
+#if NET8_0_OR_GREATER
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+#else
+        using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+#endif
         var messages = new List<SqlLeasedMessage>();
 
         while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) {
