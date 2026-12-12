@@ -1,4 +1,4 @@
-# Transports
+﻿# Transports
 
 ## Problem
 
@@ -25,7 +25,8 @@ Pick one transport provider:
 
 > **MQTT reach:** `Jeninnet.CQRS.Transport.Mqtt` is modern-only (`net10.0`/`net11.0`) since
 > `1.0.0-preview.3` and uses MQTTnet 5. Legacy `netstandard2.0`/`net462` consumers pin
-> `1.0.0-preview.2` or implement a custom `IMessageTransport` (ADR-0011).
+> `1.0.0-preview.2` or implement a custom `IMessageTransport`
+> ([ADR-0011](../adr/ADR-0011-mqttnet-5-modern-tfm.md)).
 
 ## Typical setup
 

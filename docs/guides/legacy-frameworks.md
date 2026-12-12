@@ -67,8 +67,9 @@ also be ported or split.
 - `net462` is Windows-only; the script skips the executable on non-Windows hosts.
 - Hosting, EF Core, validation, ASP.NET Core, and SignalR are outside the `net462` surface.
 - Packages that depend on modern frameworks remain modern-only by ADR; do not force them down.
-- The MQTT transport is modern-only since `1.0.0-preview.3` (ADR-0011); `netstandard2.0`/
-  `net462` consumers pin `1.0.0-preview.2` or implement a custom `IMessageTransport`.
+- The MQTT transport is modern-only since `1.0.0-preview.3`
+  ([ADR-0011](../adr/ADR-0011-mqttnet-5-modern-tfm.md)); `netstandard2.0`/`net462` consumers pin
+  `1.0.0-preview.2` or implement a custom `IMessageTransport`.
 - The package feed is local to the test run; no public package is published by this check.
 
 ## Links
