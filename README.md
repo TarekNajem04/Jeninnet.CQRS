@@ -116,7 +116,7 @@ Each sample has run instructions in its own `README.md`.
 | ClaimCheck (Amazon S3, Azure Blob, FileSystem) | `netstandard2.0`, `net10.0`, `net11.0` | Content-addressed payload storage; provider SDKs ship `netstandard2.0` legs. |
 | `Jeninnet.CQRS.Contracts` | `netstandard2.0`, `net10.0`, `net11.0` | Zero-dependency message markers and metadata; handler interfaces stay in core (ADR-0009). |
 | Transports (AWS SQS/SNS, Azure Service Bus, Azure Storage Queues, Google Pub/Sub, HTTP, Kafka, NATS, RabbitMQ, Redis, SQL Server, PostgreSQL) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs. |
-| `Jeninnet.CQRS.Transport.Mqtt` | `net10.0`, `net11.0` | MQTTnet 5 is the primary path; the 4.3 `netstandard2.0` package is frozen (ADR-0011). |
+| `Jeninnet.CQRS.Transport.Mqtt` | `net10.0`, `net11.0` | MQTTnet 5; legacy `netstandard2.0` users pin `1.0.0-preview.2` (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
 | `Jeninnet.CQRS.Transport.Grpc` | `net10.0`, `net11.0` | gRPC server and client use the ASP.NET Core shared framework and HTTP/2; no `netstandard2.0` asset. |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
