@@ -206,24 +206,18 @@ jobs:
           -ExpectedPackageCount 41
           -ExpectedSymbolCount 39
 
-      - name: Build release notes from CHANGELOG
-        shell: pwsh
-        run: >
-          ./scripts/release/release-notes.ps1
-          -Version "${{ steps.version.outputs.version }}"
-          -Changelog CHANGELOG.md
-          -Output artifacts/release-notes.md
-
-      - name: Prefer hand-written release notes
+      - name: Select release notes
         shell: pwsh
         run: |
-          $handWritten = "docs/releases/v${{ steps.version.outputs.version }}.md"
+          $version = "${{ steps.version.outputs.version }}"
+          $handWritten = "docs/releases/v$version.md"
           if (Test-Path $handWritten) {
             Copy-Item $handWritten artifacts/release-notes.md -Force
             Write-Host "Using hand-written release notes: $handWritten"
           }
           else {
-            Write-Warning "No hand-written release notes at $handWritten; using generated notes."
+            Write-Host "No hand-written release notes at $handWritten; generating from CHANGELOG."
+            ./scripts/release/release-notes.ps1 -Version $version -Changelog CHANGELOG.md -Output artifacts/release-notes.md
           }
 
       # ---------------------------------------------------------
