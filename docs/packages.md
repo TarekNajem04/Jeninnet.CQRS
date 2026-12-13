@@ -1,6 +1,6 @@
 ﻿# Packages
 
-**Current preview:** `1.0.0-preview.2` — 41 packages.
+**Current line:** `1.0.0-preview.3` in release preparation; latest published preview is `1.0.0-preview.2` (2026-12-09). The catalogue contains 41 packages.
 
 Every package has a dedicated documentation page in this folder and is also documented from XML comments in the [API reference](xref:Jeninnet.CQRS). The package README shipped inside each NuGet package remains the package-level source of truth.
 

@@ -29,7 +29,7 @@ summary.
 | `1.0.0-preview.3` | **In preparation** | MQTTnet 5, Validation preview.5 OpenAPI constraints, outbox conformance, test hardening, sample/docs refresh |
 | `1.0.0-preview.2` | **Published — 2026-12-09** | Durability schema versioning, transport hardening, dependency refresh, test-infrastructure work |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
-| `1.0.0-preview.3` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
+| `1.0.0-preview.4` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
 | `1.0.0-rc.1` … `rc.N` | **Conditional** | Release-candidate hardening; release-blocking fixes only |
 | `1.0.0` | **Planned compatibility boundary** | First official `1.0.0.0`; compiled EF Core models; schema registry |
 | `1.1.0-preview.1` … `1.1.0` | **Planned** | Post-1.0 additive capabilities under SemVer |
