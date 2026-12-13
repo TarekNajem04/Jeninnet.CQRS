@@ -11,6 +11,23 @@ namespace Jeninnet.CQRS.Transport.Sql;
 /// application-owned: enable <see cref="EnsureSchema"/> only for local development or tests.
 /// </summary>
 public abstract class SqlTransportOptionsBase {
+    /// <summary>Initializes the provider-specific schema and table defaults.</summary>
+    /// <param name="schemaName">The default schema name.</param>
+    /// <param name="tableName">The default queue table name.</param>
+    protected SqlTransportOptionsBase(string schemaName, string tableName) {
+        SchemaName = schemaName;
+        TableName = tableName;
+    }
+
+    /// <summary>Gets or sets the provider connection string. Required.</summary>
+    public string ConnectionString { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the schema that owns the queue table.</summary>
+    public string SchemaName { get; set; }
+
+    /// <summary>Gets or sets the queue table name.</summary>
+    public string TableName { get; set; }
+
     /// <summary>
     /// Gets or sets the queue-name prefix. Set a unique value per application; when omitted, the
     /// registered <see cref="TransportNamingConvention.Prefix"/> is used.

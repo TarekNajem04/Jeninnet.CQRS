@@ -1,4 +1,4 @@
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <!--
         Provider-neutral SQL queue engine. Imported by the SQL Server and PostgreSQL packages so
         both adapters share the lease/retry/dead-letter state machine without a runtime base package.
@@ -11,5 +11,6 @@
         <Compile Include="$(MSBuildThisFileDirectory)SqlTransportValidation.cs" Link="SqlTransportValidation.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)SqlTransportSettingsFactory.cs" Link="SqlTransportSettingsFactory.cs" />
         <Compile Include="$(MSBuildThisFileDirectory)SqlTransportDelegation.cs" Link="SqlTransportDelegation.cs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SqlQueueTransportBase.cs" Link="SqlQueueTransportBase.cs" />
     </ItemGroup>
 </Project>

@@ -13,9 +13,7 @@ namespace Jeninnet.CQRS.Transport.PostgreSql;
 /// after the handler succeeds, and dead-lettered after
 /// <see cref="SqlTransportOptionsBase.MaxDeliveryCount"/>. Delivery is at-least-once.
 /// </summary>
-public sealed class PostgreSqlTransport : BrokerTransportBase {
-    private readonly SqlQueueTransport _inner;
-
+public sealed class PostgreSqlTransport : SqlQueueTransportBase {
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Connection, table, polling, and retry options.</param>
     /// <param name="serializer">The payload serializer used to build envelopes.</param>
@@ -37,7 +35,19 @@ public sealed class PostgreSqlTransport : BrokerTransportBase {
         IDeadLetterStore deadLetters,
         ReceiveFilterPipeline? receivePipeline = null,
         MessageObserverInvoker? observers = null,
-        ITransportFaultInjector? faults = null) {
+        ITransportFaultInjector? faults = null)
+        : base(BuildInner(options, serializer, handlers, namingConvention, deadLetters, receivePipeline, observers, faults)) {
+    }
+
+    private static SqlQueueTransport BuildInner(
+        IOptions<PostgreSqlTransportOptions> options,
+        IMessageSerializer serializer,
+        IEnumerable<IMessageTransportHandler> handlers,
+        TransportNamingConvention namingConvention,
+        IDeadLetterStore deadLetters,
+        ReceiveFilterPipeline? receivePipeline,
+        MessageObserverInvoker? observers,
+        ITransportFaultInjector? faults) {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(namingConvention);
 
@@ -51,7 +61,7 @@ public sealed class PostgreSqlTransport : BrokerTransportBase {
             namingConvention,
             "PostgreSQL");
 
-        _inner = new SqlQueueTransport(
+        return new SqlQueueTransport(
             settings,
             PostgreSqlDialect.Instance,
             serializer,
@@ -62,20 +72,4 @@ public sealed class PostgreSqlTransport : BrokerTransportBase {
             observers,
             faults);
     }
-
-    /// <inheritdoc />
-    public override Task StartAsync(CancellationToken cancellationToken = default) => SqlTransportDelegation.StartAsync(_inner, cancellationToken);
-
-    /// <inheritdoc />
-    public override Task StopAsync(CancellationToken cancellationToken = default) => SqlTransportDelegation.StopAsync(_inner, cancellationToken);
-
-    /// <inheritdoc />
-    protected override Task ProduceAsync(
-        object message,
-        Type messageType,
-        TransportMessageOptions? options,
-        TransportDeliveryMode deliveryMode,
-        CancellationToken cancellationToken) =>
-        SqlTransportDelegation.ProduceAsync(_inner, message, messageType, options, deliveryMode, cancellationToken);
-
 }

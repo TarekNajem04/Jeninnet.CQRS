@@ -102,59 +102,22 @@ public sealed class EfOutboxAdminStore(
     }
 
     /// <inheritdoc />
-    public async Task<AdminPurgeResult> PurgeAsync(string actor, AdminMessageFilter filter, AdminPurgeOptions options, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(filter);
-        ArgumentNullException.ThrowIfNull(options);
+    public Task<AdminPurgeResult> PurgeAsync(string actor, AdminMessageFilter filter, AdminPurgeOptions options, CancellationToken cancellationToken = default) {
+        var now = _clock.GetUtcNow();
 
-        if(!options.DryRun && !options.Confirm) {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, OutboxKind, "purge", filter, 0, 0, false, false, "confirmation required"),
-                cancellationToken).ConfigureAwait(false);
-
-            throw new InvalidOperationException("Purge requires explicit confirmation. Run with dry run first.");
-        }
-
-        var success = false;
-        var matched = 0;
-        var removed = 0;
-        try {
-            await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var now = _clock.GetUtcNow();
-            var candidates = await BuildQuery(db, filter)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false);
-            var matching = candidates.Where(row => Matches(row, filter, now)).OrderBy(static row => row.StagedAtUtc).ToList();
-            matched = matching.Count;
-
-            if(!options.DryRun) {
-                var keys = matching
-                    .Take(Math.Clamp(options.BatchSize, 1, 5000))
-                    .Select(static row => row.Key)
-                    .ToList();
-
-                if(keys.Count > 0) {
-                    var rows = await db.OutboxNotifications
-                        .Where(row => keys.Contains(row.Key))
-                        .ToListAsync(cancellationToken)
-                        .ConfigureAwait(false);
-
-                    db.OutboxNotifications.RemoveRange(rows);
-                    removed = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            success = true;
-            return new AdminPurgeResult(matched, removed, options.DryRun);
-        }
-        finally {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, OutboxKind, "purge", filter, matched, removed, options.DryRun, success),
-                cancellationToken).ConfigureAwait(false);
-        }
+        return EfAdminPurge.ExecuteAsync(
+            _contextFactory,
+            _services,
+            OutboxKind,
+            actor,
+            filter,
+            options,
+            BuildQuery,
+            row => Matches(row, filter, now),
+            static row => row.Key,
+            static (db, keys, ct) => db.OutboxNotifications.Where(row => keys.Contains(row.Key)).ToListAsync(ct),
+            static (db, rows) => db.OutboxNotifications.RemoveRange(rows),
+            cancellationToken);
     }
 
     private static IQueryable<OutboxRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) =>

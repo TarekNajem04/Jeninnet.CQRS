@@ -12,12 +12,7 @@ namespace Jeninnet.CQRS.Transport.SqlServer;
 /// migration script in production.
 /// </summary>
 public sealed class SqlServerTransportOptions : SqlTransportOptionsBase {
-    /// <summary>Gets or sets the SQL Server connection string. Required.</summary>
-    public string ConnectionString { get; set; } = string.Empty;
-
-    /// <summary>Gets or sets the schema that owns the queue table. Defaults to <c>dbo</c>.</summary>
-    public string SchemaName { get; set; } = "dbo";
-
-    /// <summary>Gets or sets the queue table name. Defaults to <c>CqrsTransportMessages</c>.</summary>
-    public string TableName { get; set; } = "CqrsTransportMessages";
+    /// <summary>Initializes the SQL Server defaults.</summary>
+    public SqlServerTransportOptions() : base("dbo", "CqrsTransportMessages") {
+    }
 }
