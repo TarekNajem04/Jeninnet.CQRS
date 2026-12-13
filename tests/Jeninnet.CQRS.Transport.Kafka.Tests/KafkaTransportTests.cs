@@ -213,7 +213,7 @@ public sealed class KafkaTransportTests : TransportContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the Kafka integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the Kafka integration tests were skipped."));
         }
     }
 

@@ -91,7 +91,7 @@ public sealed class AmazonS3ClaimCheckTests : ClaimCheckContractTests {
 
     private static void RequireDocker() {
         if(!_available || _store is null) {
-            Assert.Inconclusive("No S3 endpoint is available; the Amazon S3 claim-check tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("No S3 endpoint is available; the Amazon S3 claim-check tests were skipped."));
         }
     }
 }

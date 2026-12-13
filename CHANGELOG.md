@@ -49,6 +49,9 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 - Explicit `using` directives in the product source moved to each project's `GlobalUsings.cs`.
 - GitHub Actions were verified against their latest releases; the CodeQL action is pinned to
   `v4.39.6`, and every other action pin was already current.
+- Test infrastructure now routes every assertion through `Jeninnet.Assertions`; environment skips
+  use `MSTestAssertions.That` with `AssertInconclusiveException`, and all test projects share the
+  same `MSTestSettings` parallelization policy.
 
 ### Fixed
 

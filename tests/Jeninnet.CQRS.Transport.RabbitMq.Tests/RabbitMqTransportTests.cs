@@ -228,7 +228,7 @@ public sealed class RabbitMqTransportTests : TransportContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the RabbitMQ integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the RabbitMQ integration tests were skipped."));
         }
     }
 

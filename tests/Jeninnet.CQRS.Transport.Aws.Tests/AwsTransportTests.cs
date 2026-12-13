@@ -271,7 +271,7 @@ public sealed class AwsTransportTests : TransportContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the AWS integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the AWS integration tests were skipped."));
         }
     }
 

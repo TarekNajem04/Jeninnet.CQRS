@@ -184,7 +184,7 @@ public sealed class MqttTransportTests : TransportContractTests {
         RequireDocker();
 
         if(OperatingSystem.IsWindows()) {
-            Assert.Inconclusive("Restarting a Testcontainers Mosquitto container is not reliable on Docker Desktop for Windows; the Linux CI runner covers this scenario.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Restarting a Testcontainers Mosquitto container is not reliable on Docker Desktop for Windows; the Linux CI runner covers this scenario."));
         }
 
         var prefix = UniquePrefix();
@@ -288,7 +288,7 @@ public sealed class MqttTransportTests : TransportContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the MQTT integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the MQTT integration tests were skipped."));
         }
     }
 

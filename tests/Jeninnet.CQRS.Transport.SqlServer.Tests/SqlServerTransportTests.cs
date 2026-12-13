@@ -236,7 +236,7 @@ public sealed class SqlServerTransportTests : TransportContractTests {
 
     private static void RequireProvider() {
         if(!_providerAvailable) {
-            Assert.Inconclusive("SQL Server is not available; set CQRS_SQLSERVER_CONNECTION and start the service.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("SQL Server is not available; set CQRS_SQLSERVER_CONNECTION and start the service."));
         }
     }
 

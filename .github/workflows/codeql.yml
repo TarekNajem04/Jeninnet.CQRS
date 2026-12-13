@@ -1,3 +1,6 @@
+# Advanced CodeQL workflow. Keep the repository default setup disabled (not-configured)
+# so this workflow is the only analysis configuration.
+
 name: CodeQL
 
 on:

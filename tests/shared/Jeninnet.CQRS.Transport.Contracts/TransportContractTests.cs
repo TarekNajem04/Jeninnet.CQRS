@@ -178,7 +178,7 @@ public abstract class TransportContractTests {
     [TestMethod]
     public async Task Stop_CancelsTheInFlightHandlerAsync() {
         if(!CancelsInFlightHandlersOnStop) {
-            Assert.Inconclusive("This transport has no consume loop to cancel.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("This transport has no consume loop to cancel."));
 
             return;
         }
@@ -246,7 +246,7 @@ public abstract class TransportContractTests {
     [TestMethod]
     public async Task CompletionFailure_IsRedeliveredAsync() {
         if(!SupportsCompletionFailureInjection) {
-            Assert.Inconclusive("This transport does not expose a completion fault seam.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("This transport does not expose a completion fault seam."));
 
             return;
         }
@@ -278,7 +278,7 @@ public abstract class TransportContractTests {
     [TestMethod]
     public async Task LongHandler_IsNotRedeliveredWhileTheLeaseRenewsAsync() {
         if(!SupportsLongHandlerLeaseRenewal) {
-            Assert.Inconclusive("This transport does not expose a short-lease factory.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("This transport does not expose a short-lease factory."));
 
             return;
         }
@@ -311,7 +311,7 @@ public abstract class TransportContractTests {
     [TestMethod]
     public async Task HandlerFailure_IsRedeliveredAsync() {
         if(!RedeliversFailedHandlers) {
-            Assert.Inconclusive("This transport does not redeliver failed handlers.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("This transport does not redeliver failed handlers."));
 
             return;
         }

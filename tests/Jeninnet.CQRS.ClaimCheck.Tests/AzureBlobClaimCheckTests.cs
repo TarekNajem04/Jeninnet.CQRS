@@ -79,7 +79,7 @@ public sealed class AzureBlobClaimCheckTests : ClaimCheckContractTests {
 
     private static void RequireDocker() {
         if(!_available || _store is null) {
-            Assert.Inconclusive("No Azurite endpoint is available; the Azure Blob claim-check tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("No Azurite endpoint is available; the Azure Blob claim-check tests were skipped."));
         }
     }
 }

@@ -236,7 +236,7 @@ public sealed class PostgreSqlTransportTests : TransportContractTests {
 
     private static void RequireProvider() {
         if(!_providerAvailable) {
-            Assert.Inconclusive("PostgreSQL is not available; set CQRS_POSTGRESQL_CONNECTION and start the service.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("PostgreSQL is not available; set CQRS_POSTGRESQL_CONNECTION and start the service."));
         }
     }
 

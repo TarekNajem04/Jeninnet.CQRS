@@ -234,7 +234,7 @@ public sealed class GooglePubSubTransportTests : TransportContractTests {
 
     private static void RequireBroker() {
         if(!_brokerAvailable || string.IsNullOrWhiteSpace(_host)) {
-            Assert.Inconclusive("No Pub/Sub emulator is available; set PUBSUB_EMULATOR_HOST or start Docker.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("No Pub/Sub emulator is available; set PUBSUB_EMULATOR_HOST or start Docker."));
         }
     }
 
