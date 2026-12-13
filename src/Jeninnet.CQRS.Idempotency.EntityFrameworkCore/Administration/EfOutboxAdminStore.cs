@@ -18,25 +18,17 @@ public sealed class EfOutboxAdminStore(
     private const string OutboxKind = "outbox";
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(filter);
-
-        await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
         var now = _clock.GetUtcNow();
-        var candidates = await BuildQuery(db, filter)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
 
-        var rows = candidates
-            .Where(row => Matches(row, filter, now))
-            .OrderByDescending(static row => row.StagedAtUtc)
-            .Skip(AdminStoreSupport.ClampOffset(filter.Offset))
-            .Take(AdminStoreSupport.ClampLimit(filter.Limit))
-            .Select(row => ToSummary(row, now))
-            .ToList();
-
-        return rows;
+        return EfAdminList.QueryAsync(
+            _contextFactory,
+            filter,
+            BuildQuery,
+            row => Matches(row, filter, now),
+            rows => rows.OrderByDescending(static row => row.StagedAtUtc),
+            row => ToSummary(row, now),
+            cancellationToken);
     }
 
     /// <inheritdoc />

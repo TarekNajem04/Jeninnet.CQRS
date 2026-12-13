@@ -41,12 +41,7 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
 
         modelBuilder.Entity<SagaRecordEntity>(static entity => {
             entity.HasKey(static record => new { record.TenantId, record.StateType, record.SagaId });
-            entity.Property(static record => record.TenantId).HasMaxLength(128);
-            entity.Property(static record => record.StateType).HasMaxLength(1024);
-            entity.Property(static record => record.SagaId).HasMaxLength(256);
-            entity.Property(static record => record.State).IsRequired();
-            entity.Property(static record => record.CurrentState).HasMaxLength(128);
-            entity.Property(static record => record.Progress).IsRequired();
+            ConfigureSagaState(entity);
             entity.Property(static record => record.Version).IsConcurrencyToken();
             entity.HasIndex(static record => record.UpdatedAtUtc);
         });
@@ -74,12 +69,7 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
 
         modelBuilder.Entity<SagaArchiveRecordEntity>(static entity => {
             entity.HasKey(static record => new { record.TenantId, record.StateType, record.SagaId, record.ArchivedAtUtc });
-            entity.Property(static record => record.TenantId).HasMaxLength(128);
-            entity.Property(static record => record.StateType).HasMaxLength(1024);
-            entity.Property(static record => record.SagaId).HasMaxLength(256);
-            entity.Property(static record => record.State).IsRequired();
-            entity.Property(static record => record.CurrentState).HasMaxLength(128);
-            entity.Property(static record => record.Progress).IsRequired();
+            ConfigureSagaState(entity);
             entity.HasIndex(static record => record.ArchivedAtUtc);
         });
 
@@ -120,5 +110,14 @@ public sealed class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbC
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(static record => new { record.TenantId, record.StateType, record.SagaId, record.TimestampUtc });
         });
+    }
+    private static void ConfigureSagaState<T>(EntityTypeBuilder<T> entity)
+        where T : SagaStateRecordBase {
+        entity.Property(static record => record.TenantId).HasMaxLength(128);
+        entity.Property(static record => record.StateType).HasMaxLength(1024);
+        entity.Property(static record => record.SagaId).HasMaxLength(256);
+        entity.Property(static record => record.State).IsRequired();
+        entity.Property(static record => record.CurrentState).HasMaxLength(128);
+        entity.Property(static record => record.Progress).IsRequired();
     }
 }

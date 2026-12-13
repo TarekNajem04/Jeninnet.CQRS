@@ -214,17 +214,13 @@ public sealed class EfOutboxStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var record = await db.OutboxNotifications
-            .AsNoTracking()
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner)
-            .Select(static record => new { record.Version, record.LeaseExpiresAtUtc, record.ClaimCheckKey })
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var lease = await ReadLeaseAsync(db, key, owner, now, cancellationToken).ConfigureAwait(false);
 
-        if(record is null || record.LeaseExpiresAtUtc is not { } expiresAtUtc || expiresAtUtc <= now) {
+        if(lease is null) {
             return false;
         }
 
-        var version = record.Version;
+        var version = lease.Value.Version;
 
         if(_archiveCompletedOutbox) {
             var completed = await db.OutboxNotifications
@@ -248,7 +244,7 @@ public sealed class EfOutboxStore(
             return false;
         }
 
-        await _claimChecks.DeleteAsync(record.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
+        await _claimChecks.DeleteAsync(lease.Value.ClaimCheckKey, cancellationToken).ConfigureAwait(false);
 
         return true;
     }
@@ -271,20 +267,15 @@ public sealed class EfOutboxStore(
         }
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var record = await db.OutboxNotifications
-            .AsNoTracking()
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner)
-            .Select(static record => new { record.Version, record.LeaseExpiresAtUtc })
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var lease = await ReadLeaseAsync(db, key, owner, now, cancellationToken).ConfigureAwait(false);
 
-        if(record is null || record.LeaseExpiresAtUtc is not { } expiresAtUtc || expiresAtUtc <= now) {
+        if(lease is null) {
             return false;
         }
 
         var errorType = EfText.Truncate(error.GetType().FullName ?? error.GetType().Name, EfText.ErrorTypeLength);
-        var version = record.Version;
-        var updated = await db.OutboxNotifications
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner && record.Version == version)
+        var version = lease.Value.Version;
+        var updated = await OwnedVersion(db, key, owner, version)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(static record => record.LeaseOwner, (string?)null)
@@ -305,19 +296,14 @@ public sealed class EfOutboxStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var record = await db.OutboxNotifications
-            .AsNoTracking()
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner)
-            .Select(static record => new { record.Version, record.LeaseExpiresAtUtc })
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var lease = await ReadLeaseAsync(db, key, owner, now, cancellationToken).ConfigureAwait(false);
 
-        if(record is null || record.LeaseExpiresAtUtc is not { } expiresAtUtc || expiresAtUtc <= now) {
+        if(lease is null) {
             return false;
         }
 
-        var version = record.Version;
-        var updated = await db.OutboxNotifications
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner && record.Version == version)
+        var version = lease.Value.Version;
+        var updated = await OwnedVersion(db, key, owner, version)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(static record => record.LeaseOwner, (string?)null)
@@ -326,6 +312,30 @@ public sealed class EfOutboxStore(
                 cancellationToken).ConfigureAwait(false);
 
         return updated > 0;
+    }
+
+    private IQueryable<OutboxRecord> OwnedVersion(IdempotencyDbContext db, string key, string owner, long version) =>
+        db.OutboxNotifications.Where(record =>
+            record.TenantId == CurrentTenantId &&
+            record.Key == key &&
+            record.LeaseOwner == owner &&
+            record.Version == version);
+
+    private async Task<(long Version, string? ClaimCheckKey)?> ReadLeaseAsync(
+        IdempotencyDbContext db,
+        string key,
+        string owner,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) {
+        var record = await db.OutboxNotifications
+            .AsNoTracking()
+            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner)
+            .Select(static record => new { record.Version, record.LeaseExpiresAtUtc, record.ClaimCheckKey })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+        return record is null || record.LeaseExpiresAtUtc is not { } expiresAtUtc || expiresAtUtc <= now
+            ? null
+            : (record.Version, record.ClaimCheckKey);
     }
 
     private async Task MoveGhostsAsync(IdempotencyDbContext db, List<OutboxRecord> ghosts, CancellationToken cancellationToken) {

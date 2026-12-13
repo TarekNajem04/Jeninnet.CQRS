@@ -91,45 +91,29 @@ public sealed class EfInboxStore(
     }
 
     /// <inheritdoc />
-    public async Task CompleteAsync(
+    public Task CompleteAsync(
         string messageId,
         string? tenantId,
         string? resultHash,
         DateTimeOffset processedAtUtc,
-        CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(messageId);
-
-        var resolvedTenant = ResolveTenant(tenantId);
-
-        for(var attempt = 0; attempt <= _options.MaxAttempts; attempt++) {
-            await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var record = await db.Inbox.FindAsync([resolvedTenant, messageId], cancellationToken).ConfigureAwait(false);
-
-            if(record is null || record.ProcessedAtUtc is not null) {
-                return;
-            }
-
+        CancellationToken cancellationToken = default) =>
+        MutateAsync(messageId, tenantId, "complete", (_, record) => {
             record.ProcessedAtUtc = processedAtUtc;
             record.ResultHash = resultHash;
             record.ExpiresAtUtc = null;
             record.Version++;
-
-            try {
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-                return;
-            }
-            catch(DbUpdateConcurrencyException) {
-                // Re-read: another consumer may have reclaimed the pending row.
-            }
-        }
-
-        throw new InvalidOperationException(
-            $"Could not complete inbox message '{messageId}' after {_options.MaxAttempts} retries.");
-    }
+        }, cancellationToken);
 
     /// <inheritdoc />
-    public async Task AbandonAsync(string messageId, string? tenantId, CancellationToken cancellationToken = default) {
+    public Task AbandonAsync(string messageId, string? tenantId, CancellationToken cancellationToken = default) =>
+        MutateAsync(messageId, tenantId, "abandon", static (db, record) => db.Inbox.Remove(record), cancellationToken);
+
+    private async Task MutateAsync(
+        string messageId,
+        string? tenantId,
+        string operation,
+        Action<IdempotencyDbContext, InboxRecord> mutate,
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(messageId);
 
         var resolvedTenant = ResolveTenant(tenantId);
@@ -142,7 +126,7 @@ public sealed class EfInboxStore(
                 return;
             }
 
-            db.Inbox.Remove(record);
+            mutate(db, record);
 
             try {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -150,9 +134,12 @@ public sealed class EfInboxStore(
                 return;
             }
             catch(DbUpdateConcurrencyException) {
-                // Another consumer completed or reclaimed the row; leave it alone.
+                // Re-read: another consumer may have changed the row.
             }
         }
+
+        throw new InvalidOperationException(
+            $"Could not {operation} inbox message '{messageId}' after {_options.MaxAttempts} retries.");
     }
 
     /// <inheritdoc />

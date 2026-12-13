@@ -17,25 +17,17 @@ public sealed class EfDeferredAdminStore(
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(filter);
-
-        await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
         var now = _clock.GetUtcNow();
-        var candidates = await BuildQuery(db, filter)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
 
-        var rows = candidates
-            .Where(row => Matches(row, filter, now))
-            .OrderBy(static row => row.DueUtc)
-            .Skip(AdminStoreSupport.ClampOffset(filter.Offset))
-            .Take(AdminStoreSupport.ClampLimit(filter.Limit))
-            .Select(row => ToSummary(row, now))
-            .ToList();
-
-        return rows;
+        return EfAdminList.QueryAsync(
+            _contextFactory,
+            filter,
+            BuildQuery,
+            row => Matches(row, filter, now),
+            rows => rows.OrderBy(static row => row.DueUtc),
+            row => ToSummary(row, now),
+            cancellationToken);
     }
 
     /// <inheritdoc />

@@ -19,6 +19,7 @@ global using Jeninnet.CQRS.Sagas.Extensions;
 global using Jeninnet.CQRS.Serialization;
 global using Jeninnet.CQRS.Tenancy;
 global using Microsoft.EntityFrameworkCore;
+global using Microsoft.EntityFrameworkCore.Metadata.Builders;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection.Extensions;
 global using Microsoft.Extensions.Options;

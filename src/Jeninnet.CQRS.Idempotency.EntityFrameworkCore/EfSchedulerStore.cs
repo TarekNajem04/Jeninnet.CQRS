@@ -128,13 +128,19 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
         return deleted > 0;
     }
 
+    private IQueryable<ScheduledMessageRecord> OwnedVersion(IdempotencyDbContext db, string key, string owner, long version) =>
+        db.ScheduledMessages.Where(record =>
+            record.TenantId == CurrentTenantId &&
+            record.Key == key &&
+            record.LeaseOwner == owner &&
+            record.Version == version);
+
     /// <inheritdoc />
     public async Task<bool> ScheduleNextAsync(string key, string owner, long version, DateTimeOffset nextRunUtc, CancellationToken cancellationToken = default) {
         ValidateKeyOwner(key, owner);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var updated = await db.ScheduledMessages
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner && record.Version == version)
+        var updated = await OwnedVersion(db, key, owner, version)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(static record => record.NextRunUtc, nextRunUtc)
@@ -163,8 +169,7 @@ public sealed class EfSchedulerStore(IDbContextFactory<IdempotencyDbContext> fac
         ArgumentNullException.ThrowIfNull(error);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var updated = await db.ScheduledMessages
-            .Where(record => record.TenantId == CurrentTenantId && record.Key == key && record.LeaseOwner == owner && record.Version == version)
+        var updated = await OwnedVersion(db, key, owner, version)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(static record => record.NextRunUtc, nextRunUtc)

@@ -59,15 +59,18 @@ public sealed class RabbitMqTransport : IMessageTransport, IAsyncDisposable, IDi
         ReceiveFilterPipeline? receivePipeline = null,
         MessageObserverInvoker? observers = null) {
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
-        var payloadSerializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
-        _handlers = handlers?.ToArray() ?? [];
-        _namingConvention = namingConvention ?? throw new ArgumentNullException(nameof(namingConvention));
-        _receivePipeline = receivePipeline;
-        _observers = observers;
-        _envelopes = TransportEnvelopeBuilders.ForBroker(
-            payloadSerializer,
-            _namingConvention.Describe,
+        var parts = BrokerTransportInitialization.Create(
+            serializer,
+            handlers,
+            namingConvention,
+            receivePipeline,
+            observers,
             partitionFallsBackToTenant: false);
+        _handlers = parts.Handlers;
+        _namingConvention = parts.NamingConvention;
+        _receivePipeline = parts.ReceivePipeline;
+        _observers = parts.Observers;
+        _envelopes = parts.Envelopes;
 
         _factory = new ConnectionFactory {
             HostName = _options.HostName,

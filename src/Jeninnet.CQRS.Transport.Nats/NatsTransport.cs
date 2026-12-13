@@ -62,13 +62,13 @@ public sealed class NatsTransport : LifecycleTransportBase {
         MessageObserverInvoker? observers = null,
         ILogger<NatsTransport>? logger = null) {
         _options = Validate((options ?? throw new ArgumentNullException(nameof(options))).Value);
-        var payloadSerializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
-        _handlers = handlers?.ToArray() ?? [];
-        _namingConvention = namingConvention ?? throw new ArgumentNullException(nameof(namingConvention));
-        _receivePipeline = receivePipeline;
-        _observers = observers;
+        var parts = BrokerTransportInitialization.Create(serializer, handlers, namingConvention, receivePipeline, observers);
+        _handlers = parts.Handlers;
+        _namingConvention = parts.NamingConvention;
+        _receivePipeline = parts.ReceivePipeline;
+        _observers = parts.Observers;
         _logger = logger;
-        _envelopes = TransportEnvelopeBuilders.ForBroker(payloadSerializer, _namingConvention.Describe);
+        _envelopes = parts.Envelopes;
     }
 
     /// <inheritdoc />

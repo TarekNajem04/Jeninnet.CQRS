@@ -21,8 +21,6 @@ public sealed class PartitionedConcurrencyBehavior<TRequest, TResponse>(
     IOptions<PartitionedConcurrencyOptions> options,
     ITenantScopedKey? tenantKeys = null
 ) : IPipelineBehavior<TRequest, TResponse> {
-    private static readonly string _defaultKey = typeof(TRequest).FullName ?? typeof(TRequest).Name;
-
     private readonly PartitionedConcurrencyRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly Func<object, string>? _keySelector = (options ?? throw new ArgumentNullException(nameof(options))).Value.KeySelector;
     private readonly ITenantScopedKey? _tenantKeys = tenantKeys;
@@ -30,8 +28,7 @@ public sealed class PartitionedConcurrencyBehavior<TRequest, TResponse>(
     /// <inheritdoc />
     public async Task<TResponse> HandleAsync(TRequest request, Func<TRequest, CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken) {
         // No boxing on the default path: the key is cached per closed generic.
-        var key = _keySelector is null ? _defaultKey : _keySelector(request!);
-        key = _tenantKeys?.Compose(key) ?? key;
+        var key = BehaviorKey.Compose(_keySelector, _tenantKeys, request);
 
         using var lease = await _registry.AcquireAsync(key, cancellationToken).ConfigureAwait(false);
 
