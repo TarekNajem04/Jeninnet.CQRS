@@ -6,9 +6,9 @@
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.1" />
-    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.4" />
-    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.4" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.6" />
+    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.6" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="Azure.Storage.Queues" Version="12.28.2" />
@@ -16,12 +16,12 @@
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
-    <PackageVersion Include="MessagePack" Version="4.0.0" />
+    <PackageVersion Include="MessagePack" Version="4.1.1" />
     <!-- MQTTnet 5 drops the netstandard2.0 surface; pin 4.x per ADR-0011. -->
     <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Google.Cloud.PubSub.V1" Version="3.40.0" />
-    <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
+    <PackageVersion Include="Google.Protobuf" Version="3.37.0" />
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
     <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
@@ -36,14 +36,14 @@
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
-    <PackageVersion Include="Jeninnet.Assertions" Version="1.2.0" />
-    <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.2.0" />
-    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jeninnet.Assertions" Version="1.3.0" />
+    <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.3.0" />
+    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.5" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <PackageVersion Include="ErrorOr" Version="2.1.1" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />
