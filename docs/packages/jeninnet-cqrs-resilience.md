@@ -83,4 +83,4 @@ Configuration binding uses the sections `RetryBehaviorOptions`, `RateLimitOption
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Resilience)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Resilience/README.md)
 - [API reference](xref:Jeninnet.CQRS.Resilience)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

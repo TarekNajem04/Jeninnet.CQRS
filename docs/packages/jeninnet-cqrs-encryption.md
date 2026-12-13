@@ -100,4 +100,4 @@ provider. Production hosts should implement `IEncryptionKeyProvider` over their 
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Encryption)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Encryption/README.md)
 - [API reference](xref:Jeninnet.CQRS.Encryption)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

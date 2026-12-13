@@ -217,4 +217,4 @@ The dashboard uses runtime JSON serialization and is not part of the NativeAOT c
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.AspNetCore)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.AspNetCore/README.md)
 - [API reference](xref:Jeninnet.CQRS.AspNetCore)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

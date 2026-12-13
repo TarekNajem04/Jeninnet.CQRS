@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Results.CSharpFunctionalExtensions
+﻿# Jeninnet.CQRS.Results.CSharpFunctionalExtensions
 
 CSharpFunctionalExtensions result adapter for the Jeninnet CQRS validation pipeline.
 
@@ -25,19 +25,26 @@ Package references:
 
 ## Package guide
 
-CSharpFunctionalExtensions result adapter for the Jeninnet CQRS validation
-pipeline: validation failures become failed `Result<T>` values instead of
-`ValidationException`s, and the handler never runs.
+CSharpFunctionalExtensions result adapter for the Jeninnet CQRS validation pipeline. Validation
+failures become failed `Result<T>` values instead of exceptions, and the handler never runs for an
+invalid request.
+
+## Use it
 
 ```csharp
-services.AddCqrsValidationBehavior(
-    options => options.UseCSharpFunctionalExtensionsResultAdapter<string>());
+builder.Services.AddCqrsValidationBehavior(options =>
+    options.UseCSharpFunctionalExtensionsResultAdapter<CreateOrderResult>());
 ```
 
-`Result<T>` carries a single string error, so every validation error is joined
-with `ValidationErrorFormatter` (member, severity, message, and code preserved
-textually). Custom state and message parameters are not representable; choose
-the ErrorOr or FluentResults adapter when structured metadata matters.
+`Result<T>` carries a single string error, so every validation error is joined with
+`ValidationErrorFormatter` (member, severity, message, and code preserved textually). Choose the
+ErrorOr or FluentResults adapter when structured per-member metadata matters.
+
+## Limits
+
+- The response type must be `Result<T>`.
+- Custom state and message parameters are not representable in the single string error.
+- Keep one validation failure strategy per host.
 
 ## Related packages
 
@@ -55,4 +62,4 @@ the ErrorOr or FluentResults adapter when structured metadata matters.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.CSharpFunctionalExtensions)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.CSharpFunctionalExtensions/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

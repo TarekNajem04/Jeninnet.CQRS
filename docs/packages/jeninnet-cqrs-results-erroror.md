@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Results.ErrorOr
+﻿# Jeninnet.CQRS.Results.ErrorOr
 
 ErrorOr result adapter for the Jeninnet CQRS validation pipeline.
 
@@ -25,18 +25,25 @@ Package references:
 
 ## Package guide
 
-﻿# Jeninnet.CQRS.Results.ErrorOr
+`ErrorOr<T>` result adapter for the Jeninnet CQRS validation pipeline. Validation failures become
+`ErrorOr<T>` values instead of exceptions, and the handler never runs for an invalid request.
 
-ErrorOr result adapter for the Jeninnet CQRS validation pipeline: validation
-failures become `ErrorOr<T>` values instead of `ValidationException`s, and the
-handler never runs.
+## Use it
 
 ```csharp
-services.AddCqrsValidationBehavior(options => options.UseErrorOrResultAdapter<string>());
+builder.Services.AddCqrsValidationBehavior(options =>
+    options.UseErrorOrResultAdapter<CreateOrderResult>());
 ```
 
-One `Error.Validation` per failure; the code, message, and member/severity/code
-metadata follow `ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`.
+Each validation failure becomes one `Error.Validation`; the code, message, member, severity, and
+error-code metadata follow `ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`. Choose this
+adapter when the caller needs structured validation errors without exceptions.
+
+## Limits
+
+- The response type must be `ErrorOr<T>`.
+- Result mode is a pipeline contract change; keep one failure strategy per host.
+- Domain invariants still belong in the domain; this adapter only projects boundary validation.
 
 ## Related packages
 
@@ -54,4 +61,4 @@ metadata follow `ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.ErrorOr)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.ErrorOr/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

@@ -26,11 +26,11 @@
 - [Jeninnet family sample](https://tareknajem04.github.io/Jeninnet.CQRS/guides/family-sample.html)
 - [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
-- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)
+- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.3.md)
 - [Migrations and compatibility](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
-- **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+- **Status:** `1.0.0-preview.3` is the current development preview (release preparation). The latest published package line is `1.0.0-preview.2` (2026-12-09). Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
 - **Compatibility:** previews are development snapshots. There is **no source or binary compatibility guarantee between previews**; breaking changes are allowed and recorded in MIGRATIONS. Compatibility begins at `1.0.0.0` (SemVer after that).
 - **Features:** 41 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
@@ -60,6 +60,9 @@ dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
 dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
 dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
+
+The install commands target the latest published preview (`1.0.0-preview.2`). The package pages
+and release notes describe the upcoming `1.0.0-preview.3` line.
 
 The console example builds its own DI container; an ASP.NET Core host already provides
 Microsoft.Extensions.DependencyInjection. Add behaviors a la carte

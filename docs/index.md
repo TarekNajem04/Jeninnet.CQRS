@@ -45,5 +45,5 @@ See the full [package catalogue](packages.md) (41 packages).
 
 - [Repository README](https://github.com/TarekNajem04/Jeninnet.CQRS#readme)
 - [Architecture decisions](adr/README.md)
-- [Release notes](releases/v1.0.0-preview.2.md)
+- [Release notes](releases/v1.0.0-preview.3.md)
 - [XML documentation policy](XML-DOCS.md)

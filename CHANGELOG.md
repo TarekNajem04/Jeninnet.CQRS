@@ -17,7 +17,7 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 | Version | Status |
 |---|---|
-| `Unreleased` | Development line after `1.0.0-preview.2` |
+| `1.0.0-preview.3` | Development preview in preparation; not yet published |
 | `1.0.0-preview.2` | Second public preview, published 2026-12-09 |
 | `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
@@ -26,7 +26,7 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 ## [Unreleased]
 
-**Status:** Development and maintenance line after `1.0.0-preview.2`.
+**Status:** Development and maintenance line after `1.0.0-preview.2`; `1.0.0-preview.3` is in release preparation.
 
 ### Added
 

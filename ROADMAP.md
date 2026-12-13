@@ -26,6 +26,7 @@ summary.
 | Release line | Status | Scope |
 |---|---|---|
 | `Unreleased` | **Current development line** | Maintenance plus additive development after `1.0.0-preview.2`; no scope freeze |
+| `1.0.0-preview.3` | **In preparation** | MQTTnet 5, Validation preview.5 OpenAPI constraints, outbox conformance, test hardening, sample/docs refresh |
 | `1.0.0-preview.2` | **Published — 2026-12-09** | Durability schema versioning, transport hardening, dependency refresh, test-infrastructure work |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
 | `1.0.0-preview.3` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
@@ -40,10 +41,10 @@ ship compiled EF Core models and schema-registry integration, and revisit the de
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
 `netstandard2.0` client split). Run the quarterly release audit before the next preview.
 
-### Known gaps and dependency pins (2026-12-11)
+### Known gaps and dependency pins (2026-12-13)
 
-- OpenAPI per-member constraints are pending the published `Jeninnet.Validation.OpenApi`
-  `1.0.0-preview.5`; JSON Schema and client rules remain the authoritative full contract until then.
+- OpenAPI per-member constraints are verified on `Jeninnet.Validation.OpenApi` `1.0.0-preview.5`;
+  JSON Schema remains the authoritative full contract.
 - Validation localization/DataAnnotations bridge completeness is owned by the sibling Validation
   release, not duplicated in CQRS.
 - OpenTelemetry messaging semantic conventions and bulk replay/requeue/dead-letter operations are

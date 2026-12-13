@@ -68,4 +68,4 @@ generated registrations, so `AddCqrs()` registers them without the CS8631 nullab
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Generators)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Generators/README.md)
 - [API reference](xref:Jeninnet.CQRS.Generators)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

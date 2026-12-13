@@ -1,13 +1,18 @@
-# Jeninnet.CQRS.Behaviors Template Project
+# Jeninnet.CQRS.Behaviors
 
-This project serves as a template for creating new CQRS pipeline behavior extensions.
+Template project for adding a custom CQRS pipeline behavior to an application. It is not packaged
+or included in the solution; copy the shape into the host project and adapt the names.
 
 ## Structure
-- `Behaviors/`: Contains the behavior implementation classes.
-- `Extensions/`: Contains the `IServiceCollection` extension methods for registration.
 
-## Getting Started
-1. Copy this project structure to a new folder.
-2. Rename the project and assembly according to your behavior's purpose.
-3. Implement `IOrderedPipelineBehavior<TRequest, TResponse>`.
-4. Add a registration method in `Extensions/ServiceCollectionExtensions.cs`.
+- `Behaviors/` — behavior implementations.
+- `Extensions/` — `IServiceCollection` registration helpers.
+
+## Add a behavior
+
+1. Copy the project shape into the host solution and rename it for the behavior's purpose.
+2. Implement `IOrderedPipelineBehavior<TRequest, TResponse>` (or `IPipelineBehavior<,>`).
+3. Register the behavior in the intended order.
+4. Add a focused test that proves ordering, short-circuiting, and failure behavior.
+
+Keep cross-cutting behavior small and single-purpose; domain rules belong in handlers or the domain.
