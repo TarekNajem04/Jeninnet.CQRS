@@ -275,10 +275,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          TITLE="$(head -n 1 artifacts/release-notes.md | sed 's/^# //')"
+          if [ -z "$TITLE" ]; then
+            TITLE="v$VERSION"
+          fi
+          RELEASE_FLAGS=()
+          if [[ "$VERSION" == *-* ]]; then
+            RELEASE_FLAGS+=(--prerelease --latest=false)
+          fi
+
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release edit "v$VERSION" \
-              --title "v$VERSION" \
-              --notes-file artifacts/release-notes.md
+              --title "$TITLE" \
+              --notes-file artifacts/release-notes.md \
+              "${RELEASE_FLAGS[@]}"
             gh release upload "v$VERSION" \
               ${{ env.PACKAGES_DIR }}/*.nupkg \
               ${{ env.PACKAGES_DIR }}/*.snupkg \
@@ -287,6 +297,7 @@ jobs:
             gh release create "v$VERSION" \
               ${{ env.PACKAGES_DIR }}/*.nupkg \
               ${{ env.PACKAGES_DIR }}/*.snupkg \
-              --title "v$VERSION" \
-              --notes-file artifacts/release-notes.md
+              --title "$TITLE" \
+              --notes-file artifacts/release-notes.md \
+              "${RELEASE_FLAGS[@]}"
           fi
