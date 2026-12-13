@@ -63,8 +63,9 @@ ship compiled EF Core models and schema-registry integration, and revisit the de
 
 **Goal:** ship the release-readiness preview: MQTTnet 5 on modern .NET, Validation preview.5
 OpenAPI constraints, a shared outbox conformance contract, zero duplicated lines, and a full
-package/docs refresh. See the [release notes](docs/releases/v1.0.0-preview.3.md) for the complete
-capability summary.
+package/docs refresh. See the
+[release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.3.md)
+for the complete capability summary.
 
 **Remaining after this preview:** collect API feedback; stabilize the public surface for `1.0.0`;
 ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
