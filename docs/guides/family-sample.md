@@ -29,9 +29,9 @@ and restores from NuGet only; it has no `ProjectReference` entries.
 | `Jeninnet.FileQuery` | `2.0.0` | localization-file discovery |
 | `Jeninnet.Assertions` | `1.3.0` | smoke assertions |
 
-The pins are exact. `Jeninnet.CQRS` `1.0.0-preview.2` is the latest published NuGet package. The
-sample intentionally does not use the repository's project references. Update the sample and this
-table together when the family release line moves.
+The pins are exact. The sample intentionally does not use the repository's project references; it
+pins `Jeninnet.CQRS` `1.0.0-preview.2` as its reproducible family baseline. Update the sample and
+this table together when the family release line moves.
 
 ## Flow
 

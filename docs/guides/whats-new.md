@@ -2,9 +2,9 @@
 
 This page summarizes the visible changes for users upgrading from `1.0.0-preview.2`.
 
-> `1.0.0-preview.3` is in release preparation. The latest published package line is
-> `1.0.0-preview.2`; see the [preview.3 release notes](../releases/v1.0.0-preview.3.md) for the
-> publication status.
+> `1.0.0-preview.3` was published on 2026-12-13. See the
+> [preview.3 release notes](../releases/v1.0.0-preview.3.md) for the full package and upgrade
+> details.
 
 ## Summary
 

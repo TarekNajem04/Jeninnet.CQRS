@@ -2,7 +2,7 @@
 
 All notable changes to the Jeninnet.CQRS solution are documented here.
 
-The format is inspired by Keep a Changelog. `1.0.0-preview.2` is the latest public preview release
+The format is inspired by Keep a Changelog. `1.0.0-preview.3` is the latest public preview release
 and is not a stable release declaration. Changes after this preview are tracked under
 `[Unreleased]` until they ship.
 
@@ -17,7 +17,7 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 | Version | Status |
 |---|---|
-| `1.0.0-preview.3` | Development preview in preparation; not yet published |
+| `1.0.0-preview.3` | Third public preview, published 2026-12-13 |
 | `1.0.0-preview.2` | Second public preview, published 2026-12-09 |
 | `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
@@ -26,7 +26,16 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 ## [Unreleased]
 
-**Status:** Development and maintenance line after `1.0.0-preview.2`; `1.0.0-preview.3` is in release preparation.
+**Status:** Development and maintenance line after `1.0.0-preview.3`; no changes recorded yet.
+
+---
+
+## [1.0.0-preview.3] - 2026-12-13
+
+`1.0.0-preview.3` is the third public preview. It hardens the production path around durable
+messaging and raises the release evidence: MQTTnet 5, Validation preview.5 OpenAPI constraints, a
+shared outbox conformance contract, zero duplicated lines, and a full package/docs refresh. The
+scope is not frozen.
 
 ### Added
 

@@ -25,8 +25,8 @@ summary.
 
 | Release line | Status | Scope |
 |---|---|---|
-| `Unreleased` | **Current development line** | Maintenance plus additive development after `1.0.0-preview.2`; no scope freeze |
-| `1.0.0-preview.3` | **In preparation** | MQTTnet 5, Validation preview.5 OpenAPI constraints, outbox conformance, test hardening, sample/docs refresh |
+| `Unreleased` | **Current development line** | Maintenance plus additive development after `1.0.0-preview.3`; no scope freeze |
+| `1.0.0-preview.3` | **Published — 2026-12-13** | MQTTnet 5, Validation preview.5 OpenAPI constraints, outbox conformance, test hardening, sample/docs refresh |
 | `1.0.0-preview.2` | **Published — 2026-12-09** | Durability schema versioning, transport hardening, dependency refresh, test-infrastructure work |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
 | `1.0.0-preview.4` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
@@ -36,7 +36,7 @@ summary.
 
 # Unreleased — next
 
-**Goal:** collect API feedback from `1.0.0-preview.2`, stabilize the public surface for `1.0.0`,
+**Goal:** collect API feedback from `1.0.0-preview.3`, stabilize the public surface for `1.0.0`,
 ship compiled EF Core models and schema-registry integration, and revisit the deferred ADRs
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
 `netstandard2.0` client split). Run the quarterly release audit before the next preview.
@@ -58,6 +58,17 @@ ship compiled EF Core models and schema-registry integration, and revisit the de
   `1.0.0-preview.5` (published 2026-12-13).
 - Exactly-once messaging, event sourcing, multi-region, commercial SLA, and handler authorization
   remain explicit boundaries (ADR-0015–0018).
+
+# 1.0.0-preview.3 — Published, 2026-12-13
+
+**Goal:** ship the release-readiness preview: MQTTnet 5 on modern .NET, Validation preview.5
+OpenAPI constraints, a shared outbox conformance contract, zero duplicated lines, and a full
+package/docs refresh. See the [release notes](docs/releases/v1.0.0-preview.3.md) for the complete
+capability summary.
+
+**Remaining after this preview:** collect API feedback; stabilize the public surface for `1.0.0`;
+ship compiled EF Core models and schema-registry integration; revisit the deferred ADRs
+(`ADR-0007`, `ADR-0008`, `ADR-0010`, `ADR-0011`); run the quarterly release audit.
 
 # 1.0.0-preview.2 — Published, 2026-12-09
 
