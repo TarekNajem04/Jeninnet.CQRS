@@ -39,6 +39,10 @@ public sealed class SqlServerTransport : SqlQueueTransportBase {
         : base(BuildInner(options, serializer, handlers, namingConvention, deadLetters, receivePipeline, observers, faults)) {
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Mirrors the public DI constructor; the optional services are resolved independently.")]
     private static SqlQueueTransport BuildInner(
         IOptions<SqlServerTransportOptions> options,
         IMessageSerializer serializer,

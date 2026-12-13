@@ -8,6 +8,10 @@ namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore.Administration;
 
 /// <summary>Shared EF purge pipeline for the admin stores.</summary>
 internal static class EfAdminPurge {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Shared purge pipeline keeps the store callbacks explicit; callers are the two admin stores.")]
     internal static async Task<AdminPurgeResult> ExecuteAsync<TEntity>(
         IDbContextFactory<IdempotencyDbContext> contextFactory,
         IServiceProvider services,
