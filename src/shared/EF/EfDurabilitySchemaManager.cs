@@ -11,8 +11,9 @@ namespace Jeninnet.CQRS.Durability.EntityFrameworkCore;
 /// component name, current version, embedded script location, known table probe, and the two
 /// context-specific version operations.
 /// </summary>
-internal sealed class EfDurabilitySchemaManager<TContext>
-    where TContext : DbContext {
+internal sealed class EfDurabilitySchemaManager<TContext, TVersionRecord>
+    where TContext : DbContext
+    where TVersionRecord : class, ISchemaVersionRecord, new() {
     private readonly IDbContextFactory<TContext> _factory;
     private readonly TimeProvider _clock;
     private readonly DurabilitySchemaDefinition<TContext> _definition;
@@ -52,12 +53,12 @@ internal sealed class EfDurabilitySchemaManager<TContext>
         if(IsSqlServer(db)) {
             foreach(var script in LoadScripts().Where(script => script.Kind == ScriptKind.Upgrade && script.Version > current.Value && script.Version <= _definition.CurrentVersion)) {
                 await ExecuteScriptAsync(db, script.Sql, cancellationToken).ConfigureAwait(false);
-                await _definition.StampAsync(db, script.Version, cancellationToken).ConfigureAwait(false);
+                await StampAsync(db, script.Version, cancellationToken).ConfigureAwait(false);
             }
         } else {
             // Non-SQLServer relational providers: no T-SQL upgrade scripts; stamp to current when
             // the operator has brought the schema in line with the model (or uses EnsureCreated).
-            await _definition.StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
+            await StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -99,12 +100,12 @@ internal sealed class EfDurabilitySchemaManager<TContext>
                 }
             }
 
-            await _definition.StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
+            await StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         await CreateCurrentSchemaAsync(db, cancellationToken).ConfigureAwait(false);
-        await _definition.StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
+        await StampAsync(db, _definition.CurrentVersion, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task CreateCurrentSchemaAsync(TContext db, CancellationToken cancellationToken) {
@@ -187,6 +188,34 @@ internal sealed class EfDurabilitySchemaManager<TContext>
         }
     }
 
+    private async Task StampAsync(TContext db, int version, CancellationToken cancellationToken) {
+        var set = db.Set<TVersionRecord>();
+        var existing = await set
+            .FirstOrDefaultAsync(record => record.Component == _definition.Component, cancellationToken)
+            .ConfigureAwait(false);
+
+        if(existing is null) {
+            set.Add(new TVersionRecord {
+                Component = _definition.Component,
+                Version = version,
+                AppliedAtUtc = _clock.GetUtcNow(),
+            });
+        } else {
+            existing.Version = version;
+            existing.AppliedAtUtc = _clock.GetUtcNow();
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<int?> ReadVersionAsync(TContext db, CancellationToken cancellationToken) {
+        var record = await db.Set<TVersionRecord>().AsNoTracking()
+            .FirstOrDefaultAsync(entry => entry.Component == _definition.Component, cancellationToken)
+            .ConfigureAwait(false);
+
+        return record?.Version;
+    }
+
     private async Task<int?> ReadVersionSafeAsync(TContext db, CancellationToken cancellationToken) {
         try {
             // Version table may not exist yet on a fresh database.
@@ -194,7 +223,7 @@ internal sealed class EfDurabilitySchemaManager<TContext>
                 return null;
             }
 
-            return await _definition.ReadVersionAsync(db, cancellationToken).ConfigureAwait(false);
+            return await ReadVersionAsync(db, cancellationToken).ConfigureAwait(false);
         }
         catch(DbException) {
             // A missing or unreadable version table is reported as "no version" and migration decides.
@@ -326,7 +355,5 @@ internal sealed record DurabilitySchemaDefinition<TContext>(
     string ManagerName,
     string KnownTableName,
     Assembly ScriptAssembly,
-    string ScriptNamespace,
-    Func<TContext, int, CancellationToken, Task> StampAsync,
-    Func<TContext, CancellationToken, Task<int?>> ReadVersionAsync)
+    string ScriptNamespace)
     where TContext : DbContext;
