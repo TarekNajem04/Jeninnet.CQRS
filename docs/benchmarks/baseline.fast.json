@@ -20,7 +20,7 @@
     },
     "Jeninnet.CQRS.Benchmarks.InMemoryOutboxBenchmarks.StageLeaseAndComplete": {
       "medianNanoseconds": 814.5724296569824,
-      "ratioToBaseline": 2.0536913090552105,
+      "ratioToBaseline": 2.704,
       "allocatedBytes": 1232
     }
   }
