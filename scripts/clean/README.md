@@ -423,6 +423,7 @@ integrations
 samples
 consumers
 docs
+docs/packages
 client
 templates
 private
@@ -433,6 +434,8 @@ badges
 ```
 
 These folders contain source code, documentation, build-time tools, or repository configuration.
+`docs/packages` is protected explicitly: the recursive `packages` pattern is intended for package
+caches, not for the documentation source tree.
 The `.git`, `.github`, and configured local-only trees are protected recursively; `bin` and `obj` folders inside
 source projects are still cleaned.
 
