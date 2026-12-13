@@ -28,6 +28,7 @@ on:
       - 'Directory.Packages.props'
       - 'global.json'
       - 'README.md'
+      - 'ROADMAP.md'
       - '.editorconfig'
       - '.github/workflows/ci.yml'
 
@@ -48,6 +49,7 @@ on:
       - 'Directory.Packages.props'
       - 'global.json'
       - 'README.md'
+      - 'ROADMAP.md'
       - '.editorconfig'
       - '.github/workflows/ci.yml'
 

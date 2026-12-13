@@ -12,6 +12,7 @@ on:
       - 'src/**'
       - 'scripts/docs/**'
       - 'README.md'
+      - 'ROADMAP.md'
       - 'Directory.Build.props'
       - 'Directory.Packages.props'
       - 'global.json'
