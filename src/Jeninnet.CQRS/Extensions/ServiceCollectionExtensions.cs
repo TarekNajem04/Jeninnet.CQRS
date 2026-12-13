@@ -580,9 +580,7 @@ public static partial class ServiceCollectionExtensions {
             return assembly.GetTypes();
         }
         catch(ReflectionTypeLoadException exception) {
-            return exception.Types
-                .Where(static type => type is not null)
-                .Select(static type => type!);
+            return exception.Types.OfType<Type>();
         }
     }
 

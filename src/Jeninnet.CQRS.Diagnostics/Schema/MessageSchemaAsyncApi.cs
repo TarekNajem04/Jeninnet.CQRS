@@ -193,7 +193,7 @@ public static class MessageSchemaAsyncApi {
     private static string RequireText(string? value, string name) =>
         StringCompat.IsNullOrWhiteSpace(value)
             ? throw new ArgumentException("The value must not be empty.", name)
-            : value!;
+            : value;
 
     private static string UniqueName(string name, HashSet<string> used) {
         if(used.Add(name)) {

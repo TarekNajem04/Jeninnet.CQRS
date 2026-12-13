@@ -62,6 +62,10 @@ internal sealed class SqlServerDialect : SqlQueueDialect {
         ];
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security",
+        "S2077:SQL queries should not be constructed from strings",
+        Justification = "Schema and table identifiers are validated by the provider options and quoted before the transport starts; the queue name and all values are parameterized.")]
     public override async Task<IReadOnlyList<SqlLeasedMessage>> LeaseAsync(
         DbConnection connection,
         SqlTransportSettings settings,
@@ -90,45 +94,6 @@ internal sealed class SqlServerDialect : SqlQueueDialect {
                     inserted.enqueued_at_utc, inserted.delivery_count, inserted.delivery_mode;
              """;
 
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        command.CommandTimeout = settings.CommandTimeoutSeconds;
-        AddParameter(command, "@BatchSize", settings.BatchSize);
-        AddParameter(command, "@QueueName", queueName);
-        AddParameter(command, "@Now", now.ToUnixTimeMilliseconds());
-        AddParameter(command, "@LockedUntil", now.Add(settings.VisibilityTimeout).ToUnixTimeMilliseconds());
-        AddParameter(command, "@LockToken", lockToken);
-
-        using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        var messages = new List<SqlLeasedMessage>();
-
-        while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) {
-            messages.Add(new SqlLeasedMessage(
-                reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                reader.GetString(3),
-                reader.GetString(4),
-                reader.GetFieldValue<byte[]>(5),
-                reader.IsDBNull(6) ? null : reader.GetString(6),
-                reader.IsDBNull(7) ? null : reader.GetString(7),
-                reader.IsDBNull(8) ? null : reader.GetString(8),
-                reader.IsDBNull(9) ? null : reader.GetString(9),
-                reader.GetString(10),
-                reader.GetInt32(11),
-                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(12)),
-                reader.GetInt32(13),
-                reader.GetInt32(14),
-                lockToken));
-        }
-
-        return messages;
-    }
-
-    private static void AddParameter(DbCommand command, string name, object value) {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.Value = value;
-        command.Parameters.Add(parameter);
+        return await ExecuteLeaseAsync(connection, sql, settings, queueName, lockToken, now, cancellationToken).ConfigureAwait(false);
     }
 }

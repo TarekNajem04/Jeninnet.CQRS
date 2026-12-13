@@ -239,7 +239,7 @@ public sealed class NatsTransportTests : TransportContractTests {
 
     private static void RequireBroker() {
         if(!_brokerAvailable || string.IsNullOrWhiteSpace(_url)) {
-            Assert.Inconclusive("No NATS server is available; set JENINNET_NATS_URL or start Docker.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("No NATS server is available; set JENINNET_NATS_URL or start Docker."));
         }
     }
 

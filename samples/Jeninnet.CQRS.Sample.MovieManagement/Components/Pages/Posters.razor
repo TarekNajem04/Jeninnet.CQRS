@@ -1,0 +1,65 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@page "/posters"
+@rendermode InteractiveServer
+@inject ICqrsBroker Broker
+@inject UiText Text
+@inject IWebHostEnvironment Environment
+
+<PageTitle>@_title</PageTitle>
+
+<section class="page-head">
+    <h1><Icon IconStyle=IconStyle.Solid IconName="fa-images" /> @_title</h1>
+    <button type="button" class="primary" @onclick="ScanAsync">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-magnifying-glass" /> @_scanLabel
+    </button>
+</section>
+
+<p class="muted">@_hint</p>
+
+@if(_matches.Count == 0) {
+    <p class="muted">@_empty</p>
+} else {
+    <div class="posters">
+        @foreach(var match in _matches) {
+            <figure class="poster">
+                <img src="@RelativeUrl(match.PosterPath)" alt="@match.Title" />
+                <figcaption>@match.Title</figcaption>
+            </figure>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<PosterMatch> _matches = [];
+    private string _title = "Posters";
+    private string _scanLabel = "Scan posters";
+    private string _hint = "Scans wwwroot/posters with Jeninnet.FileQuery and matches file names to movie titles.";
+    private string _empty = "No matching posters found.";
+
+    protected override async Task OnInitializedAsync() {
+        _title = await Text.GetAsync("Nav.Posters");
+        _scanLabel = await Text.GetAsync("Posters.Scan");
+        _hint = await Text.GetAsync("Posters.Hint");
+        _empty = await Text.GetAsync("Posters.Empty");
+    }
+
+    private async Task ScanAsync() {
+        var root = Path.Combine(Environment.WebRootPath ?? Environment.ContentRootPath, "posters");
+        _matches = await Broker.DispatchAsync<ScanMoviePostersQuery, IReadOnlyList<PosterMatch>>(
+            new ScanMoviePostersQuery(root));
+    }
+
+    private string RelativeUrl(string path) {
+        var root = Environment.WebRootPath ?? Environment.ContentRootPath;
+        var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+
+        return "/" + relative;
+    }
+}

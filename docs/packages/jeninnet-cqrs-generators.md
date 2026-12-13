@@ -12,7 +12,7 @@ Compile-time CQRS registration and endpoint metadata source generators for `Jeni
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -53,6 +53,9 @@ Register an open generic pipeline behavior explicitly:
 services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 ```
 
+Nullable reference result types (`IQuery<T?>`, `ICommand<T?>`) keep their annotation in the
+generated registrations, so `AddCqrs()` registers them without the CS8631 nullability mismatch.
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
@@ -65,4 +68,4 @@ services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Generators)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Generators/README.md)
 - [API reference](xref:Jeninnet.CQRS.Generators)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

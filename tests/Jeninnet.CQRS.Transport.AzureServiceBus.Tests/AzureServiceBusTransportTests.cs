@@ -310,7 +310,7 @@ public sealed class AzureServiceBusTransportTests : TransportContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the Azure Service Bus integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the Azure Service Bus integration tests were skipped."));
         }
     }
 

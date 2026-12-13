@@ -6,6 +6,7 @@
     <Project Path="samples/Jeninnet.CQRS.Sample.Console/Jeninnet.CQRS.Sample.Console.csproj" Id="ee0cbc58-0b54-4ce7-8ab2-5c1913210e11" />
     <Project Path="samples/Jeninnet.CQRS.Sample.Family/Jeninnet.CQRS.Sample.Family.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.Migration/Jeninnet.CQRS.Sample.Migration.csproj" />
+    <Project Path="samples/Jeninnet.CQRS.Sample.MovieManagement/Jeninnet.CQRS.Sample.MovieManagement.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.DevHost/Jeninnet.CQRS.Sample.DevHost.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.NetFramework/Jeninnet.CQRS.Sample.NetFramework.csproj" />
     <Project Path="samples/Jeninnet.CQRS.Sample.EndToEnd/Jeninnet.CQRS.Sample.EndToEnd.csproj" />
@@ -30,6 +31,7 @@
   <Folder Name="/.github/workflows/">
     <File Path=".github/workflows/auto-approve-dependabot.yml" />
     <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/codeql.yml" />
     <File Path=".github/workflows/docs-pages.yml" />
     <File Path=".github/workflows/nuget-publish.yml" />
     <File Path=".github/workflows/sonarcloud.yml" />
@@ -205,9 +207,11 @@
     <Project Path="tests/Jeninnet.CQRS.Transports.Tests/Jeninnet.CQRS.Transports.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.Validation.Tests/Jeninnet.CQRS.Validation.Tests.csproj" />
     <Project Path="tests/Jeninnet.CQRS.ValidationShowcase.Tests/Jeninnet.CQRS.ValidationShowcase.Tests.csproj" />
+    <Project Path="tests/Jeninnet.CQRS.Sample.MovieManagement.Tests/Jeninnet.CQRS.Sample.MovieManagement.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Shared/">
     <Project Path="tests/shared/Jeninnet.CQRS.Sagas.Contracts/Jeninnet.CQRS.Sagas.Contracts.csproj" />
     <Project Path="tests/shared/Jeninnet.CQRS.Transport.Contracts/Jeninnet.CQRS.Transport.Contracts.csproj" />
+    <Project Path="tests/shared/Jeninnet.CQRS.Outbox.Contracts/Jeninnet.CQRS.Outbox.Contracts.csproj" />
   </Folder>
 </Solution>

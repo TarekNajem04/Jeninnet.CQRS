@@ -125,6 +125,7 @@ try {
     var openApi = await client.GetStringAsync("/openapi/v1.json").ConfigureAwait(false);
     MSTestAssertions.That(() => openApi.Should().Contain("/orders"));
     MSTestAssertions.That(() => openApi.Should().Contain("CreateOrderCommand"));
+    AssertOpenApiConstraints(openApi);
 
     var schema = await client.GetStringAsync("/schema/create-order").ConfigureAwait(false);
     MSTestAssertions.That(() => schema.Should().Contain("\"required\""));
@@ -137,6 +138,30 @@ try {
 }
 finally {
     await app.StopAsync().ConfigureAwait(false);
+}
+
+static void AssertOpenApiConstraints(string openApi) {
+    using var document = JsonDocument.Parse(openApi);
+    var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+    var command = schemas.GetProperty("CreateOrderCommand");
+    var properties = command.GetProperty("properties");
+    var address = schemas.GetProperty("AddressDto").GetProperty("properties");
+    var lineItems = properties.GetProperty("lines").GetProperty("items").GetProperty("properties");
+
+    var required = command.GetProperty("required").EnumerateArray()
+        .Select(static item => item.GetString())
+        .ToArray();
+
+    foreach(var name in new[] { "customer", "email", "quantity", "address", "lines" }) {
+        MSTestAssertions.That(() => required.Should().Contain(name));
+    }
+    MSTestAssertions.That(() => properties.GetProperty("customer").GetProperty("minLength").GetInt32().Should().Be(1));
+    MSTestAssertions.That(() => properties.GetProperty("email").GetProperty("format").GetString().Should().Be("email"));
+    MSTestAssertions.That(() => properties.GetProperty("quantity").GetProperty("exclusiveMinimum").GetDecimal().Should().Be(0m));
+    MSTestAssertions.That(() => properties.GetProperty("lines").GetProperty("minItems").GetInt32().Should().Be(1));
+    MSTestAssertions.That(() => address.GetProperty("street").GetProperty("minLength").GetInt32().Should().Be(1));
+    MSTestAssertions.That(() => lineItems.GetProperty("sku").GetProperty("minLength").GetInt32().Should().Be(1));
+    MSTestAssertions.That(() => lineItems.GetProperty("quantity").GetProperty("exclusiveMinimum").GetDecimal().Should().Be(0m));
 }
 
 static async Task<string> CaptureMessageAsync(ICqrsBroker broker) {

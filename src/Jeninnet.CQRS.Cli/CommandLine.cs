@@ -45,8 +45,9 @@ public static class CommandLine {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var timeout = TimeSpan.FromSeconds(30);
 
-        for(var index = 1; index < args.Count; index++) {
-            var arg = args[index];
+        var index = 1;
+        while(index < args.Count) {
+            var arg = args[index++];
             switch(arg) {
                 case "--json":
                     json = true;
@@ -94,25 +95,13 @@ public static class CommandLine {
                 case "--title":
                 case "--api-version":
                 case "--prefix":
-                    if(index + 1 >= args.Count) {
-                        throw new CliUsageException($"{arg} requires a value.");
-                    }
-
-                    values[arg[2..]] = args[++index];
+                    values[arg[2..]] = RequireValue(args, ref index, arg);
                     break;
                 case "--assembly":
-                    if(index + 1 >= args.Count) {
-                        throw new CliUsageException("--assembly requires a path.");
-                    }
-
-                    assembly = args[++index];
+                    assembly = RequireValue(args, ref index, "--assembly");
                     break;
                 case "--timeout":
-                    if(index + 1 >= args.Count || !int.TryParse(args[++index], out var seconds) || seconds <= 0) {
-                        throw new CliUsageException("--timeout requires a positive number of seconds.");
-                    }
-
-                    timeout = TimeSpan.FromSeconds(seconds);
+                    timeout = ParseTimeout(RequireValue(args, ref index, "--timeout"));
                     break;
                 case "--help":
                 case "-h":
@@ -132,5 +121,21 @@ public static class CommandLine {
         }
 
         return new CliOptions(command, arguments, assembly, json, explain, all, confirm, dryRun, values, timeout);
+    }
+
+    private static string RequireValue(IReadOnlyList<string> args, ref int index, string option) {
+        if(index >= args.Count) {
+            throw new CliUsageException($"{option} requires a value.");
+        }
+
+        return args[index++];
+    }
+
+    private static TimeSpan ParseTimeout(string value) {
+        if(!int.TryParse(value, out var seconds) || seconds <= 0) {
+            throw new CliUsageException("--timeout requires a positive number of seconds.");
+        }
+
+        return TimeSpan.FromSeconds(seconds);
     }
 }

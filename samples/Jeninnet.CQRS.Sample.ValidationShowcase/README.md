@@ -23,8 +23,9 @@ normalized before comparison. The certification fixture is
 
 Nested and collection rules are marked `serverOnly: true` in client rules; the browser runtime does
 not evaluate them, so the server remains authoritative. The JSON Schema export is the authoritative
-constraint contract. The preview OpenAPI transformer adds required-member metadata but does not yet
-project every per-member constraint into the generated OpenAPI document.
+constraint contract. `Jeninnet.Validation.OpenApi` `1.0.0-preview.5` also projects supported
+per-member constraints into the generated OpenAPI document, and the showcase asserts `minLength`,
+`format: email`, `exclusiveMinimum`, and `minItems` against `/openapi/v1.json`.
 
 ## Run
 

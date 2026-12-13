@@ -10,7 +10,7 @@ CQRS pipeline integration for the Jeninnet idempotency engine.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Idempotency --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Idempotency --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -90,4 +90,4 @@ idempotency must survive restarts.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Idempotency)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Idempotency/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

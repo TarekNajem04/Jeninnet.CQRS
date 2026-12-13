@@ -12,7 +12,7 @@ NATS JetStream transport for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Transport.Nats --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Transport.Nats --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -96,4 +96,4 @@ opportunistic by default, required when `UseTls` is set.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Nats)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.Nats/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

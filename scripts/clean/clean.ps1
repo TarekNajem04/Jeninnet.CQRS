@@ -100,6 +100,8 @@ $script:ProtectedPaths = @(
     "samples",
     "consumers",
     "docs",
+    # Source documentation; the recursive "packages" pattern must not remove it.
+    "docs\packages",
     "client",
     "templates",
     "private",

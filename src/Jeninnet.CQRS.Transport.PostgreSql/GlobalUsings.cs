@@ -5,8 +5,10 @@
 // Licensed under the MIT License.
 //
 global using System.Data.Common;
+global using System.Text.Json;
 global using System.Text.RegularExpressions;
 global using Jeninnet.CQRS.DeadLetters;
+global using Jeninnet.CQRS.DeferredDelivery;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Observers;
 global using Jeninnet.CQRS.Polyfills;

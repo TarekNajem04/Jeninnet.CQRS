@@ -1,0 +1,35 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@inject UiText Text
+
+<nav class="nav">
+    <a class="brand" href="/">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-film" />
+        <span>MovieManagement</span>
+    </a>
+
+    <a href="/movies"><Icon IconStyle=IconStyle.Solid IconName="fa-clapperboard" /> @_movies</a>
+    <a href="/actors"><Icon IconStyle=IconStyle.Solid IconName="fa-users" /> @_actors</a>
+    <a href="/languages"><Icon IconStyle=IconStyle.Solid IconName="fa-language" /> @_languages</a>
+    <a href="/posters"><Icon IconStyle=IconStyle.Solid IconName="fa-images" /> @_posters</a>
+</nav>
+
+@code {
+    private string _movies = "Movies";
+    private string _actors = "Actors";
+    private string _languages = "Languages";
+    private string _posters = "Posters";
+
+    protected override async Task OnInitializedAsync() {
+        _movies = await Text.GetAsync("Nav.Movies");
+        _actors = await Text.GetAsync("Nav.Actors");
+        _languages = await Text.GetAsync("Nav.Languages");
+        _posters = await Text.GetAsync("Nav.Posters");
+    }
+}

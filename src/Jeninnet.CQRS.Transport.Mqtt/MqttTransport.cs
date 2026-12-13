@@ -44,7 +44,7 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
     private readonly TimeProvider _clock;
     private readonly TenantAccessor? _tenant;
     private readonly ILogger<MqttTransport>? _logger;
-    private readonly MqttFactory _factory = new();
+    private readonly MqttClientFactory _factory = new();
     private readonly MqttClientOptions _clientOptions;
     private readonly string _clientId;
     private readonly object _sync = new();
@@ -453,26 +453,26 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
             .WithQualityOfServiceLevel(ToMqttQualityOfServiceLevel(_options.QualityOfService))
             .WithRetainFlag(_options.RetainMessages)
             .WithContentType(envelope.ContentType)
-            .WithUserProperty(TransportHeaders.MessageType, envelope.MessageType)
-            .WithUserProperty(TransportHeaders.MessageVersion, envelope.MessageVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .WithUserProperty(MqttTransportHeaders.MessageId, envelope.MessageId)
-            .WithUserProperty(MqttTransportHeaders.DeliveryMode, envelope.DeliveryMode is TransportDeliveryMode.Send ? "send" : "publish")
-            .WithUserProperty(MqttTransportHeaders.Timestamp, envelope.Timestamp.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+            .WithUserProperty(TransportHeaders.MessageType, Utf8(envelope.MessageType))
+            .WithUserProperty(TransportHeaders.MessageVersion, Utf8(envelope.MessageVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .WithUserProperty(MqttTransportHeaders.MessageId, Utf8(envelope.MessageId))
+            .WithUserProperty(MqttTransportHeaders.DeliveryMode, Utf8(envelope.DeliveryMode is TransportDeliveryMode.Send ? "send" : "publish"))
+            .WithUserProperty(MqttTransportHeaders.Timestamp, Utf8(envelope.Timestamp.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
 
         if(!StringCompat.IsNullOrWhiteSpace(envelope.CorrelationId)) {
-            builder.WithUserProperty(MqttTransportHeaders.CorrelationId, envelope.CorrelationId);
+            builder.WithUserProperty(MqttTransportHeaders.CorrelationId, Utf8(envelope.CorrelationId));
         }
 
         if(!StringCompat.IsNullOrWhiteSpace(envelope.CausationId)) {
-            builder.WithUserProperty(MqttTransportHeaders.CausationId, envelope.CausationId);
+            builder.WithUserProperty(MqttTransportHeaders.CausationId, Utf8(envelope.CausationId));
         }
 
         if(!StringCompat.IsNullOrWhiteSpace(envelope.TenantId)) {
-            builder.WithUserProperty(TransportHeaders.Tenant, envelope.TenantId);
+            builder.WithUserProperty(TransportHeaders.Tenant, Utf8(envelope.TenantId));
         }
 
         if(!StringCompat.IsNullOrWhiteSpace(envelope.PartitionKey)) {
-            builder.WithUserProperty(MqttTransportHeaders.PartitionKey, envelope.PartitionKey);
+            builder.WithUserProperty(MqttTransportHeaders.PartitionKey, Utf8(envelope.PartitionKey));
         }
 
         foreach(var pair in envelope.Headers) {
@@ -480,21 +480,25 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
                 continue;
             }
 
-            builder.WithUserProperty(MqttTransportHeaders.HeaderPrefix + pair.Key, pair.Value);
+            builder.WithUserProperty(MqttTransportHeaders.HeaderPrefix + pair.Key, Utf8(pair.Value));
         }
 
         return builder.Build();
     }
+
+    private static ReadOnlyMemory<byte> Utf8(string value) => Encoding.UTF8.GetBytes(value);
 
     private TransportEnvelope CreateIncomingEnvelope(MqttApplicationMessage message) { // NOSONAR: Complexity is inherent to this state machine/pipeline and is covered by tests.
         var headers = new Dictionary<string, string>(StringComparer.Ordinal);
         var userProperties = message.UserProperties ?? [];
 
         foreach(var property in userProperties) {
+            var value = property.ReadValueAsString();
+
             if(property.Name.StartsWith(MqttTransportHeaders.HeaderPrefix, StringComparison.Ordinal)) {
-                headers[property.Name.Substring(MqttTransportHeaders.HeaderPrefix.Length)] = property.Value;
+                headers[property.Name.Substring(MqttTransportHeaders.HeaderPrefix.Length)] = value;
             } else {
-                headers[property.Name] = property.Value;
+                headers[property.Name] = value;
             }
         }
 
@@ -539,7 +543,7 @@ public sealed class MqttTransport : IMessageTransport, IAsyncDisposable, IDispos
                 : Guid.NewGuid().ToString("N"),
             messageType,
             contentType,
-            message.PayloadSegment.ToArray(),
+            message.Payload.ToArray(),
             ReadOptional(headers, MqttTransportHeaders.CorrelationId),
             ReadOptional(headers, MqttTransportHeaders.CausationId),
             tenantId,

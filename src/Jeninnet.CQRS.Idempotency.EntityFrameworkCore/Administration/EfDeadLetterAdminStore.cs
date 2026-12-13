@@ -13,6 +13,7 @@ public sealed class EfDeadLetterAdminStore(
     IServiceProvider services) : IDeadLetterAdminStore {
     private readonly IDbContextFactory<IdempotencyDbContext> _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private const string DeadLetterKind = "dead-letter";
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
@@ -93,83 +94,34 @@ public sealed class EfDeadLetterAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, DeadLetterKind, "replay", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <inheritdoc />
-    public async Task<AdminPurgeResult> PurgeAsync(string actor, AdminMessageFilter filter, AdminPurgeOptions options, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(filter);
-        ArgumentNullException.ThrowIfNull(options);
+    public Task<AdminPurgeResult> PurgeAsync(string actor, AdminMessageFilter filter, AdminPurgeOptions options, CancellationToken cancellationToken = default) =>
+        EfAdminPurge.ExecuteAsync(
+            _contextFactory,
+            _services,
+            DeadLetterKind,
+            actor,
+            filter,
+            options,
+            BuildQuery,
+            row => Matches(row, filter),
+            static row => row.Key,
+            static (db, keys, ct) => db.DeadLetters.Where(row => keys.Contains(row.Key)).ToListAsync(ct),
+            static (db, rows) => db.DeadLetters.RemoveRange(rows),
+            cancellationToken);
 
-        if(!options.DryRun && !options.Confirm) {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "purge", filter, 0, 0, false, false, "confirmation required"),
-                cancellationToken).ConfigureAwait(false);
-
-            throw new InvalidOperationException("Purge requires explicit confirmation. Run with dry run first.");
-        }
-
-        var success = false;
-        var matched = 0;
-        var removed = 0;
-        try {
-            await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var candidates = await BuildQuery(db, filter)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false);
-            var matching = candidates.Where(row => Matches(row, filter)).OrderBy(static row => row.LastFailedAtUtc).ToList();
-            matched = matching.Count;
-
-            if(!options.DryRun) {
-                var keys = matching
-                    .Take(Math.Clamp(options.BatchSize, 1, 5000))
-                    .Select(static row => row.Key)
-                    .ToList();
-
-                if(keys.Count > 0) {
-                    var rows = await db.DeadLetters
-                        .Where(row => keys.Contains(row.Key))
-                        .ToListAsync(cancellationToken)
-                        .ConfigureAwait(false);
-
-                    db.DeadLetters.RemoveRange(rows);
-                    removed = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            success = true;
-            return new AdminPurgeResult(matched, removed, options.DryRun);
-        }
-        finally {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "dead-letter", "purge", filter, matched, removed, options.DryRun, success),
-                cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static IQueryable<DeadLetterRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) {
-        IQueryable<DeadLetterRecord> query = db.DeadLetters;
-
-        if(!string.IsNullOrWhiteSpace(filter.TenantId)) {
-            query = query.Where(row => row.TenantId == filter.TenantId);
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.MessageType)) {
-            query = query.Where(row => row.CommandType.Contains(filter.MessageType));
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.CorrelationId)) {
-            query = query.Where(row => row.Key.Contains(filter.CorrelationId));
-        }
-
-        return query;
-    }
+    private static IQueryable<DeadLetterRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) =>
+        AdminQueryFilter.Apply(
+            db.DeadLetters,
+            filter,
+            static row => row.TenantId,
+            static row => row.CommandType,
+            static row => row.Key);
 
     private static bool Matches(DeadLetterRecord row, AdminMessageFilter filter) {
         if(filter.NewerThanUtc is { } newer && row.LastFailedAtUtc < newer) {
@@ -187,7 +139,7 @@ public sealed class EfDeadLetterAdminStore(
     private static AdminMessageSummary ToSummary(DeadLetterRecord row) {
         return new AdminMessageSummary(
             row.Key,
-            "dead-letter",
+            DeadLetterKind,
             AdminStoreSupport.SimplifyTypeName(row.CommandType),
             string.IsNullOrWhiteSpace(row.TenantId) ? null : row.TenantId,
             "failed",

@@ -174,7 +174,9 @@ public sealed class SignalRTransport : IMessageTransport, IAsyncDisposable, IDis
             }
 
             // Cancel in-flight handlers; the source is disposed on start/dispose.
-            lifetime?.Cancel();
+            if(lifetime is not null) {
+                await lifetime.CancelAsync().ConfigureAwait(false);
+            }
 
             if(connection is not null && connection.State is not HubConnectionState.Disconnected) {
                 await connection.StopAsync(cancellationToken).ConfigureAwait(false);

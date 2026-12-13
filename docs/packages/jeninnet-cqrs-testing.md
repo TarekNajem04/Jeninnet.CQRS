@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Testing
+﻿# Jeninnet.CQRS.Testing
 
 CQRS pipeline testing kit: recording broker and specification-style assertions.
 
@@ -10,7 +10,7 @@ CQRS pipeline testing kit: recording broker and specification-style assertions.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Testing --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -160,6 +160,10 @@ Pass an `EfSagaStore` as the second constructor argument to exercise durable per
 `ISagaRepository<TState>` wraps any `ISagaStore`; the in-memory and EF stores pass the same
 repository contract suite, including stale-version rejection.
 
+The recording broker captures follow-up commands and notifications only. It does not execute
+batch dispatch; the three `DispatchBatchAsync`/`DispatchQueryBatchAsync` overloads throw
+`NotSupportedException` by design. Saga transitions do not use batch dispatch.
+
 ## Related packages
 
 - [Jeninnet.CQRS](../packages/jeninnet-cqrs.md)
@@ -174,4 +178,4 @@ repository contract suite, including stale-version rejection.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Testing)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Testing/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

@@ -214,7 +214,7 @@ public sealed class GrpcTransportTests : TransportContractTests {
 
     private static void RequireHost() {
         if(string.IsNullOrWhiteSpace(_address) || _host is null) {
-            Assert.Inconclusive("The gRPC test host is not available.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("The gRPC test host is not available."));
         }
     }
 

@@ -242,7 +242,7 @@ public sealed class RedisTransportTests : TransportContractTests {
 
     private static void RequireBroker() {
         if(!_brokerAvailable || string.IsNullOrWhiteSpace(_connectionString)) {
-            Assert.Inconclusive("No Redis server is available; set JENINNET_REDIS_URL or start Docker.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("No Redis server is available; set JENINNET_REDIS_URL or start Docker."));
         }
     }
 

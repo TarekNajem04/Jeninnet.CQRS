@@ -1,6 +1,6 @@
 # Jeninnet.CQRS Documentation
 
-**Current preview:** `1.0.0-preview.2` (2026-12-04).
+**Current line:** `1.0.0-preview.3` in release preparation; latest published preview is `1.0.0-preview.2` (2026-12-09).
 
 Jeninnet.CQRS is a CQRS framework for .NET. It provides explicit command/query/notification
 dispatch, pipeline behaviors, durable messaging primitives, transports, sagas, validation/result
@@ -45,5 +45,5 @@ See the full [package catalogue](packages.md) (41 packages).
 
 - [Repository README](https://github.com/TarekNajem04/Jeninnet.CQRS#readme)
 - [Architecture decisions](adr/README.md)
-- [Release notes](releases/v1.0.0-preview.2.md)
+- [Release notes](releases/v1.0.0-preview.3.md)
 - [XML documentation policy](XML-DOCS.md)

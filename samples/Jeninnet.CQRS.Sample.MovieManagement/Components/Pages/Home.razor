@@ -1,0 +1,73 @@
+﻿@*
+//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+// Licensed under the MIT License.
+//
+*@
+@page "/"
+@rendermode InteractiveServer
+@inject ICqrsBroker Broker
+@inject UiText Text
+
+<PageTitle>@_welcome</PageTitle>
+
+<section class="hero">
+    <h1><Icon IconStyle=IconStyle.Solid IconName="fa-film" /> @_welcome</h1>
+    <p class="muted">@_subtitle</p>
+</section>
+
+<section class="cards">
+    <a class="card" href="/movies">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-clapperboard" />
+        <strong>@_movies</strong>
+        <span>@_movieCount</span>
+    </a>
+    <a class="card" href="/actors">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-users" />
+        <strong>@_actors</strong>
+        <span>@_actorCount</span>
+    </a>
+    <a class="card" href="/languages">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-language" />
+        <strong>@_languages</strong>
+        <span>@_languageCount</span>
+    </a>
+    <a class="card" href="/posters">
+        <Icon IconStyle=IconStyle.Solid IconName="fa-images" />
+        <strong>@_posters</strong>
+        <span>@_posterHint</span>
+    </a>
+</section>
+
+@code {
+    private string _welcome = "Movie management";
+    private string _subtitle = string.Empty;
+    private string _movies = "Movies";
+    private string _actors = "Actors";
+    private string _languages = "Languages";
+    private string _posters = "Posters";
+    private string _posterHint = string.Empty;
+    private int _movieCount;
+    private int _actorCount;
+    private int _languageCount;
+
+    protected override async Task OnInitializedAsync() {
+        _welcome = await Text.GetAsync("Home.Welcome");
+        _subtitle = await Text.GetAsync("Home.Subtitle");
+        _movies = await Text.GetAsync("Nav.Movies");
+        _actors = await Text.GetAsync("Nav.Actors");
+        _languages = await Text.GetAsync("Nav.Languages");
+        _posters = await Text.GetAsync("Nav.Posters");
+        _posterHint = await Text.GetAsync("Posters.Hint");
+
+        var movies = await Broker.DispatchAsync<GetMoviesQuery, IReadOnlyList<MovieDto>>(new GetMoviesQuery());
+        var actors = await Broker.DispatchAsync<GetActorsQuery, IReadOnlyList<ActorDto>>(new GetActorsQuery());
+        var languages = await Broker.DispatchAsync<GetLanguagesQuery, IReadOnlyList<LanguageDto>>(new GetLanguagesQuery());
+
+        _movieCount = movies.Count;
+        _actorCount = actors.Count;
+        _languageCount = languages.Count;
+    }
+}

@@ -10,7 +10,7 @@ Entity Framework Core persistence for Jeninnet CQRS sagas.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Sagas.EntityFrameworkCore --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Sagas.EntityFrameworkCore --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -233,4 +233,4 @@ because the store cannot prove it is terminal.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Sagas.EntityFrameworkCore)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Sagas.EntityFrameworkCore/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

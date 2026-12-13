@@ -213,7 +213,7 @@ public sealed class AzureStorageQueuesTransportTests : TransportContractTests {
 
     private static void RequireProvider() {
         if(!_providerAvailable) {
-            Assert.Inconclusive($"Azure Storage Queues is not available; start Azurite or set CQRS_AZURITE_CONNECTION. {_providerError}");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException($"Azure Storage Queues is not available; start Azurite or set CQRS_AZURITE_CONNECTION. {_providerError}"));
         }
     }
 

@@ -10,7 +10,7 @@ Durable Entity Framework Core idempotency store for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Idempotency.EntityFrameworkCore --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Idempotency.EntityFrameworkCore --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -689,4 +689,4 @@ var removed = await store.PruneExpiredAsync(ct);
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Idempotency.EntityFrameworkCore/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

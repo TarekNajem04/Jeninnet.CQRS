@@ -89,6 +89,10 @@ public interface ISagaEffectStore {
     /// <param name="now">The current UTC time.</param>
     /// <param name="terminal">Whether the attempt limit was reached.</param>
     /// <param name="cancellationToken">Cancels the update.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "The public lease-failure contract carries the retry state explicitly; grouping it would break the interface contract.")]
     Task<bool> FailEffectAsync(
         string key,
         string owner,

@@ -10,7 +10,7 @@ SQS/SNS transport for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Transport.Aws --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Transport.Aws --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -118,4 +118,4 @@ Tests become inconclusive when Docker is unavailable; CI runs them against Local
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.Aws)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.Aws/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

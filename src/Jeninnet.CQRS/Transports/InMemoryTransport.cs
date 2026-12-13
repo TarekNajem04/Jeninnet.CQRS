@@ -36,6 +36,10 @@ namespace Jeninnet.CQRS.Transports;
 /// <param name="receivePipeline">Applies endpoint filters, retry, and consumption timeout; <see langword="null"/> invokes handlers directly.</param>
 /// <param name="observers">Send, publish, and consume observers; <see langword="null"/> when observation is not configured.</param>
 /// <param name="deadLetters">Receives exhausted batch failures; <see langword="null"/> raises <see cref="BatchItemFaulted"/> instead.</param>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Major Code Smell",
+    "S107:Methods should not have too many parameters",
+    Justification = "Public DI constructor; the optional services are resolved independently, and an options object would break the constructor contract.")]
 public sealed class InMemoryTransport(
     IMessageSerializer serializer,
     IEnumerable<IMessageTransportHandler> handlers,
@@ -142,10 +146,8 @@ public sealed class InMemoryTransport(
             routes = _routes ?? [];
         }
 
-        foreach(var route in routes) {
-            if(route.Pump is not null) {
-                await route.Pump.StopAsync().ConfigureAwait(false);
-            }
+        foreach(var route in routes.Where(static route => route.Pump is not null)) {
+            await route.Pump!.StopAsync().ConfigureAwait(false);
         }
     }
 

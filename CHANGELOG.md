@@ -17,7 +17,7 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 | Version | Status |
 |---|---|
-| `Unreleased` | Development line after `1.0.0-preview.2` |
+| `1.0.0-preview.3` | Development preview in preparation; not yet published |
 | `1.0.0-preview.2` | Second public preview, published 2026-12-09 |
 | `1.0.0-preview.1` | First public preview, published 2026-11-22 |
 | `1.0.0` | Historical pre-parity baseline (2026-11-18; never published) |
@@ -26,7 +26,41 @@ intentional migration. SemVer compatibility begins after `1.0.0.0`.
 
 ## [Unreleased]
 
-**Status:** Development and maintenance line after `1.0.0-preview.2`. Nothing has landed yet.
+**Status:** Development and maintenance line after `1.0.0-preview.2`; `1.0.0-preview.3` is in release preparation.
+
+### Added
+
+- The developer CLI (`Jeninnet.CQRS.Cli`) now carries `net10.0` and `net11.0` tool assets; the
+  global tool selects the asset matching the installed runtime.
+- A generator regression test covers nullable reference result types (`IQuery<T?>`, `ICommand<T?>`),
+  and the generator docs record the behavior.
+
+### Changed
+
+- Dependency refresh: AWSSDK.S3 4.1.4.3, AWSSDK.SQS/SimpleNotificationService 4.1.0.6,
+  Google.Protobuf 3.37.0, MessagePack 4.1.1, Jeninnet.Assertions 1.3.0, and
+  Microsoft.Bcl.Cryptography 11.0.1. EF Core stays on the framework-specific 10.0.16/11.0.1 split.
+- Jeninnet.Validation packages moved to `1.0.0-preview.5`, which projects supported per-member
+  constraints into generated OpenAPI documents; the validation showcase now certifies min length,
+  email format, exclusive minimum, and min items against the real document.
+- The MQTT transport moved to MQTTnet 5.2.0.1603 and targets `net10.0;net11.0`. The
+  `netstandard2.0` MQTT asset is frozen at `1.0.0-preview.2` (MQTTnet 4.3.7); ADR-0011 records the
+  breaking TFM change and the legacy-package trigger.
+- Explicit `using` directives in the product source moved to each project's `GlobalUsings.cs`.
+- GitHub Actions were verified against their latest releases; the CodeQL action is pinned to
+  `v4.39.6`, and every other action pin was already current.
+- Test infrastructure now routes every assertion through `Jeninnet.Assertions`; environment skips
+  use `MSTestAssertions.That` with `AssertInconclusiveException`, and all test projects share the
+  same `MSTestSettings` parallelization policy.
+
+### Fixed
+
+- Source-generated registrations preserve nullable reference annotations and no longer fail with
+  CS8631 for `IQuery<T?>`/`ICommand<T?>`.
+- Shared transport bases are compiled only into packages that use them, removing unused public
+  types and duplicate uncovered coverage.
+- The runtime coverage report excludes the compile-time generator assembly; the generator itself
+  is covered by its regression test.
 
 ---
 

@@ -274,7 +274,7 @@ public static class CqrsTestHarnessServiceCollectionExtensions {
 }
 
 internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsumeObserver, ISagaObserver {
-    private readonly object _gate = new();
+    private readonly object _gate = new(); // NOSONAR: System.Threading.Lock is unavailable on netstandard2.0/net462; the object lock is the compatible shim.
     private readonly List<HarnessMessageRecord> _sent = [];
     private readonly List<HarnessMessageRecord> _published = [];
     private readonly List<HarnessMessageRecord> _consumed = [];
@@ -334,10 +334,8 @@ internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsum
         return Task.CompletedTask;
     }
 
-    public Task OnPublishingAsync(OutboundObservationContext context, CancellationToken cancellationToken = default) {
-        Begin();
-        return Task.CompletedTask;
-    }
+    public Task OnPublishingAsync(OutboundObservationContext context, CancellationToken cancellationToken = default) =>
+        OnSendingAsync(context, cancellationToken);
 
     public Task OnPublishedAsync(OutboundObservationContext context, CancellationToken cancellationToken = default) {
         Guard.NotNull(context);
@@ -349,10 +347,8 @@ internal sealed class HarnessRecorder : ISendObserver, IPublishObserver, IConsum
         return Task.CompletedTask;
     }
 
-    public Task OnPublishFaultAsync(OutboundObservationContext context, Exception error, CancellationToken cancellationToken = default) {
-        End();
-        return Task.CompletedTask;
-    }
+    public Task OnPublishFaultAsync(OutboundObservationContext context, Exception error, CancellationToken cancellationToken = default) =>
+        OnSendFaultAsync(context, error, cancellationToken);
 
     public Task OnConsumingAsync(ConsumeObservationContext context, CancellationToken cancellationToken = default) {
         Begin();

@@ -18,7 +18,7 @@ namespace Jeninnet.CQRS.Transport.Grpc;
 /// Deadlines apply to unary calls; cancellation and stream loss are surfaced per the configured
 /// retry policy.
 /// </remarks>
-public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class GrpcTransport : BrokerTransportBase {
     private static readonly Action<ILogger, Exception?> _subscriptionLoopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "GrpcSubscriptionLoopFailed"), "gRPC subscription stream failed; retrying.");
     private static readonly Action<ILogger, string, Exception?> _handlerFailed =
@@ -40,7 +40,6 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
     private CancellationTokenSource? _lifetime;
     private volatile bool _started;
     private volatile bool _stopping;
-    private bool _disposed;
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Address, deadline, metadata, and subscription options.</param>
@@ -72,11 +71,11 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
+    public override async Task StartAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource lifetime;
 
         lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
+            Guard.NotDisposed(IsDisposed, this);
 
             if(_started) {
                 return;
@@ -158,7 +157,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
+    public override async Task StopAsync(CancellationToken cancellationToken = default) {
         CancellationTokenSource? lifetime;
         GrpcChannel? channel;
         Task[] loops;
@@ -196,31 +195,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
+    protected override async Task ProduceAsync(object message, Type messageType, TransportMessageOptions? options, TransportDeliveryMode deliveryMode, CancellationToken cancellationToken) {
         Guard.NotNull(message);
         Guard.NotNull(messageType);
 
@@ -263,6 +238,39 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
         }
     }
 
+    private async Task<bool> HandleStreamAsync(
+        IAsyncStreamReader<TransportMessage> stream,
+        IMessageTransportHandler handler,
+        TaskCompletionSource readiness,
+        bool subscribed,
+        CancellationToken cancellationToken) {
+        await foreach(var message in stream.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
+            if(message.Subscribed) {
+                if(!subscribed) {
+                    subscribed = true;
+                    readiness.TrySetResult();
+                }
+
+                continue;
+            }
+
+            if(message.Envelope is null) {
+                continue;
+            }
+
+            var envelope = GrpcProtocolMapper.FromRequest(message.Envelope);
+            await InvokeHandlerAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
+        }
+
+        return subscribed;
+    }
+
+    private static void CancelReadiness(TaskCompletionSource readiness, bool subscribed, CancellationToken cancellationToken) {
+        if(!subscribed) {
+            readiness.TrySetCanceled(cancellationToken);
+        }
+    }
+
     private async Task SubscriptionLoopAsync(
         CqrsTransport.CqrsTransportClient client,
         GrpcSubscription subscription,
@@ -287,23 +295,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
                     deadline: null,
                     cancellationToken: cancellationToken);
 
-                await foreach(var message in call.ResponseStream.ReadAllAsync(cancellationToken).ConfigureAwait(false)) {
-                    if(message.Subscribed) {
-                        if(!subscribed) {
-                            subscribed = true;
-                            readiness.TrySetResult();
-                        }
-
-                        continue;
-                    }
-
-                    if(message.Envelope is null) {
-                        continue;
-                    }
-
-                    var envelope = GrpcProtocolMapper.FromRequest(message.Envelope);
-                    await InvokeHandlerAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
-                }
+                subscribed = await HandleStreamAsync(call.ResponseStream, handler, readiness, subscribed, cancellationToken).ConfigureAwait(false);
 
                 if(!subscribed) {
                     readiness.TrySetException(new GrpcTransportException(
@@ -314,39 +306,43 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
                 return;
             }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
-                if(!subscribed) {
-                    readiness.TrySetCanceled(cancellationToken);
-                }
+                CancelReadiness(readiness, subscribed, cancellationToken);
 
                 return;
             }
             catch(RpcException exception) when(exception.StatusCode is StatusCode.Cancelled && cancellationToken.IsCancellationRequested) {
-                if(!subscribed) {
-                    readiness.TrySetCanceled(cancellationToken);
-                }
+                CancelReadiness(readiness, subscribed, cancellationToken);
 
                 return;
             }
             catch(Exception exception) {
-                if(_logger is not null) {
-                    _subscriptionLoopFailed(_logger, exception);
-                }
-
-                try {
-                    await Task.Delay(_options.RetryDelay, cancellationToken).ConfigureAwait(false);
-                }
-                catch(OperationCanceledException) {
-                    if(!subscribed) {
-                        readiness.TrySetCanceled(cancellationToken);
-                    }
-
+                if(await HandleSubscriptionFailureAsync(exception, readiness, subscribed, cancellationToken).ConfigureAwait(false)) {
                     return;
                 }
             }
         }
 
-        if(!subscribed) {
-            readiness.TrySetCanceled(cancellationToken);
+        CancelReadiness(readiness, subscribed, cancellationToken);
+    }
+
+    private async Task<bool> HandleSubscriptionFailureAsync(
+        Exception exception,
+        TaskCompletionSource readiness,
+        bool subscribed,
+        CancellationToken cancellationToken) {
+        if(_logger is not null) {
+            _subscriptionLoopFailed(_logger, exception);
+        }
+
+        try {
+            await Task.Delay(_options.RetryDelay, cancellationToken).ConfigureAwait(false);
+
+            return false;
+        }
+        catch(OperationCanceledException) {
+            CancelReadiness(readiness, subscribed, cancellationToken);
+
+            return true;
         }
     }
 
@@ -398,7 +394,7 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
             var explicitSubject = subscription.Subject;
             var subject = StringCompat.IsNullOrWhiteSpace(explicitSubject)
                 ? _namingConvention.Describe(subscription.MessageType).Topic
-                : explicitSubject!;
+                : explicitSubject;
 
             if(seen.Add($"{subscription.MessageType.FullName}|{subject}")) {
                 resolved.Add(new GrpcSubscription {
@@ -445,10 +441,8 @@ public sealed class GrpcTransport : IMessageTransport, IAsyncDisposable, IDispos
             throw new ArgumentOutOfRangeException(nameof(options), options.RetryDelay, "RetryDelay must be greater than zero.");
         }
 
-        foreach(var subscription in options.Subscriptions) {
-            if(subscription.MessageType is null || subscription.MessageType == typeof(object)) {
-                throw new ArgumentException("Every gRPC subscription must set a concrete MessageType.", nameof(options));
-            }
+        if(options.Subscriptions.Any(subscription => subscription.MessageType is null || subscription.MessageType == typeof(object))) {
+            throw new ArgumentException("Every gRPC subscription must set a concrete MessageType.", nameof(options));
         }
 
         return options;

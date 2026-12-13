@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Cli
+﻿# Jeninnet.CQRS.Cli
 
 Developer diagnostics CLI for Jeninnet CQRS applications.
 
@@ -11,12 +11,12 @@ Developer diagnostics CLI for Jeninnet CQRS applications.
 ## Install
 
 ```powershell
-dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.2
+dotnet tool install --global Jeninnet.CQRS.Cli --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
 
-`net10.0`
+`net10.0;net11.0`
 
 ## Dependencies
 
@@ -147,4 +147,4 @@ proves local handler routes only.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Cli)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Cli/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

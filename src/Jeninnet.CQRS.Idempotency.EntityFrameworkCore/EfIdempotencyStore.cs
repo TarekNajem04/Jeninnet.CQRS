@@ -87,12 +87,12 @@ public sealed class EfIdempotencyStore(
     public async Task StoreAsync<TResponse>(string key, TResponse response, CancellationToken cancellationToken = default) { // NOSONAR: Complexity is inherent to this state machine/pipeline and is covered by tests.
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        var now = _clock.GetUtcNow();
-        var payloadBytes = _serializer.Serialize(response!, typeof(TResponse));
-        var claimCheckKey = await _claimChecks.StageIfLargeAsync(payloadBytes, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
-        var payload = claimCheckKey is null ? PayloadText.Encode(payloadBytes) : string.Empty;
-        var typeName = typeof(TResponse).AssemblyQualifiedName ?? string.Empty;
-        var expiresAt = _options.TimeToLive is null ? null : now + _options.TimeToLive;
+        var prepared = await PrepareAsync<TResponse>(response, cancellationToken).ConfigureAwait(false);
+        var now = prepared.Now;
+        var claimCheckKey = prepared.ClaimCheckKey;
+        var payload = prepared.Payload;
+        var typeName = prepared.TypeName;
+        var expiresAt = prepared.ExpiresAt;
 
         for(var attempt = 0; ; attempt++) { // NOSONAR: The loop exits via return/throw; the attempt counter drives backoff, not the stop condition.
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -280,12 +280,12 @@ public sealed class EfIdempotencyStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
 
-        var now = _clock.GetUtcNow();
-        var payloadBytes = _serializer.Serialize(response!, typeof(TResponse));
-        var claimCheckKey = await _claimChecks.StageIfLargeAsync(payloadBytes, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
-        var payload = claimCheckKey is null ? PayloadText.Encode(payloadBytes) : string.Empty;
-        var typeName = typeof(TResponse).AssemblyQualifiedName ?? string.Empty;
-        var expiresAt = _options.TimeToLive is null ? null : now + _options.TimeToLive;
+        var prepared = await PrepareAsync<TResponse>(response, cancellationToken).ConfigureAwait(false);
+        var now = prepared.Now;
+        var claimCheckKey = prepared.ClaimCheckKey;
+        var payload = prepared.Payload;
+        var typeName = prepared.TypeName;
+        var expiresAt = prepared.ExpiresAt;
 
         for(var attempt = 0; attempt <= _options.MaxAttempts; attempt++) {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -392,6 +392,26 @@ public sealed class EfIdempotencyStore(
 
         return due.Count;
     }
+
+    private async Task<PreparedPayload> PrepareAsync<TResponse>(TResponse response, CancellationToken cancellationToken) {
+        var now = _clock.GetUtcNow();
+        var payloadBytes = _serializer.Serialize(response!, typeof(TResponse));
+        var claimCheckKey = await _claimChecks
+            .StageIfLargeAsync(payloadBytes, _serializer.ContentType, cancellationToken)
+            .ConfigureAwait(false);
+        var payload = claimCheckKey is null ? PayloadText.Encode(payloadBytes) : string.Empty;
+        var typeName = typeof(TResponse).AssemblyQualifiedName ?? string.Empty;
+        var expiresAt = _options.TimeToLive is null ? null : now + _options.TimeToLive;
+
+        return new PreparedPayload(payload, claimCheckKey, typeName, now, expiresAt);
+    }
+
+    private readonly record struct PreparedPayload(
+        string Payload,
+        string? ClaimCheckKey,
+        string TypeName,
+        DateTimeOffset Now,
+        DateTimeOffset? ExpiresAt);
 
     private async Task<TResponse?> ReadResponseAsync<TResponse>(IdempotencyRecord record, CancellationToken cancellationToken) {
         var claimed = await _claimChecks.GetClaimAsync(record.ClaimCheckKey, _serializer.ContentType, cancellationToken).ConfigureAwait(false);

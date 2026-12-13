@@ -12,7 +12,7 @@ SQL Server queue transport for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Transport.SqlServer --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Transport.SqlServer --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -137,4 +137,4 @@ client version before publishing natively. See the [AOT transport matrix](../gui
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Transport.SqlServer)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Transport.SqlServer/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

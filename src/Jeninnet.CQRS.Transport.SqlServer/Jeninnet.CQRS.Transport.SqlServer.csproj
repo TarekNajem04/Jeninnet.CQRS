@@ -8,9 +8,13 @@
         <UseCqrsNetStandardAttributes>true</UseCqrsNetStandardAttributes>
         <UseCqrsLock>true</UseCqrsLock>
         <UseCqrsTaskWait>true</UseCqrsTaskWait>
+        <UseCqrsBrokerTransportBase>true</UseCqrsBrokerTransportBase>
+        <UseCqrsLifecycleTransportBase>true</UseCqrsLifecycleTransportBase>
+        <UseCqrsBrokerProduce>true</UseCqrsBrokerProduce>
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="Microsoft.Data.SqlClient" />
     </ItemGroup>
 

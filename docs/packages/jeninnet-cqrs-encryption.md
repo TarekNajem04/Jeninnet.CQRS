@@ -15,7 +15,7 @@ claim-check payloads use the same encrypted envelope without changing their cont
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Encryption --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Encryption --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -100,4 +100,4 @@ provider. Production hosts should implement `IEncryptionKeyProvider` over their 
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Encryption)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Encryption/README.md)
 - [API reference](xref:Jeninnet.CQRS.Encryption)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

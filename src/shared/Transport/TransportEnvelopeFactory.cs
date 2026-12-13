@@ -54,41 +54,16 @@ internal static class TransportEnvelopeFactory {
         }
 
         TransportHeaders.SetMetadata(headers, messageTypeName, messageVersion, contentType);
-
-        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.TraceContext)) {
-            var persisted = TransportTraceContext.Decode(context.Options!.TraceContext);
-
-            if(persisted is not null) {
-                foreach(var pair in persisted) {
-                    if(!headers.ContainsKey(pair.Key)) {
-                        headers[pair.Key] = pair.Value;
-                    }
-                }
-            }
-        }
+        ApplyPersistedTrace(headers, context.Options?.TraceContext);
 
         // The producer context is injected only when no explicit or persisted traceparent exists.
         TransportTraceContext.Inject(headers);
 
         if(context.BrokerHeaders) {
-            headers[TransportEnvelopeHeaders.MessageId] = messageId;
-
-            if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.CorrelationId)) {
-                headers[TransportEnvelopeHeaders.CorrelationId] = context.Options.CorrelationId;
-            }
-
-            if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.CausationId)) {
-                headers[TransportEnvelopeHeaders.CausationId] = context.Options.CausationId;
-            }
-
-            if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.PartitionKey)) {
-                headers[TransportEnvelopeHeaders.PartitionKey] = context.PartitionKey;
-            }
+            ApplyBrokerHeaders(headers, context, messageId);
         }
 
-        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.TenantId)) {
-            headers[TransportHeaders.Tenant] = context.TenantId;
-        }
+        ApplyTenantHeader(headers, context.TenantId);
 
         return new TransportEnvelope(
             messageId,
@@ -105,6 +80,43 @@ internal static class TransportEnvelopeFactory {
             context.DeliveryMode) {
             MessageVersion = messageVersion,
         };
+    }
+
+    private static void ApplyPersistedTrace(Dictionary<string, string> headers, string? traceContext) {
+        if(Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(traceContext)) {
+            return;
+        }
+
+        var persisted = TransportTraceContext.Decode(traceContext);
+        if(persisted is null) {
+            return;
+        }
+
+        foreach(var pair in persisted.Where(pair => !headers.ContainsKey(pair.Key))) {
+            headers[pair.Key] = pair.Value;
+        }
+    }
+
+    private static void ApplyBrokerHeaders(Dictionary<string, string> headers, TransportEnvelopeContext context, string messageId) {
+        headers[TransportEnvelopeHeaders.MessageId] = messageId;
+
+        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.CorrelationId)) {
+            headers[TransportEnvelopeHeaders.CorrelationId] = context.Options.CorrelationId;
+        }
+
+        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.Options?.CausationId)) {
+            headers[TransportEnvelopeHeaders.CausationId] = context.Options.CausationId;
+        }
+
+        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(context.PartitionKey)) {
+            headers[TransportEnvelopeHeaders.PartitionKey] = context.PartitionKey;
+        }
+    }
+
+    private static void ApplyTenantHeader(Dictionary<string, string> headers, string? tenantId) {
+        if(!Jeninnet.CQRS.Polyfills.StringCompat.IsNullOrWhiteSpace(tenantId)) {
+            headers[TransportHeaders.Tenant] = tenantId;
+        }
     }
 
     private static void RemoveReservedHeaders(Dictionary<string, string> headers) {

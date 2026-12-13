@@ -67,6 +67,52 @@ public sealed class CqrsConfigurationValidatorTests {
         MSTestAssertions.That(() => redacted.Should().NotContain("abc"));
     }
 
+    [TestMethod]
+    public void Missing_Core_Services_Report_Required_And_No_Handlers() {
+        var services = new ServiceCollection();
+        services.ValidateCqrs();
+        var report = services.BuildServiceProvider().GetRequiredService<ICqrsConfigurationValidator>().Validate();
+
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG001"));
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG002"));
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG003"));
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG030"));
+    }
+
+    [TestMethod]
+    public void Deferred_Without_Serializer_Reports_Warning() {
+        var descriptors = new List<ServiceDescriptor> {
+            ServiceDescriptor.Singleton<ICqrsBroker, CqrsBroker>(),
+            ServiceDescriptor.Singleton<ICommandDispatcher, CommandDispatcher>(),
+            ServiceDescriptor.Singleton<IQueryDispatcher, QueryDispatcher>(),
+            ServiceDescriptor.Singleton(typeof(IDeferredStore), typeof(object)),
+        };
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var report = new CqrsConfigurationValidator(provider, descriptors).Validate();
+
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG021"));
+    }
+
+    [TestMethod]
+    public void Unresolvable_Handler_Reports_Error() {
+        var services = BuildValidHostServices();
+        services.AddTransient<ICommandHandler<PingCommand, string>, HandlerWithMissingDependency>();
+        services.ValidateCqrs();
+        var report = services.BuildServiceProvider().GetRequiredService<ICqrsConfigurationValidator>().Validate();
+
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG035"));
+    }
+
+    [TestMethod]
+    public void Null_Handler_Resolution_Reports_Error() {
+        var services = BuildValidHostServices();
+        services.AddTransient<ICommandHandler<PingCommand, string>>(_ => null!);
+        services.ValidateCqrs();
+        var report = services.BuildServiceProvider().GetRequiredService<ICqrsConfigurationValidator>().Validate();
+
+        MSTestAssertions.That(() => report.Findings.Should().Contain(finding => finding.Code == "CFG034"));
+    }
+
     private static ServiceProvider BuildValidHost() {
         var services = BuildValidHostServices();
         services.ValidateCqrs();
@@ -98,6 +144,15 @@ public sealed class CqrsConfigurationValidatorTests {
     public sealed class BadOptionsValidator : IValidateOptions<BadOptions> {
         public ValidateOptionsResult Validate(string? name, BadOptions options) =>
             options.Value == "bad" ? ValidateOptionsResult.Fail("Value must not be 'bad'.") : ValidateOptionsResult.Success;
+    }
+
+    public interface IMissingDependency;
+
+    private sealed class HandlerWithMissingDependency(IMissingDependency dependency) : ICommandHandler<PingCommand, string> {
+        private readonly IMissingDependency _dependency = dependency;
+
+        public Task<string> HandleAsync(PingCommand command, CancellationToken cancellationToken) =>
+            Task.FromResult($"{_dependency}:{command.Value}");
     }
 
     private sealed class FakeSerializer : IMessageSerializer {

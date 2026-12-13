@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
+        <IsPackable>false</IsPackable>
+        <Description>Movie management sample: CQRS, validation, localization, FileQuery, EF Core, and Font Awesome Blazor.</Description>
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.OpenApi.Generated</InterceptorsNamespaces>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Jenin.FontAwesome.Blazor" />
+        <PackageReference Include="Jeninnet.FileQuery" />
+        <PackageReference Include="Jeninnet.Localization.Core" />
+        <PackageReference Include="Jeninnet.Localization.Providers.Json" />
+        <PackageReference Include="Jeninnet.Validation" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+        <PackageReference Include="Microsoft.OpenApi" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS\Jeninnet.CQRS.csproj" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.AspNetCore\Jeninnet.CQRS.AspNetCore.csproj" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.HealthChecks\Jeninnet.CQRS.HealthChecks.csproj" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Validation\Jeninnet.CQRS.Validation.csproj" />
+        <ProjectReference Include="..\..\src\Jeninnet.CQRS.Generators\Jeninnet.CQRS.Generators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false"
+                          UndefineProperties="PublishTrimmed;PublishAot;PublishSingleFile;PublishReadyToRun;SelfContained" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Update="content\**\*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

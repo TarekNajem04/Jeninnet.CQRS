@@ -39,6 +39,9 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
     private bool _configured;
     private bool _configuring;
     private string _initialState = "Initial";
+    private IReadOnlyCollection<Type> _handledMessageTypes = [];
+    private IReadOnlyList<SagaOperationalActionInfo> _operationalActionInfos = [];
+    private IReadOnlyList<SagaOperationalActionDefinition> _operationalActionDefinitions = [];
 
     /// <inheritdoc />
     public Type StateType => typeof(TState);
@@ -212,7 +215,7 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
 
     ISagaState ISagaRuntime.CreateState() => new TState { CurrentState = _initialState };
 
-    IReadOnlyCollection<Type> ISagaRuntime.HandledMessageTypes => [.. _events.Keys];
+    IReadOnlyCollection<Type> ISagaRuntime.HandledMessageTypes => _handledMessageTypes;
 
     bool ISagaRuntime.IsTimeoutEvent(Type messageType) => _timeoutEvents.Contains(messageType);
 
@@ -235,7 +238,7 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
         get {
             EnsureConfigured();
 
-            return _operationalActions.Select(static action => action.Info).ToArray();
+            return _operationalActionInfos;
         }
     }
 
@@ -243,7 +246,7 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
         get {
             EnsureConfigured();
 
-            return _operationalActions.ToArray();
+            return _operationalActionDefinitions;
         }
     }
 
@@ -266,6 +269,9 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
                 BuildIndexes();
                 ValidateTransitions();
                 ValidateOperationalActions();
+                _handledMessageTypes = [.. _events.Keys];
+                _operationalActionInfos = [.. _operationalActions.Select(static action => action.Info)];
+                _operationalActionDefinitions = [.. _operationalActions];
                 _configured = true;
             }
             catch {
@@ -277,6 +283,9 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
                 _operationalActionIndex.Clear();
                 _timeoutEvents.Clear();
                 _initialState = "Initial";
+                _handledMessageTypes = [];
+                _operationalActionInfos = [];
+                _operationalActionDefinitions = [];
                 throw;
             }
             finally {
@@ -336,24 +345,24 @@ public abstract class SagaStateMachine<TState, TEvent> : ISaga, ISagaRuntime, IS
     }
 
     private void ValidateOperationalActions() {
-        foreach(var action in _operationalActions) {
-            if(action.Info.AllowedState is not null && !_knownStates.Contains(action.Info.AllowedState)) {
+        foreach(var info in _operationalActions.Select(static action => action.Info)) {
+            if(info.AllowedState is not null && !_knownStates.Contains(info.AllowedState)) {
                 throw new InvalidOperationException(
-                    $"The saga machine '{GetType().Name}' declares action '{action.Info.Name}' for unknown state '{action.Info.AllowedState}'.");
+                    $"The saga machine '{GetType().Name}' declares action '{info.Name}' for unknown state '{info.AllowedState}'.");
             }
 
-            if(action.Info.Kind is not (SagaOperationalActionKind.Terminate or SagaOperationalActionKind.Compensate)) {
+            if(info.Kind is not (SagaOperationalActionKind.Terminate or SagaOperationalActionKind.Compensate)) {
                 continue;
             }
 
-            if(action.Info.TargetState is null || !_terminalStates.Contains(action.Info.TargetState)) {
+            if(info.TargetState is null || !_terminalStates.Contains(info.TargetState)) {
                 throw new InvalidOperationException(
-                    $"The saga machine '{GetType().Name}' action '{action.Info.Name}' must target a declared terminal state.");
+                    $"The saga machine '{GetType().Name}' action '{info.Name}' must target a declared terminal state.");
             }
 
-            if(action.Info.Kind is SagaOperationalActionKind.Compensate && _compensations.Count is 0) {
+            if(info.Kind is SagaOperationalActionKind.Compensate && _compensations.Count is 0) {
                 throw new InvalidOperationException(
-                    $"The saga machine '{GetType().Name}' action '{action.Info.Name}' compensates, but the machine declares no compensation steps.");
+                    $"The saga machine '{GetType().Name}' action '{info.Name}' compensates, but the machine declares no compensation steps.");
             }
         }
     }

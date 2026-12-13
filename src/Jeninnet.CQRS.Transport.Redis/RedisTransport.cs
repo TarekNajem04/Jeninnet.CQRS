@@ -20,7 +20,7 @@ namespace Jeninnet.CQRS.Transport.Redis;
 /// delivery-mode field keeps send point-to-point (only the first handler handles it) while publish
 /// fans out to every handler.
 /// </remarks>
-public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDisposable {
+public sealed class RedisTransport : LifecycleTransportBase {
     private static readonly Action<ILogger, Exception?> _consumeLoopFailed =
         LoggerMessage.Define(LogLevel.Warning, new EventId(1, "RedisConsumeLoopFailed"), "Redis consume loop failed; retrying.");
     private static readonly Action<ILogger, string, int, Exception?> _handlerFailed =
@@ -38,15 +38,25 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     private readonly ILogger<RedisTransport>? _logger;
     private readonly TransportEnvelopeBuilder _envelopes;
     private readonly string _consumerName;
-    private readonly Lock _sync = new();
 
     private ConnectionMultiplexer? _connection;
     private IDatabase? _database;
-    private Task[] _loops = [];
-    private CancellationTokenSource? _lifetime;
-    private volatile bool _started;
-    private volatile bool _stopping;
-    private bool _disposed;
+
+    private readonly record struct RedisDelivery(
+        IDatabase Database,
+        string Stream,
+        string Group,
+        int HandlerIndex,
+        IMessageTransportHandler Handler,
+        StreamEntry Entry,
+        int Attempt);
+
+    private readonly record struct RedisConsumerContext(
+        IDatabase Database,
+        string Stream,
+        string Group,
+        int HandlerIndex,
+        IMessageTransportHandler Handler);
 
     /// <summary>Initializes the transport from options and the registered consumer handlers.</summary>
     /// <param name="options">Connection, consumer-group, recovery, and dead-letter options.</param>
@@ -78,22 +88,10 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource lifetime;
+    public override Task StartAsync(CancellationToken cancellationToken = default) =>
+        StartLifecycleAsync(StartCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            Guard.NotDisposed(_disposed, this);
-
-            if(_started) {
-                return;
-            }
-
-            _started = true;
-            _stopping = false;
-            _lifetime = new CancellationTokenSource();
-            lifetime = _lifetime;
-        }
-
+    private async Task StartCoreAsync(CancellationToken cancellationToken) {
         ConnectionMultiplexer? connection = null;
 
         try {
@@ -102,8 +100,8 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
 
             await database.PingAsync().WaitAsync(_options.ConnectTimeout, cancellationToken).ConfigureAwait(false);
 
-            lock(_sync) {
-                if(_stopping) {
+            lock(Sync) {
+                if(IsStopping) {
                     throw new OperationCanceledException("The Redis transport stopped while connecting.");
                 }
 
@@ -112,45 +110,22 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
             }
 
             var subscriptions = ResolveSubscriptions();
-            var loops = new List<Task>();
 
-            foreach(var subscription in subscriptions) {
+            foreach(var subject in subscriptions.Select(static subscription => subscription.Subject!)) {
                 for(var handlerIndex = 0; handlerIndex < _handlers.Length; handlerIndex++) {
-                    var group = RedisTransportTopology.ConsumerGroup(subscription.Subject!, handlerIndex);
-                    await EnsureConsumerGroupAsync(database, subscription.Subject!, group, cancellationToken).ConfigureAwait(false);
+                    var group = RedisTransportTopology.ConsumerGroup(subject, handlerIndex);
+                    await EnsureConsumerGroupAsync(database, subject, group, cancellationToken).ConfigureAwait(false);
 
                     var handler = _handlers[handlerIndex];
                     var index = handlerIndex;
 
-                    loops.Add(Task.Run(
-                        () => ConsumeLoopAsync(database, subscription.Subject!, group, index, handler, lifetime.Token),
+                    AddLoop(Task.Run(
+                        () => ConsumeLoopAsync(database, subject, group, index, handler, LifetimeToken),
                         CancellationToken.None));
                 }
             }
-
-            lock(_sync) {
-                if(_stopping) {
-                    throw new OperationCanceledException("The Redis transport stopped while starting consumers.");
-                }
-
-                _loops = [.. loops];
-            }
         }
         catch {
-            lock(_sync) {
-                _started = false;
-                _stopping = true;
-                _connection = null;
-                _database = null;
-                _loops = [];
-
-                if(ReferenceEquals(_lifetime, lifetime)) {
-                    _lifetime = null;
-                    lifetime.Cancel();
-                    lifetime.Dispose();
-                }
-            }
-
             if(connection is not null) {
                 await connection.DisposeAsync().ConfigureAwait(false);
             }
@@ -160,72 +135,25 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public async Task StopAsync(CancellationToken cancellationToken = default) {
-        CancellationTokenSource? lifetime;
-        ConnectionMultiplexer? connection;
-        Task[] loops;
+    public override Task StopAsync(CancellationToken cancellationToken = default) =>
+        StopLifecycleAsync(StopCoreAsync, cancellationToken);
 
-        lock(_sync) {
-            _stopping = true;
-            _started = false;
-            lifetime = _lifetime;
+    private async ValueTask StopCoreAsync(CancellationToken cancellationToken) {
+        ConnectionMultiplexer? connection;
+
+        lock(Sync) {
             connection = _connection;
-            loops = _loops;
-            _lifetime = null;
             _connection = null;
             _database = null;
-            _loops = [];
         }
 
-        lifetime?.Cancel(); // NOSONAR: The synchronous API is intentional for the shared transport contract.
-
-        try {
-            if(loops.Length > 0) {
-                try {
-                    await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
-                }
-                catch(Exception exception) {
-                    if(_logger is not null) {
-                        _consumeLoopFailed(_logger, exception);
-                    }
-                }
-            }
-        }
-        finally {
-            if(connection is not null) {
-                await connection.DisposeAsync().ConfigureAwait(false);
-            }
-
-            lifetime?.Dispose();
+        if(connection is not null) {
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     /// <inheritdoc />
-    public Task SendAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Send, cancellationToken);
-
-    /// <inheritdoc />
-    public Task PublishAsync(object message, Type messageType, TransportMessageOptions? options = null, CancellationToken cancellationToken = default) =>
-        ProduceAsync(message, messageType, options, TransportDeliveryMode.Publish, cancellationToken);
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync() {
-        lock(_sync) {
-            if(_disposed) {
-                return;
-            }
-
-            _disposed = true;
-        }
-
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() =>
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    private async Task ProduceAsync(
+    protected override async Task ProduceAsync(
         object message,
         Type messageType,
         TransportMessageOptions? options,
@@ -269,56 +197,23 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
         int handlerIndex,
         IMessageTransportHandler handler,
         CancellationToken cancellationToken) {
+        var subscription = new RedisConsumerContext(database, stream, group, handlerIndex, handler);
         var recoveryCursor = (RedisValue)"0-0";
         var nextRecovery = DateTimeOffset.UtcNow;
-        var recoveryInterval = _options.RecoveryInterval;
         var claimIdleMilliseconds = (long)Math.Min(int.MaxValue, Math.Ceiling(_options.ClaimIdleTime.TotalMilliseconds));
 
         while(!cancellationToken.IsCancellationRequested) {
             try {
-                var processed = false;
-                var now = DateTimeOffset.UtcNow;
+                var (recovered, cursor, next) = await RecoverPendingAsync(
+                    subscription,
+                    recoveryCursor,
+                    nextRecovery,
+                    claimIdleMilliseconds,
+                    cancellationToken).ConfigureAwait(false);
+                recoveryCursor = cursor;
+                nextRecovery = next;
 
-                if(recoveryCursor.ToString() != "0-0" || now >= nextRecovery) {
-                    var claim = await database.StreamAutoClaimAsync(
-                        stream,
-                        group,
-                        _consumerName,
-                        claimIdleMilliseconds,
-                        recoveryCursor,
-                        _options.ReadCount).ConfigureAwait(false);
-
-                    if(!claim.IsNull) {
-                        recoveryCursor = claim.NextStartId.IsNull ? (RedisValue)"0-0" : claim.NextStartId;
-
-                        foreach(var entry in claim.ClaimedEntries) {
-                            processed = true;
-                            var attempt = await GetDeliveryAttemptAsync(database, stream, group, entry.Id).ConfigureAwait(false);
-                            await ProcessEntryAsync(database, stream, group, handlerIndex, handler, entry, attempt, cancellationToken).ConfigureAwait(false);
-                        }
-                    } else {
-                        recoveryCursor = "0-0";
-                    }
-
-                    if(recoveryCursor.ToString() == "0-0") {
-                        nextRecovery = DateTimeOffset.UtcNow + recoveryInterval;
-                    }
-                }
-
-                var entries = await database.StreamReadGroupAsync(
-                    stream,
-                    group,
-                    _consumerName,
-                    StreamPosition.NewMessages,
-                    _options.ReadCount).ConfigureAwait(false);
-
-                if(entries is { Length: > 0 }) {
-                    processed = true;
-
-                    foreach(var entry in entries) {
-                        await ProcessEntryAsync(database, stream, group, handlerIndex, handler, entry, 1, cancellationToken).ConfigureAwait(false);
-                    }
-                }
+                var processed = recovered || await ProcessNewEntriesAsync(subscription, cancellationToken).ConfigureAwait(false);
 
                 if(!processed) {
                     await Task.Delay(_options.ReadDelay, cancellationToken).ConfigureAwait(false);
@@ -342,49 +237,98 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
         }
     }
 
-    private async Task ProcessEntryAsync(
-        IDatabase database,
-        string stream,
-        string group,
-        int handlerIndex,
-        IMessageTransportHandler handler,
-        StreamEntry entry,
-        int attempt,
+    private async Task<(bool Processed, RedisValue Cursor, DateTimeOffset NextRecovery)> RecoverPendingAsync(
+        RedisConsumerContext subscription,
+        RedisValue recoveryCursor,
+        DateTimeOffset nextRecovery,
+        long claimIdleMilliseconds,
         CancellationToken cancellationToken) {
+        var processed = false;
+        var now = DateTimeOffset.UtcNow;
+
+        if(recoveryCursor.ToString() != "0-0" || now >= nextRecovery) {
+            var claim = await subscription.Database.StreamAutoClaimAsync(
+                subscription.Stream,
+                subscription.Group,
+                _consumerName,
+                claimIdleMilliseconds,
+                recoveryCursor,
+                _options.ReadCount).ConfigureAwait(false);
+
+            if(!claim.IsNull) {
+                recoveryCursor = claim.NextStartId.IsNull ? (RedisValue)"0-0" : claim.NextStartId;
+
+                foreach(var entry in claim.ClaimedEntries) {
+                    processed = true;
+                    var attempt = await GetDeliveryAttemptAsync(subscription.Database, subscription.Stream, subscription.Group, entry.Id).ConfigureAwait(false);
+                    await ProcessEntryAsync(new RedisDelivery(subscription.Database, subscription.Stream, subscription.Group, subscription.HandlerIndex, subscription.Handler, entry, attempt), cancellationToken).ConfigureAwait(false);
+                }
+            } else {
+                recoveryCursor = "0-0";
+            }
+
+            if(recoveryCursor.ToString() == "0-0") {
+                nextRecovery = DateTimeOffset.UtcNow + _options.RecoveryInterval;
+            }
+        }
+
+        return (processed, recoveryCursor, nextRecovery);
+    }
+
+    private async Task<bool> ProcessNewEntriesAsync(RedisConsumerContext subscription, CancellationToken cancellationToken) {
+        var entries = await subscription.Database.StreamReadGroupAsync(
+            subscription.Stream,
+            subscription.Group,
+            _consumerName,
+            StreamPosition.NewMessages,
+            _options.ReadCount).ConfigureAwait(false);
+
+        if(entries is not { Length: > 0 }) {
+            return false;
+        }
+
+        foreach(var entry in entries) {
+            await ProcessEntryAsync(new RedisDelivery(subscription.Database, subscription.Stream, subscription.Group, subscription.HandlerIndex, subscription.Handler, entry, 1), cancellationToken).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private async Task ProcessEntryAsync(RedisDelivery delivery, CancellationToken cancellationToken) {
         TransportEnvelope envelope;
 
         try {
-            envelope = RedisTransportWire.ReadEnvelope(entry, stream);
+            envelope = RedisTransportWire.ReadEnvelope(delivery.Entry, delivery.Stream);
         }
         catch(Exception exception) when(exception is not OperationCanceledException) {
-            await HandleDecodeFailureAsync(database, stream, group, entry, attempt, exception).ConfigureAwait(false);
+            await HandleDecodeFailureAsync(delivery.Database, delivery.Stream, delivery.Group, delivery.Entry, delivery.Attempt, exception).ConfigureAwait(false);
 
             return;
         }
 
-        if(envelope.DeliveryMode is TransportDeliveryMode.Send && handlerIndex is not 0) {
-            await AcknowledgeAsync(database, stream, group, entry.Id).ConfigureAwait(false);
+        if(envelope.DeliveryMode is TransportDeliveryMode.Send && delivery.HandlerIndex is not 0) {
+            await AcknowledgeAsync(delivery.Database, delivery.Stream, delivery.Group, delivery.Entry.Id).ConfigureAwait(false);
 
             return;
         }
 
         try {
             if(_receivePipeline is null) {
-                await handler.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
+                await delivery.Handler.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
             } else {
-                await _receivePipeline.HandleAsync(handler, envelope, cancellationToken).ConfigureAwait(false);
+                await _receivePipeline.HandleAsync(delivery.Handler, envelope, cancellationToken).ConfigureAwait(false);
             }
         }
         catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
         }
         catch(Exception exception) {
-            await HandleFailureAsync(database, stream, group, entry, envelope, attempt, exception).ConfigureAwait(false);
+            await HandleFailureAsync(delivery.Database, delivery.Stream, delivery.Group, delivery.Entry, envelope, delivery.Attempt, exception).ConfigureAwait(false);
 
             return;
         }
 
-        await AcknowledgeAsync(database, stream, group, entry.Id).ConfigureAwait(false);
+        await AcknowledgeAsync(delivery.Database, delivery.Stream, delivery.Group, delivery.Entry.Id).ConfigureAwait(false);
     }
 
     private async Task HandleFailureAsync(
@@ -514,7 +458,7 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
             var explicitSubject = subscription.Subject;
             var subject = StringCompat.IsNullOrWhiteSpace(explicitSubject)
                 ? _namingConvention.Describe(subscription.MessageType).Topic
-                : explicitSubject!;
+                : explicitSubject;
 
             if(seen.Add($"{subscription.MessageType.FullName}|{subject}")) {
                 resolved.Add(new RedisSubscription {
@@ -528,7 +472,7 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
     }
 
     private IDatabase GetDatabase() {
-        if(!_started || _stopping) {
+        if(!IsStarted || IsStopping) {
             throw new InvalidOperationException("The Redis transport is not started. Call StartAsync before publishing.");
         }
 
@@ -540,7 +484,21 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
 
     private static RedisTransportOptions Validate(RedisTransportOptions options) {
         Guard.NotNull(options);
+        ValidateConnection(options);
+        ValidateTuning(options);
 
+        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterStreamSuffix)) {
+            throw new ArgumentException("DeadLetterStreamSuffix must not be empty when dead-lettering is enabled.", nameof(options));
+        }
+
+        if(options.Subscriptions.Any(subscription => subscription.MessageType is null || subscription.MessageType == typeof(object))) {
+            throw new ArgumentException("Every Redis subscription must set a concrete MessageType.", nameof(options));
+        }
+
+        return options;
+    }
+
+    private static void ValidateConnection(RedisTransportOptions options) {
         if(StringCompat.IsNullOrWhiteSpace(options.ConnectionString)) {
             throw new ArgumentException("ConnectionString must not be empty.", nameof(options));
         }
@@ -551,7 +509,9 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
         catch(Exception exception) when(exception is ArgumentException or FormatException) {
             throw new ArgumentException("ConnectionString must be a valid StackExchange.Redis configuration.", nameof(options), exception);
         }
+    }
 
+    private static void ValidateTuning(RedisTransportOptions options) {
         if(options.ConnectTimeout <= TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), options.ConnectTimeout, "ConnectTimeout must be greater than zero.");
         }
@@ -583,17 +543,5 @@ public sealed class RedisTransport : IMessageTransport, IAsyncDisposable, IDispo
         if(options.DefaultDatabase is < 0) {
             throw new ArgumentOutOfRangeException(nameof(options), options.DefaultDatabase, "DefaultDatabase must not be negative.");
         }
-
-        if(options.EnableDeadLetter && StringCompat.IsNullOrWhiteSpace(options.DeadLetterStreamSuffix)) {
-            throw new ArgumentException("DeadLetterStreamSuffix must not be empty when dead-lettering is enabled.", nameof(options));
-        }
-
-        foreach(var subscription in options.Subscriptions) {
-            if(subscription.MessageType is null || subscription.MessageType == typeof(object)) {
-                throw new ArgumentException("Every Redis subscription must set a concrete MessageType.", nameof(options));
-            }
-        }
-
-        return options;
     }
 }

@@ -10,10 +10,10 @@ ASP.NET Core minimal-API endpoint mapping for the Jeninnet CQRS broker.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.Validation --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.AspNetCore --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.Validation --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.AspNetCore --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -217,4 +217,4 @@ The dashboard uses runtime JSON serialization and is not part of the NativeAOT c
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.AspNetCore)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.AspNetCore/README.md)
 - [API reference](xref:Jeninnet.CQRS.AspNetCore)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

@@ -16,8 +16,8 @@ primitives, sagas, scheduling, tenancy, and transport abstractions for .NET 10 a
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
-dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS --version 1.0.0-preview.3
+dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.3
 dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
 
@@ -157,4 +157,4 @@ receive pipeline; without it, headers and durable context still flow but no span
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

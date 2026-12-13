@@ -4,6 +4,7 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
 // Licensed under the MIT License.
 //
+global using System.Buffers;
 global using System.Text;
 global using Jeninnet.CQRS.Extensions;
 global using Jeninnet.CQRS.Observers;
@@ -17,6 +18,6 @@ global using Microsoft.Extensions.Hosting;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
 global using MQTTnet;
-global using MQTTnet.Client;
 global using MQTTnet.Formatter;
+global using MQTTnet.Packets;
 global using MQTTnet.Protocol;

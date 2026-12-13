@@ -10,7 +10,7 @@ CQRS pipeline integration for Microsoft.Extensions.Diagnostics.HealthChecks.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.HealthChecks --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.HealthChecks --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -68,4 +68,4 @@ app.MapHealthChecks("/healthz");
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.HealthChecks)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.HealthChecks/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

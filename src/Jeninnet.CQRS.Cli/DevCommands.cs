@@ -9,6 +9,12 @@ namespace Jeninnet.CQRS.Cli;
 
 /// <summary>Starts a loopback-only local development host.</summary>
 public static class DevCommands {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Minor Code Smell",
+        "S1075:URIs should not be hardcoded",
+        Justification = "The loopback development URL is a CLI default and can be overridden with --url.")]
+    private const string DefaultUrl = "http://127.0.0.1:5088";
+
     /// <summary>Runs the dev command.</summary>
     public static int Run(CliOptions options, TextWriter output, TextWriter error) {
         ArgumentNullException.ThrowIfNull(options);
@@ -23,7 +29,7 @@ public static class DevCommands {
             return 1;
         }
 
-        var url = Value(options, "url") ?? "http://127.0.0.1:5088";
+        var url = Value(options, "url") ?? DefaultUrl;
         if(!Uri.TryCreate(url, UriKind.Absolute, out var uri)) {
             throw new CliUsageException("--url requires an absolute URL.");
         }
@@ -42,7 +48,14 @@ public static class DevCommands {
             return 0;
         }
 
-        var startInfo = new ProcessStartInfo("dotnet") {
+        // The SDK sets DOTNET_HOST_PATH when it launches the CLI; the PATH fallback keeps a
+        // developer invocation working from a plain shell.
+        var dotnetHost = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+        if(string.IsNullOrWhiteSpace(dotnetHost)) {
+            dotnetHost = "dotnet";
+        }
+
+        var startInfo = new ProcessStartInfo(dotnetHost) {
             UseShellExecute = false,
         };
         startInfo.ArgumentList.Add("run");

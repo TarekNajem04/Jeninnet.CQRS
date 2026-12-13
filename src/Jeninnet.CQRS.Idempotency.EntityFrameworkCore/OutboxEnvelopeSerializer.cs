@@ -15,6 +15,10 @@ internal static class OutboxEnvelopeSerializer {
     /// <summary>
     /// Rebuilds a closed outbox envelope, or returns <see langword="null"/> for ghosts.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Internal factory maps the outbox row columns one-to-one; the optional values are the row projection.")]
     internal static IDeferredEnvelope? Rebuild(
         string messageTypeName,
         ReadOnlySpan<byte> payload,

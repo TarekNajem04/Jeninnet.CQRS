@@ -429,3 +429,6 @@ appsettings.*.local.json
 !docs/releases/**
 !scripts/release/
 !scripts/release/**
+
+# MovieManagement sample runtime database
+samples/Jeninnet.CQRS.Sample.MovieManagement/moviemanagement.db*

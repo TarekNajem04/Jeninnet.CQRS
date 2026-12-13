@@ -30,6 +30,13 @@ time. Register an open generic pipeline behavior explicitly:
 services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TimingBehavior<,>));
 ```
 
+## Nullable result types
+
+`IQuery<T?>`, `ICommand<T?>`, and the matching handlers keep the nullable reference annotation in
+the generated registrations, so `AddCqrs()` registers them without the CS8631 nullability mismatch.
+The generator treats the annotated result type as a distinct contract; no reflection fallback is
+required.
+
 ## Target frameworks
 
 `netstandard2.0` (Roslyn analyzer asset).

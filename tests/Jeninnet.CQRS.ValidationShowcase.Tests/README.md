@@ -26,6 +26,6 @@ committing it.
 
 - Nested-object and collection rules are exported to client rules as `serverOnly: true`; the
   browser-side runtime does not evaluate those rules, so the server remains authoritative.
-- The JSON Schema export is the constraint source of truth. The preview OpenAPI transformer adds
-  required-member metadata but does not yet project every per-member constraint into a generated
-  OpenAPI document.
+- The JSON Schema export is the constraint source of truth. The real ASP.NET Core OpenAPI document
+  is also certified for the supported per-member constraints through `Jeninnet.Validation.OpenApi`
+  `1.0.0-preview.5`.

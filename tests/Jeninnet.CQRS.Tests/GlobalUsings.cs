@@ -38,6 +38,7 @@ global using Jeninnet.CQRS.Jobs;
 global using Jeninnet.CQRS.Notifications;
 global using Jeninnet.CQRS.Observers;
 global using Jeninnet.CQRS.Outbox;
+global using Jeninnet.CQRS.Outbox.Contracts;
 global using Jeninnet.CQRS.Recurring;
 global using Jeninnet.CQRS.Recurring.Extensions;
 global using Jeninnet.CQRS.RequestResponse;

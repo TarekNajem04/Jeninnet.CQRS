@@ -88,6 +88,9 @@ jobs:
 
     needs: build
 
+    # Manual branch runs are dry runs: only main publishes the live site.
+    if: github.ref == 'refs/heads/main'
+
     runs-on: ubuntu-latest
 
     environment:

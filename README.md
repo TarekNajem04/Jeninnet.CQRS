@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="https://raw.githubusercontent.com/TarekNajem04/Jeninnet.CQRS/main/assets/icon.png" alt="Jeninnet.CQRS icon" width="128" />
 </p>
 
@@ -26,14 +26,15 @@
 - [Jeninnet family sample](https://tareknajem04.github.io/Jeninnet.CQRS/guides/family-sample.html)
 - [Package index](https://tareknajem04.github.io/Jeninnet.CQRS/packages.html)
 - [API reference](https://tareknajem04.github.io/Jeninnet.CQRS/api/toc.html)
-- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.2.md)
+- [Release notes](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/docs/releases/v1.0.0-preview.3.md)
 - [Migrations and compatibility](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md)
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS/)
 
-- **Status:** `1.0.0-preview.2` — development and maintenance preview, 2026-12-04. Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+- **Status:** `1.0.0-preview.3` is the current development preview (release preparation). The latest published package line is `1.0.0-preview.2` (2026-12-09). Until the first stable `1.0.0.0`, APIs may change or be removed without compatibility shims; see [MIGRATIONS](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/MIGRATIONS.md).
+- **Compatibility:** previews are development snapshots. There is **no source or binary compatibility guarantee between previews**; breaking changes are allowed and recorded in MIGRATIONS. Compatibility begins at `1.0.0.0` (SemVer after that).
 - **Features:** 41 packable packages covering dispatch, durability, sagas, transports, contracts,
   observability, and tooling.
-- **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for every portable package and
+- **Target frameworks:** `net10.0` + `net11.0`; `netstandard2.0` for portable packages except the modern-only MQTT transport, and
   `net462` for the dispatch/observability surface.
 - **Release notes / roadmap:**
   [CHANGELOG](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/CHANGELOG.md) ·
@@ -47,9 +48,8 @@ handling, metrics, validation, transactions, caching, idempotency, resilience,
 notifications, diagnostics, health checks, rate limiting, JSON/Newtonsoft/MessagePack wire
 formats, payload encryption, sagas, request/response, persistent scheduling, multi-tenancy, multi-transport
 riders, AWS SQS/SNS, Azure Service Bus/Azure Storage Queues/Kafka/RabbitMQ/MQTT/NATS/Redis/HTTP/SignalR/gRPC/Google Pub/Sub, SQL Server/PostgreSQL queue transports, and an optional read-only MCP operations server). 41 packable packages:
-`net10.0` + `net11.0`, a `netstandard2.0` asset for every portable package, and `net462` for
-the dispatch/observability
-surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
+`net10.0` + `net11.0`, a `netstandard2.0` asset for portable packages except the modern-only MQTT
+transport, and `net462` for the dispatch/observability surface (generators/analyzers are `netstandard2.0` only); the validation, result-adapter,
 FluentValidation, EF Core, ASP.NET Core, and payload-encryption packages are framework-blocked
 with dated ADRs.
 
@@ -60,6 +60,9 @@ dotnet add package Jeninnet.CQRS --version 1.0.0-preview.2
 dotnet add package Jeninnet.CQRS.Generators --version 1.0.0-preview.2
 dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
+
+The install commands target the latest published preview (`1.0.0-preview.2`). The package pages
+and release notes describe the upcoming `1.0.0-preview.3` line.
 
 The console example builds its own DI container; an ASP.NET Core host already provides
 Microsoft.Extensions.DependencyInjection. Add behaviors a la carte
@@ -104,6 +107,7 @@ public sealed class GetProductHandler : IQueryHandler<GetProductQuery, Product> 
 | `samples/Jeninnet.CQRS.Sample.WebApi` | Pipeline behind controllers, health checks, OpenAPI, SQLite idempotency |
 | `samples/Jeninnet.CQRS.Sample.EndToEnd` | Validation failure, retry success, cache hit, idempotent replay — self-verified |
 | `samples/Jeninnet.CQRS.Sample.AotSmoke` | NativeAOT trim proof for generated dispatch and deferred rehydration (stage → restart → replay) |
+| `samples/Jeninnet.CQRS.Sample.MovieManagement` | Movie management port: CQRS, validation, localization (en/ar/nl), FileQuery poster scan, EF Core SQLite/SQL Server, and Font Awesome Blazor |
 
 Each sample has run instructions in its own `README.md`.
 
@@ -112,8 +116,10 @@ Each sample has run instructions in its own `README.md`.
 | Package group | Targets | Notes |
 |---|---|---|
 | Core, Caching, Idempotency, Resilience, Diagnostics, HealthChecks, Testing, Sagas | `net462`, `netstandard2.0`, `net10.0`, `net11.0` | Dispatch pipeline and in-memory stores; `net462` is a supported but frozen surface (ADR-0006). |
-| `Jeninnet.CQRS.Contracts` | `netstandard2.0` | Zero-dependency message markers and metadata (ADR-0009). |
-| Transports (RabbitMQ, Kafka, Azure Service Bus, AWS SQS/SNS, MQTT, HTTP, Redis, Google Pub/Sub) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs; MQTT pins MQTTnet 4.3 for that reach (ADR-0011). |
+| ClaimCheck (Amazon S3, Azure Blob, FileSystem) | `netstandard2.0`, `net10.0`, `net11.0` | Content-addressed payload storage; provider SDKs ship `netstandard2.0` legs. |
+| `Jeninnet.CQRS.Contracts` | `netstandard2.0`, `net10.0`, `net11.0` | Zero-dependency message markers and metadata; handler interfaces stay in core (ADR-0009). |
+| Transports (AWS SQS/SNS, Azure Service Bus, Azure Storage Queues, Google Pub/Sub, HTTP, Kafka, NATS, RabbitMQ, Redis, SQL Server, PostgreSQL) | `netstandard2.0`, `net10.0`, `net11.0` | Broker SDKs ship `netstandard2.0` legs. |
+| `Jeninnet.CQRS.Transport.Mqtt` | `net10.0`, `net11.0` | MQTTnet 5; legacy `netstandard2.0` users pin `1.0.0-preview.2` (ADR-0011). |
 | `Jeninnet.CQRS.Transport.SignalR` | `net10.0`, `net11.0` | Relay hub uses the ASP.NET Core shared framework (ADR-0010). |
 | `Jeninnet.CQRS.Transport.Grpc` | `net10.0`, `net11.0` | gRPC server and client use the ASP.NET Core shared framework and HTTP/2; no `netstandard2.0` asset. |
 | Serialization (MessagePack, Newtonsoft.Json) | `netstandard2.0`, `net10.0`, `net11.0` | Optional wire formats. |
@@ -122,8 +128,10 @@ Each sample has run instructions in its own `README.md`.
 | `Jeninnet.CQRS.Validation` + three result adapters | `net10.0`, `net11.0` | Blocked by `Jeninnet.Validation.Abstractions` (ADR-0001/0002); no net462/netstandard2.0. |
 | `Jeninnet.CQRS.FluentValidation` | `net10.0`, `net11.0` | FluentValidation 12 is net8-only (ADR-0003). |
 | `Jeninnet.CQRS.AspNetCore` | `net10.0`, `net11.0` | ASP.NET Core shared framework has no netstandard2.0/net462 (ADR-0005). |
+| `Jeninnet.CQRS.Encryption` | `net10.0`, `net11.0` | Platform AES-GCM; no `netstandard2.0`/`net462` asset. |
 | `Jeninnet.CQRS.Mcp` | `net10.0`, `net11.0` | Optional read-only MCP server; the MCP SDK uses reflection/JSON serialization and is outside the NativeAOT claim. |
-| `Jeninnet.CQRS.Generators` | `netstandard2.0` | Analyzer asset, runtime-agnostic by design. |
+| Analyzers and Generators (`Jeninnet.CQRS.Analyzers`, `Jeninnet.CQRS.Generators`) | `netstandard2.0` | Roslyn assets, runtime-agnostic by design. |
+| `Jeninnet.CQRS.Cli` | `net10.0`, `net11.0` | Global developer tool; not a runtime dependency. |
 | Samples | `net11.0` (`WebApi`, `AotSmoke`), `net10.0;net11.0` (Console, EndToEnd) | Demos only, never packed. |
 
 The shared multi-runtime set is defined once as `RuntimeTargetFrameworks` in `Directory.Build.props`.

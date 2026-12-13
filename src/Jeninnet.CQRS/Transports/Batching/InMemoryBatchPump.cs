@@ -78,7 +78,11 @@ internal sealed class InMemoryBatchPump : IDisposable {
             return;
         }
 
+#if NET8_0_OR_GREATER
+        await lifetime.CancelAsync().ConfigureAwait(false);
+#else
         lifetime.Cancel();
+#endif
 
         if(loop is not null) {
             try {
@@ -156,46 +160,64 @@ internal sealed class InMemoryBatchPump : IDisposable {
     private async Task ProcessAsync(List<TransportEnvelope> batch, CancellationToken cancellationToken) {
         var pending = batch;
 
-        for(var attempt = 1; !cancellationToken.IsCancellationRequested; attempt++) {
+        for(var attempt = 1; attempt <= _options.Retry.MaxAttempts && !cancellationToken.IsCancellationRequested; attempt++) {
             var result = await InvokeAsync(pending, cancellationToken).ConfigureAwait(false);
 
             if(result is null) {
                 return;
             }
 
-            var failures = new List<KeyValuePair<TransportEnvelope, Exception>>();
-
-            for(var index = 0; index < pending.Count; index++) {
-                var item = result.Items[index];
-
-                if(!item.Succeeded) {
-                    failures.Add(new KeyValuePair<TransportEnvelope, Exception>(
-                        pending[index],
-                        item.Error ?? new InvalidOperationException(
-                            $"Batch consumer '{_handler.GetType().Name}' failed envelope '{pending[index].MessageId}' without supplying an error.")));
-                }
-            }
+            var failures = CollectFailures(pending, result);
 
             if(failures.Count is 0) {
                 return;
             }
 
             if(attempt >= _options.Retry.MaxAttempts) {
-                foreach(var failure in failures) {
-                    await RecordFailureAsync(failure.Key, failure.Value, cancellationToken).ConfigureAwait(false);
-                }
+                await RecordFailuresAsync(failures, cancellationToken).ConfigureAwait(false);
 
                 return;
             }
 
-            try {
-                await Task.Delay(_options.Retry.GetDelay(attempt), cancellationToken).ConfigureAwait(false);
-            }
-            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            if(!await DelayBeforeRetryAsync(attempt, cancellationToken).ConfigureAwait(false)) {
                 return;
             }
 
             pending = [.. failures.Select(static failure => failure.Key)];
+        }
+    }
+
+    private List<KeyValuePair<TransportEnvelope, Exception>> CollectFailures(List<TransportEnvelope> pending, TransportBatchResult result) {
+        var failures = new List<KeyValuePair<TransportEnvelope, Exception>>();
+
+        for(var index = 0; index < pending.Count; index++) {
+            var item = result.Items[index];
+
+            if(!item.Succeeded) {
+                failures.Add(new KeyValuePair<TransportEnvelope, Exception>(
+                    pending[index],
+                    item.Error ?? new InvalidOperationException(
+                        $"Batch consumer '{_handler.GetType().Name}' failed envelope '{pending[index].MessageId}' without supplying an error.")));
+            }
+        }
+
+        return failures;
+    }
+
+    private async Task RecordFailuresAsync(List<KeyValuePair<TransportEnvelope, Exception>> failures, CancellationToken cancellationToken) {
+        foreach(var failure in failures) {
+            await RecordFailureAsync(failure.Key, failure.Value, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<bool> DelayBeforeRetryAsync(int attempt, CancellationToken cancellationToken) {
+        try {
+            await Task.Delay(_options.Retry.GetDelay(attempt), cancellationToken).ConfigureAwait(false);
+
+            return true;
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            return false;
         }
     }
 

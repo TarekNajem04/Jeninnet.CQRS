@@ -13,7 +13,7 @@ operations.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Mcp --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Mcp --version 1.0.0-preview.3
 ```
 
 Add `Microsoft.Extensions.Hosting` to the host application if it is not already present.
@@ -135,7 +135,7 @@ This package is outside the NativeAOT certification.
 - [NuGet package](https://www.nuget.org/packages/Jeninnet.CQRS.Mcp/)
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Mcp)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Mcp/README.md)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)
 
 ## Related packages
 

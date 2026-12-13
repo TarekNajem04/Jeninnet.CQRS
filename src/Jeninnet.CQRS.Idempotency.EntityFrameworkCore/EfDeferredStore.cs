@@ -42,14 +42,11 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
     public async Task<string> StageAsync(IDeferredEnvelope envelope, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(envelope);
 
-        var command = envelope.Command;
         var key = Guid.NewGuid().ToString("N");
-        var now = _clock.GetUtcNow();
-        var bytes = _serializer.Serialize(command, command.GetType());
-        var claimCheckKey = await _claimChecks.StageIfLargeAsync(bytes, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
+        var record = await BuildRecordAsync(key, envelope, cancellationToken).ConfigureAwait(false);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        db.DeferredCommands.Add(CreateRecord(key, envelope, command, bytes, claimCheckKey, now));
+        db.DeferredCommands.Add(record);
 
         try {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -77,13 +74,10 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
             return false;
         }
 
-        var command = envelope.Command;
-        var now = _clock.GetUtcNow();
-        var bytes = _serializer.Serialize(command, command.GetType());
-        var claimCheckKey = await _claimChecks.StageIfLargeAsync(bytes, _serializer.ContentType, cancellationToken).ConfigureAwait(false);
+        var record = await BuildRecordAsync(key, envelope, cancellationToken).ConfigureAwait(false);
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        db.DeferredCommands.Add(CreateRecord(key, envelope, command, bytes, claimCheckKey, now));
+        db.DeferredCommands.Add(record);
 
         try {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -94,6 +88,16 @@ public sealed class EfDeferredStore( // NOSONAR: Public options/records intentio
             // Another instance staged the same deterministic occurrence key first.
             return false;
         }
+    }
+
+    private async Task<DeferredRecord> BuildRecordAsync(string key, IDeferredEnvelope envelope, CancellationToken cancellationToken) {
+        var command = envelope.Command;
+        var bytes = _serializer.Serialize(command, command.GetType());
+        var claimCheckKey = await _claimChecks
+            .StageIfLargeAsync(bytes, _serializer.ContentType, cancellationToken)
+            .ConfigureAwait(false);
+
+        return CreateRecord(key, envelope, command, bytes, claimCheckKey, _clock.GetUtcNow());
     }
 
     private DeferredRecord CreateRecord(string key, IDeferredEnvelope envelope, object command, byte[] bytes, string? claimCheckKey, DateTimeOffset now) {

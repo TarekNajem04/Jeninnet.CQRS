@@ -108,7 +108,8 @@ public static partial class CqrsConfigurationRedaction {
 #else
     private static readonly Regex _secretPattern = new(
         @"(?i)(password|pwd|secret|token|api[-_]?key|connection\s*string)\s*=\s*[^;,\s]+",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 #endif
 
     /// <summary>Replaces sensitive assignment values with <c>***</c>.</summary>

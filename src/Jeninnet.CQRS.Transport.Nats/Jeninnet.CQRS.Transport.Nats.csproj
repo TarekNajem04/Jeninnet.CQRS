@@ -11,6 +11,8 @@
         <!-- NATS.Client.Core brings the VSTHRD analyzer; the shared netstandard2.0 Task
              polyfills intentionally implement WaitAsync and best-effort shutdown. -->
         <NoWarn>$(NoWarn);VSTHRD002;VSTHRD003</NoWarn>
+        <UseCqrsBrokerTransportBase>true</UseCqrsBrokerTransportBase>
+        <UseCqrsLifecycleTransportBase>true</UseCqrsLifecycleTransportBase>
     </PropertyGroup>
 
     <ItemGroup>

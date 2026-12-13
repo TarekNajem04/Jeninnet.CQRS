@@ -109,7 +109,7 @@ public sealed class SagaTestHarness<TState, TEvent> : IDisposable
             dispatch.Status,
             dispatch.State,
             entry?.State,
-            _recorder.Messages);
+            _recorder.GetMessages());
     }
 
     /// <inheritdoc />

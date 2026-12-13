@@ -6,22 +6,27 @@
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.1" />
-    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.4" />
-    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.4" />
+    <!-- TFM-specific versions belong here as conditional PackageVersion items; keep
+         PackageReference items versionless under central package management. -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.6" />
+    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.6" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="Azure.Storage.Queues" Version="12.28.2" />
     <PackageVersion Include="Confluent.Kafka" Version="2.16.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Transitive through Microsoft.Data.SqlClient; 10.0.15 is affected by CVE-2026-128145, so keep the patched line. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
-    <PackageVersion Include="MessagePack" Version="4.0.0" />
-    <!-- MQTTnet 5 drops the netstandard2.0 surface; pin 4.x per ADR-0011. -->
-    <PackageVersion Include="MQTTnet" Version="4.3.7.1207" />
+    <PackageVersion Include="MessagePack" Version="4.1.1" />
+    <!-- MQTTnet 5 is the primary MQTT transport; legacy reaches stay on the frozen 4.x package. -->
+    <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Google.Cloud.PubSub.V1" Version="3.40.0" />
-    <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
+    <PackageVersion Include="Google.Protobuf" Version="3.37.0" />
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
     <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
@@ -36,21 +41,31 @@
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
-    <PackageVersion Include="Jeninnet.Assertions" Version="1.2.0" />
-    <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.2.0" />
-    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.4" />
-    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.4" />
+    <PackageVersion Include="Jenin.FontAwesome.Blazor" Version="2.0.0" />
+    <PackageVersion Include="Jeninnet.FileQuery" Version="2.0.0" />
+    <PackageVersion Include="Jeninnet.Localization.Core" Version="1.0.0" />
+    <PackageVersion Include="Jeninnet.Localization.Providers.Json" Version="1.0.0" />
+    <PackageVersion Include="Jeninnet.Assertions" Version="1.3.0" />
+    <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.3.0" />
+    <!-- preview.5 contains the per-member OpenAPI constraint fix (Validation P5-001). -->
+    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.5" />
+    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.5" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <PackageVersion Include="ErrorOr" Version="2.1.1" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="11.0.1" Condition="'$(TargetFramework)' != 'net10.0'" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" Condition="'$(TargetFramework)' != 'net10.0'" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" Condition="'$(TargetFramework)' != 'net10.0'" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="11.0.1" />
@@ -58,6 +73,7 @@
     <PackageVersion Include="System.Text.Json" Version="11.0.1" />
     <PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="11.0.1" />
+    <!-- EF Core 11 ships a net11.0-only asset; net10 stays on the latest 10.x line (10.0.16). -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" Condition="'$(TargetFramework)' != 'net10.0'" />

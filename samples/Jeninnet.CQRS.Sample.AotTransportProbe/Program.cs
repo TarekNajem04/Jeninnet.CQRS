@@ -5,30 +5,6 @@
 // Licensed under the MIT License.
 //
 
-#if TRANSPORT_HTTP
-using Jeninnet.CQRS.Transport.Http.Extensions;
-#elif TRANSPORT_RABBITMQ
-using Jeninnet.CQRS.Transport.RabbitMq.Extensions;
-#elif TRANSPORT_KAFKA
-using Jeninnet.CQRS.Transport.Kafka.Extensions;
-#elif TRANSPORT_AWS
-using Jeninnet.CQRS.Transport.Aws.Extensions;
-#elif TRANSPORT_AZURESERVICEBUS
-using Jeninnet.CQRS.Transport.AzureServiceBus.Extensions;
-#elif TRANSPORT_GOOGLEPUBSUB
-using Jeninnet.CQRS.Transport.GooglePubSub.Extensions;
-#elif TRANSPORT_GRPC
-using Jeninnet.CQRS.Transport.Grpc.Extensions;
-#elif TRANSPORT_MQTT
-using Jeninnet.CQRS.Transport.Mqtt.Extensions;
-#elif TRANSPORT_NATS
-using Jeninnet.CQRS.Transport.Nats.Extensions;
-#elif TRANSPORT_REDIS
-using Jeninnet.CQRS.Transport.Redis.Extensions;
-#elif TRANSPORT_SIGNALR
-using Jeninnet.CQRS.Transport.SignalR.Extensions;
-#endif
-
 var services = new ServiceCollection();
 services.AddSingleton<IMessageSerializer, AotProbeSerializer>();
 

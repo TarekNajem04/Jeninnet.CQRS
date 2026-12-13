@@ -17,25 +17,17 @@ public sealed class EfDeferredAdminStore(
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(filter);
-
-        await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+    public Task<IReadOnlyList<AdminMessageSummary>> ListAsync(AdminMessageFilter filter, CancellationToken cancellationToken = default) {
         var now = _clock.GetUtcNow();
-        var candidates = await BuildQuery(db, filter)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
 
-        var rows = candidates
-            .Where(row => Matches(row, filter, now))
-            .OrderBy(static row => row.DueUtc)
-            .Skip(AdminStoreSupport.ClampOffset(filter.Offset))
-            .Take(AdminStoreSupport.ClampLimit(filter.Limit))
-            .Select(row => ToSummary(row, now))
-            .ToList();
-
-        return rows;
+        return EfAdminList.QueryAsync(
+            _contextFactory,
+            filter,
+            BuildQuery,
+            row => Matches(row, filter, now),
+            rows => rows.OrderBy(static row => row.DueUtc),
+            row => ToSummary(row, now),
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -52,47 +44,22 @@ public sealed class EfDeferredAdminStore(
     }
 
     /// <inheritdoc />
-    public async Task<AdminOperationResult> CancelAsync(string actor, string key, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(key);
-
-        var success = false;
-        var matched = 0;
-        var affected = 0;
-        string? error = null;
-        try {
-            await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var row = await db.DeferredCommands
-                .FirstOrDefaultAsync(row => row.Key == key, cancellationToken)
-                .ConfigureAwait(false);
-
-            if(row is null) {
-                error = "not found";
-
-                return new AdminOperationResult(key, false, error);
-            }
-
-            matched = 1;
-            db.DeferredCommands.Remove(row);
-            affected = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            success = true;
-
-            return new AdminOperationResult(key, true);
-        }
-        catch(Exception exception) {
-            error = exception.Message;
-            throw;
-        }
-        finally {
-            await AdminStoreSupport.WriteAuditAsync(
-                _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "cancel", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
-                cancellationToken).ConfigureAwait(false);
-        }
-    }
+    public Task<AdminOperationResult> CancelAsync(string actor, string key, CancellationToken cancellationToken = default) =>
+        MutateAsync(actor, key, "cancel", static (db, row) => db.DeferredCommands.Remove(row), cancellationToken);
 
     /// <inheritdoc />
-    public async Task<AdminOperationResult> RescheduleAsync(string actor, string key, DateTimeOffset dueUtc, CancellationToken cancellationToken = default) {
+    public Task<AdminOperationResult> RescheduleAsync(string actor, string key, DateTimeOffset dueUtc, CancellationToken cancellationToken = default) =>
+        MutateAsync(actor, key, "reschedule", (_, row) => {
+            row.DueUtc = dueUtc;
+            row.Version++;
+        }, cancellationToken);
+
+    private async Task<AdminOperationResult> MutateAsync(
+        string actor,
+        string key,
+        string operation,
+        Action<IdempotencyDbContext, DeferredRecord> mutate,
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(key);
 
@@ -100,6 +67,7 @@ public sealed class EfDeferredAdminStore(
         var matched = 0;
         var affected = 0;
         string? error = null;
+
         try {
             await using var db = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var row = await db.DeferredCommands
@@ -113,8 +81,7 @@ public sealed class EfDeferredAdminStore(
             }
 
             matched = 1;
-            row.DueUtc = dueUtc;
-            row.Version++;
+            mutate(db, row);
             affected = await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             success = true;
 
@@ -127,28 +94,18 @@ public sealed class EfDeferredAdminStore(
         finally {
             await AdminStoreSupport.WriteAuditAsync(
                 _services,
-                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", "reschedule", new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
+                new AdminAuditRecord(DateTimeOffset.UtcNow, actor, "deferred", operation, new AdminMessageFilter { Limit = 1 }, matched, affected, false, success, error) { Target = key },
                 cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static IQueryable<DeferredRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) {
-        IQueryable<DeferredRecord> query = db.DeferredCommands;
-
-        if(!string.IsNullOrWhiteSpace(filter.TenantId)) {
-            query = query.Where(row => row.TenantId == filter.TenantId);
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.MessageType)) {
-            query = query.Where(row => row.CommandType.Contains(filter.MessageType));
-        }
-
-        if(!string.IsNullOrWhiteSpace(filter.CorrelationId)) {
-            query = query.Where(row => row.Key.Contains(filter.CorrelationId));
-        }
-
-        return query;
-    }
+    private static IQueryable<DeferredRecord> BuildQuery(IdempotencyDbContext db, AdminMessageFilter filter) =>
+        AdminQueryFilter.Apply(
+            db.DeferredCommands,
+            filter,
+            static row => row.TenantId,
+            static row => row.CommandType,
+            static row => row.Key);
 
     private static bool Matches(DeferredRecord row, AdminMessageFilter filter, DateTimeOffset now) {
         if(filter.NewerThanUtc is { } newer && row.DueUtc < newer) {

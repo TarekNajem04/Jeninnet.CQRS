@@ -1,4 +1,4 @@
-# Jeninnet.CQRS.Results.FluentResults
+﻿# Jeninnet.CQRS.Results.FluentResults
 
 FluentResults result adapter for the Jeninnet CQRS validation pipeline.
 
@@ -10,7 +10,7 @@ FluentResults result adapter for the Jeninnet CQRS validation pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Results.FluentResults --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Results.FluentResults --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -25,18 +25,25 @@ Package references:
 
 ## Package guide
 
-﻿# Jeninnet.CQRS.Results.FluentResults
+`FluentResults` result adapter for the Jeninnet CQRS validation pipeline. Validation failures become
+failed `Result<T>` values instead of exceptions, and the handler never runs for an invalid request.
 
-FluentResults result adapter for the Jeninnet CQRS validation pipeline:
-validation failures become failed `Result<T>` values instead of
-`ValidationException`s, and the handler never runs.
+## Use it
 
 ```csharp
-services.AddCqrsValidationBehavior(options => options.UseFluentResultsAdapter<string>());
+builder.Services.AddCqrsValidationBehavior(options =>
+    options.UseFluentResultsAdapter<CreateOrderResult>());
 ```
 
-One `Error` per failure; the message plus member/severity/code metadata follow
-`ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`.
+Each validation failure becomes one `Error`; the message and member/severity/code metadata follow
+`ValidationErrorFormatter` in `Jeninnet.CQRS.Validation`. Choose this adapter when the application
+already uses FluentResults for result composition.
+
+## Limits
+
+- The response type must be `Result<T>`.
+- Keep one validation failure strategy per host.
+- Domain invariants still belong in the domain.
 
 ## Related packages
 
@@ -54,4 +61,4 @@ One `Error` per failure; the message plus member/severity/code metadata follow
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.Results.FluentResults)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.Results.FluentResults/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

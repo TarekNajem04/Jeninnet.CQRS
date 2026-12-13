@@ -24,8 +24,6 @@ public sealed class RateLimitBehavior<TRequest, TResponse>(
     IOptions<RateLimitOptions> options,
     ITenantScopedKey? tenantKeys = null
 ) : IPipelineBehavior<TRequest, TResponse> {
-    private static readonly string _defaultKey = typeof(TRequest).FullName ?? typeof(TRequest).Name;
-
     private readonly PartitionedRateLimiter<string> _limiter = limiter ?? throw new ArgumentNullException(nameof(limiter));
     private readonly Func<object, string>? _keySelector = (options ?? throw new ArgumentNullException(nameof(options))).Value.KeySelector;
     private readonly ITenantScopedKey? _tenantKeys = tenantKeys;
@@ -33,8 +31,7 @@ public sealed class RateLimitBehavior<TRequest, TResponse>(
     /// <inheritdoc />
     public async Task<TResponse> HandleAsync(TRequest request, Func<TRequest, CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken) {
         // No boxing on the default path: the key is cached per closed generic.
-        var key = _keySelector is null ? _defaultKey : _keySelector(request!);
-        key = _tenantKeys?.Compose(key) ?? key;
+        var key = BehaviorKey.Compose(_keySelector, _tenantKeys, request);
 
         using var lease = await _limiter.AcquireAsync(key, 1, cancellationToken).ConfigureAwait(false);
 

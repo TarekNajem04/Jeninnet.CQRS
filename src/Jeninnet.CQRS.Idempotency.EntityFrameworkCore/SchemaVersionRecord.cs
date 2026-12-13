@@ -7,7 +7,7 @@
 namespace Jeninnet.CQRS.Idempotency.EntityFrameworkCore;
 
 /// <summary>Stores the applied schema version for the idempotency durability database.</summary>
-public sealed class SchemaVersionRecord {
+public sealed class SchemaVersionRecord : ISchemaVersionRecord {
     /// <summary>Gets or sets the component name.</summary>
     public string Component { get; set; } = string.Empty;
 

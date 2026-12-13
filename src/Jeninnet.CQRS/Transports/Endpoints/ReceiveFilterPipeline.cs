@@ -53,9 +53,9 @@ public sealed class ReceiveFilterPipeline {
         IServiceScopeFactory scopes,
         EndpointConfigurationRegistry endpoints,
         TransportMessageReader reader,
-        IEnumerable<IReceiveMiddleware>? middlewares = null,
-        MessageObserverInvoker? observers = null,
-        ITransportTracing? tracing = null) {
+        IEnumerable<IReceiveMiddleware>? middlewares,
+        MessageObserverInvoker? observers,
+        ITransportTracing? tracing) {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _endpoints = endpoints ?? throw new ArgumentNullException(nameof(endpoints));
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));

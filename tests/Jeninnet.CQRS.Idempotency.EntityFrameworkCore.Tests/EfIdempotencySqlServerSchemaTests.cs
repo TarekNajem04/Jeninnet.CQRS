@@ -17,7 +17,7 @@ public sealed class EfIdempotencySqlServerSchemaTests {
     [TestMethod]
     public async Task BaselineScript_CreatesSchemaThatValidatesAndStoresRows() {
         if(!SqlServerSchemaTestDatabase.IsAvailable) {
-            Assert.Inconclusive("Set CQRS_SQLSERVER_CONNECTION to run the SQL Server schema tests.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Set CQRS_SQLSERVER_CONNECTION to run the SQL Server schema tests."));
             return;
         }
 
@@ -49,7 +49,7 @@ public sealed class EfIdempotencySqlServerSchemaTests {
     [TestMethod]
     public async Task Preview2ShapedDatabase_UpgradesInPlaceAndPreservesData() {
         if(!SqlServerSchemaTestDatabase.IsAvailable) {
-            Assert.Inconclusive("Set CQRS_SQLSERVER_CONNECTION to run the SQL Server schema tests.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Set CQRS_SQLSERVER_CONNECTION to run the SQL Server schema tests."));
             return;
         }
 

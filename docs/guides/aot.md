@@ -111,7 +111,9 @@ the core graph is reflection-free. See `scripts/aot/README.md` for the commands 
 - The AOT smoke proves the generated dispatch and JSON durability paths; the transport probe proves the selected client graph. Neither proves a vendor service or remote endpoint.
 - Validation descriptor projection (`ValidationSchemaWriter`, `ClientRulesWriter`) serializes the
   supplied descriptor graph and does not discover validators at runtime. The ASP.NET Core
-  validation filter and OpenAPI transformer remain reflection-dependent.
+  validation filter and `Jeninnet.Validation.OpenApi` `1.0.0-preview.5` transformer (which now
+  projects supported per-member constraints) remain reflection-dependent and outside the AOT
+  claim.
 - Message schema generation is a reflection-based build-time tool and is not part of the AOT
   runtime path.
 - A new reflection-based path must add an ADR or be annotated with a written justification.

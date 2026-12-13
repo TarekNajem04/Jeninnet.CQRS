@@ -105,33 +105,8 @@ public sealed class SchedulerWorker : BackgroundService {
     public async Task<SchedulerBatchResult> RunOnceAsync(CancellationToken cancellationToken = default) {
         var now = _clock.GetUtcNow();
 
-        if(_options.LeaderElectionEnabled) {
-            var leader = await _leaderStore!.TryAcquireAsync(
-                _options.LeaderScope,
-                Owner,
-                now,
-                _options.LeaderLeaseDuration,
-                cancellationToken).ConfigureAwait(false);
-
-            if(leader is null) {
-                if(_isLeader) {
-                    _isLeader = false;
-                    if(_logger is not null) {
-                        _leaderLost(_logger, Owner, null);
-                    }
-                }
-
-                return new SchedulerBatchResult(0, 0, 0) { IsLeader = false };
-            }
-
-            if(!_isLeader) {
-                _isLeader = true;
-                if(_logger is not null) {
-                    _leaderAcquired(_logger, Owner, null);
-                }
-            }
-        } else {
-            _isLeader = true;
+        if(!await EnsureLeadershipAsync(now, cancellationToken).ConfigureAwait(false)) {
+            return new SchedulerBatchResult(0, 0, 0) { IsLeader = false };
         }
 
         var leases = await _store.LeaseDueAsync(
@@ -163,6 +138,45 @@ public sealed class SchedulerWorker : BackgroundService {
         }
 
         return new SchedulerBatchResult(leases.Count, fired, retried);
+    }
+
+    /// <summary>Acquires or renews scheduler leadership when leader election is enabled.</summary>
+    /// <param name="now">The current UTC time.</param>
+    /// <param name="cancellationToken">Cancels the leadership store call.</param>
+    /// <returns><see langword="true"/> when this worker may process the batch.</returns>
+    private async Task<bool> EnsureLeadershipAsync(DateTimeOffset now, CancellationToken cancellationToken) {
+        if(!_options.LeaderElectionEnabled) {
+            _isLeader = true;
+
+            return true;
+        }
+
+        var leader = await _leaderStore!.TryAcquireAsync(
+            _options.LeaderScope,
+            Owner,
+            now,
+            _options.LeaderLeaseDuration,
+            cancellationToken).ConfigureAwait(false);
+
+        if(leader is null) {
+            if(_isLeader) {
+                _isLeader = false;
+                if(_logger is not null) {
+                    _leaderLost(_logger, Owner, null);
+                }
+            }
+
+            return false;
+        }
+
+        if(!_isLeader) {
+            _isLeader = true;
+            if(_logger is not null) {
+                _leaderAcquired(_logger, Owner, null);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -233,38 +247,48 @@ public sealed class SchedulerWorker : BackgroundService {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         try {
-            while(!stoppingToken.IsCancellationRequested) {
-                try {
-                    await RunOnceAsync(stoppingToken).ConfigureAwait(false);
-                }
-                catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
-                    return;
-                }
-                catch(Exception exception) {
-                    // A store or transport outage must not kill the host; the next poll retries.
-                    if(_logger is not null) {
-                        _loopFailed(_logger, exception);
-                    }
-                }
-
-                try {
-                    await _clock.DelayAsync(_options.PollInterval, stoppingToken).ConfigureAwait(false);
-                }
-                catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
-                    return;
-                }
-            }
+            await PollAsync(stoppingToken).ConfigureAwait(false);
         }
         finally {
-            if(_options.LeaderElectionEnabled && _leaderStore is not null) {
-                try {
-                    await _leaderStore.ReleaseAsync(_options.LeaderScope, Owner, CancellationToken.None).ConfigureAwait(false);
+            await ReleaseLeadershipAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task PollAsync(CancellationToken stoppingToken) {
+        while(!stoppingToken.IsCancellationRequested) {
+            try {
+                await RunOnceAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+                return;
+            }
+            catch(Exception exception) {
+                // A store or transport outage must not kill the host; the next poll retries.
+                if(_logger is not null) {
+                    _loopFailed(_logger, exception);
                 }
-                catch(Exception exception) {
-                    if(_logger is not null) {
-                        _leaderReleaseFailed(_logger, exception);
-                    }
-                }
+            }
+
+            try {
+                await _clock.DelayAsync(_options.PollInterval, stoppingToken).ConfigureAwait(false);
+            }
+            catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+                return;
+            }
+        }
+    }
+
+    private async Task ReleaseLeadershipAsync() {
+        if(!_options.LeaderElectionEnabled || _leaderStore is null) {
+            return;
+        }
+
+        try {
+            await _leaderStore.ReleaseAsync(_options.LeaderScope, Owner, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch(Exception exception) {
+            if(_logger is not null) {
+                _leaderReleaseFailed(_logger, exception);
             }
         }
     }

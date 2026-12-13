@@ -32,4 +32,8 @@
         <ProjectReference Include="..\..\src\Jeninnet.CQRS.Idempotency\Jeninnet.CQRS.Idempotency.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\shared\Jeninnet.CQRS.Outbox.Contracts\Jeninnet.CQRS.Outbox.Contracts.csproj" />
+    </ItemGroup>
+
 </Project>

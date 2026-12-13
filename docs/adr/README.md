@@ -21,7 +21,7 @@ dates current, and add the row to this registry in the same commit.
 | [ADR-0008](ADR-0008-cold-storage-export-deferred.md) | Cold-storage export is deferred | Accepted | 2026-11-19 | 2027-03-31 |
 | [ADR-0009](ADR-0009-handler-contracts-stay-in-core.md) | Handler and dispatcher interfaces stay in core | Accepted | 2026-11-19 | 2027-03-31 |
 | [ADR-0010](ADR-0010-signalr-modern-tfms.md) | SignalR transport stays on modern TFMs | Accepted | 2026-11-19 | 2027-03-31 |
-| [ADR-0011](ADR-0011-mqttnet-4-netstandard.md) | MQTT stays on MQTTnet 4.3 for `netstandard2.0` reach | Accepted | 2026-11-19 | 2027-03-31 |
+| [ADR-0011](ADR-0011-mqttnet-5-modern-tfm.md) | MQTT 5 is the primary transport; MQTTnet 4 stays frozen | Accepted | 2026-12-11 | 2027-06-30 |
 | [ADR-0012](ADR-0012-shared-jeninnet-samples.md) | Cross-product samples use a hybrid model; shared repo only after two showcases | Accepted (post-1.0) | 2026-12-05 | 2027-03-31 / two showcases |
 | [ADR-0013](ADR-0013-enterprise-transport-boundary.md) | ActiveMQ/Artemis, Pulsar, IBM MQ, Solace, and MSMQ stay provider integration boundaries | Accepted | 2026-12-07 | 2027-06-30 |
 | [ADR-0014](ADR-0014-dapr-sidecar-boundary.md) | Dapr pub/sub stays a sidecar and application integration boundary | Accepted | 2026-12-07 | 2027-06-30 |

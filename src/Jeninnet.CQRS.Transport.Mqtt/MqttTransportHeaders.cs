@@ -52,11 +52,18 @@ public sealed class MqttTransportException : InvalidOperationException {
         ReasonCode = null;
     }
 
+    /// <summary>Initializes the exception with a broker reason code.</summary>
+    /// <param name="message">The human-readable failure.</param>
+    /// <param name="reasonCode">The broker reason code, when available.</param>
+    public MqttTransportException(string message, string? reasonCode)
+        : this(message, reasonCode, null) {
+    }
+
     /// <summary>Initializes the exception.</summary>
     /// <param name="message">The human-readable failure.</param>
     /// <param name="reasonCode">The broker reason code, when available.</param>
     /// <param name="innerException">The underlying failure, when available.</param>
-    public MqttTransportException(string message, string? reasonCode = null, Exception? innerException = null)
+    public MqttTransportException(string message, string? reasonCode, Exception? innerException)
         : base(message, innerException) {
         ReasonCode = reasonCode;
     }

@@ -6,7 +6,7 @@ CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.Resilience --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.Resilience --version 1.0.0-preview.3
 ```
 
 ## Quick start

@@ -98,7 +98,7 @@ public sealed class KafkaBatchTransportTests : TransportBatchContractTests {
 
     private static void RequireDocker() {
         if(!_dockerAvailable || _container is null) {
-            Assert.Inconclusive("Docker is not available; the Kafka batch integration tests were skipped.");
+            MSTestAssertions.That(() => throw new AssertInconclusiveException("Docker is not available; the Kafka batch integration tests were skipped."));
         }
     }
 

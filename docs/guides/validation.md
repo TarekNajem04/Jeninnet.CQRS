@@ -38,7 +38,7 @@ want result-mode failures.
 - The adapter is optional and must match the result type when result mode is enabled.
 - Validation is a boundary concern; domain invariants still belong in the domain.
 - `ValidationBehavior` executes each unique validator once. Full `IValidator<T>` validators run through the async path; legacy sync-only/async-only registrations remain supported.
-- The `Jeninnet.Validation.OpenApi` 1.0.0-preview.4 transformer adds required-member metadata to a generated document but does not project every per-member constraint. Use the JSON Schema export as the authoritative constraint contract; the showcase's OpenAPI document is for endpoint discovery.
+- The `Jeninnet.Validation.OpenApi` `1.0.0-preview.5` transformer projects supported per-member constraints (required, min/max length, email, exclusive bounds, and collection sizes) into the generated document. The JSON Schema export remains the authoritative full contract; the showcase's OpenAPI document covers endpoint discovery and the mapped constraints.
 
 ## Runnable showcase
 

@@ -7,7 +7,7 @@
 namespace Jeninnet.CQRS.Sagas.EntityFrameworkCore;
 
 /// <summary>Stores the applied schema version for the saga durability database.</summary>
-public sealed class SchemaVersionRecord {
+public sealed class SchemaVersionRecord : ISchemaVersionRecord {
     /// <summary>Gets or sets the component name.</summary>
     public string Component { get; set; } = string.Empty;
 

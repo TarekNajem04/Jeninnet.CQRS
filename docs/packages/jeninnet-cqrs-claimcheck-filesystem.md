@@ -10,7 +10,7 @@ File-system claim-check provider for the Jeninnet CQRS pipeline.
 ## Install
 
 ```powershell
-dotnet add package Jeninnet.CQRS.ClaimCheck.FileSystem --version 1.0.0-preview.2
+dotnet add package Jeninnet.CQRS.ClaimCheck.FileSystem --version 1.0.0-preview.3
 ```
 
 ## Target frameworks
@@ -82,4 +82,4 @@ volume-encryption decision in your deployment runbook.
 - [Source](https://github.com/TarekNajem04/Jeninnet.CQRS/tree/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem)
 - [Package README](https://github.com/TarekNajem04/Jeninnet.CQRS/blob/main/src/Jeninnet.CQRS.ClaimCheck.FileSystem/README.md)
 - [API reference](xref:Jeninnet.CQRS)
-- [Release notes](../releases/v1.0.0-preview.2.md)
+- [Release notes](../releases/v1.0.0-preview.3.md)

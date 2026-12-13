@@ -1,4 +1,4 @@
-# Roadmap
+﻿# Roadmap
 
 Direction for Jeninnet.CQRS. Items are ordered by release, not by promised date.
 The delivery ledger is maintained in the maintainer's local workspace; this roadmap is the public
@@ -26,9 +26,10 @@ summary.
 | Release line | Status | Scope |
 |---|---|---|
 | `Unreleased` | **Current development line** | Maintenance plus additive development after `1.0.0-preview.2`; no scope freeze |
+| `1.0.0-preview.3` | **In preparation** | MQTTnet 5, Validation preview.5 OpenAPI constraints, outbox conformance, test hardening, sample/docs refresh |
 | `1.0.0-preview.2` | **Published — 2026-12-09** | Durability schema versioning, transport hardening, dependency refresh, test-infrastructure work |
 | `1.0.0-preview.1` | **Published — 2026-11-22** | First public preview: full feature set, 31 packages |
-| `1.0.0-preview.3` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
+| `1.0.0-preview.4` … `preview.N` | **Conditional** | Development and maintenance; features and fixes may land together |
 | `1.0.0-rc.1` … `rc.N` | **Conditional** | Release-candidate hardening; release-blocking fixes only |
 | `1.0.0` | **Planned compatibility boundary** | First official `1.0.0.0`; compiled EF Core models; schema registry |
 | `1.1.0-preview.1` … `1.1.0` | **Planned** | Post-1.0 additive capabilities under SemVer |
@@ -38,8 +39,25 @@ summary.
 **Goal:** collect API feedback from `1.0.0-preview.2`, stabilize the public surface for `1.0.0`,
 ship compiled EF Core models and schema-registry integration, and revisit the deferred ADRs
 (`ADR-0007` GCS claim-check, `ADR-0008` cold-storage export, `ADR-0010` SignalR
-`netstandard2.0` client split, `ADR-0011` MQTTnet 5). Run the quarterly release audit before the
-next preview.
+`netstandard2.0` client split). Run the quarterly release audit before the next preview.
+
+### Known gaps and dependency pins (2026-12-13)
+
+- OpenAPI per-member constraints are verified on `Jeninnet.Validation.OpenApi` `1.0.0-preview.5`;
+  JSON Schema remains the authoritative full contract.
+- Validation localization/DataAnnotations bridge completeness is owned by the sibling Validation
+  release, not duplicated in CQRS.
+- OpenTelemetry messaging semantic conventions and bulk replay/requeue/dead-letter operations are
+  post-1.0 tasks.
+- Per-transport AOT is certified for InMemory/HTTP/NATS; the other providers are trim-clean, with
+  RabbitMQ and MQTT carrying documented reflection exceptions.
+- Shared cross-product samples remain a post-1.0 decision.
+- Dependency pins: EF Core stays on 10.0.16 for `net10.0` because EF Core 11 ships a `net11.0`
+  asset only; the MQTT transport is on MQTTnet 5 for `net10.0;net11.0`, with the 4.3
+  `netstandard2.0` package frozen (ADR-0011); the Validation packages stay on
+  `1.0.0-preview.5` (published 2026-12-13).
+- Exactly-once messaging, event sourcing, multi-region, commercial SLA, and handler authorization
+  remain explicit boundaries (ADR-0015–0018).
 
 # 1.0.0-preview.2 — Published, 2026-12-09
 
