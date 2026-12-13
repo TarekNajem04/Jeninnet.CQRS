@@ -8,7 +8,7 @@
 
     <ItemGroup>
         <PackageReference Include="Jeninnet.CQRS" VersionOverride="1.0.0-preview.2" />
-        <PackageReference Include="Jeninnet.Validation" VersionOverride="1.0.0-preview.4" />
+        <PackageReference Include="Jeninnet.Validation" VersionOverride="1.0.0-preview.5" />
         <PackageReference Include="Jeninnet.Localization.Core" VersionOverride="1.0.0" />
         <PackageReference Include="Jeninnet.Localization.Providers.Json" VersionOverride="1.0.0" />
         <PackageReference Include="Jeninnet.FileQuery" VersionOverride="2.0.0" />

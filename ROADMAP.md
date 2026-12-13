@@ -54,7 +54,7 @@ ship compiled EF Core models and schema-registry integration, and revisit the de
 - Dependency pins: EF Core stays on 10.0.16 for `net10.0` because EF Core 11 ships a `net11.0`
   asset only; the MQTT transport is on MQTTnet 5 for `net10.0;net11.0`, with the 4.3
   `netstandard2.0` package frozen (ADR-0011); the Validation packages stay on
-  `1.0.0-preview.4` until preview.5 is published.
+  `1.0.0-preview.5` (published 2026-12-13).
 - Exactly-once messaging, event sourcing, multi-region, commercial SLA, and handler authorization
   remain explicit boundaries (ADR-0015–0018).
 

@@ -9,7 +9,7 @@
 `ISyncValidator` adapters cannot compile for `netstandard2.0` without that assembly.
 
 > Historical note: this ADR was written when the pin was `1.0.0-preview.2`. The current pin is
-> `1.0.0-preview.4`; the `net10.0`-only asset constraint is unchanged.
+> `1.0.0-preview.5`; the `net10.0`-only asset constraint is unchanged.
 
 ## Decision
 

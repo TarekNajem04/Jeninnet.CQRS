@@ -17,12 +17,12 @@ The sample restores from NuGet only; it has no `ProjectReference` entries.
 
 | Package | Version | Role |
 |---|---|---|
-| `Jeninnet.CQRS` | `1.0.0-preview.1` | broker, command/query dispatch, reflection registration |
-| `Jeninnet.Validation` | `1.0.0-preview.4` | command validator |
+| `Jeninnet.CQRS` | `1.0.0-preview.2` | broker, command/query dispatch, reflection registration |
+| `Jeninnet.Validation` | `1.0.0-preview.5` | command validator |
 | `Jeninnet.Localization.Core` | `1.0.0` | message localizer |
 | `Jeninnet.Localization.Providers.Json` | `1.0.0` | culture JSON provider |
 | `Jeninnet.FileQuery` | `2.0.0` | deterministic localization-file discovery |
-| `Jeninnet.Assertions` | `1.2.0` | smoke assertions |
+| `Jeninnet.Assertions` | `1.3.0` | smoke assertions |
 
 `Jeninnet.CQRS` uses the latest published package. The sample calls
 `AddCqrsByReflection()` and intentionally does not use the repository's project references. The
