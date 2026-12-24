@@ -20,7 +20,7 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
-    <PackageVersion Include="MessagePack" Version="4.1.1" />
+    <PackageVersion Include="MessagePack" Version="4.1.2" />
     <!-- MQTTnet 5 is the primary MQTT transport; legacy reaches stay on the frozen 4.x package. -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <PackageVersion Include="MQTTnet.Server" Version="5.2.0.1603" />
@@ -47,13 +47,13 @@
     <PackageVersion Include="Jeninnet.Localization.Providers.Json" Version="1.0.0" />
     <PackageVersion Include="Jeninnet.Assertions" Version="1.3.0" />
     <PackageVersion Include="Jeninnet.Assertions.MSTest" Version="1.3.0" />
-    <!-- preview.5 contains the per-member OpenAPI constraint fix (Validation P5-001). -->
-    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.5" />
-    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.5" />
-    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.5" />
-    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.5" />
-    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.5" />
-    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.5" />
+    <!-- preview.6 is the latest published Validation line; keep every Validation package aligned. -->
+    <PackageVersion Include="Jeninnet.Validation" Version="1.0.0-preview.6" />
+    <PackageVersion Include="Jeninnet.Validation.Abstractions" Version="1.0.0-preview.6" />
+    <PackageVersion Include="Jeninnet.Validation.AspNetCore" Version="1.0.0-preview.6" />
+    <PackageVersion Include="Jeninnet.Validation.ClientRules" Version="1.0.0-preview.6" />
+    <PackageVersion Include="Jeninnet.Validation.JsonSchema" Version="1.0.0-preview.6" />
+    <PackageVersion Include="Jeninnet.Validation.OpenApi" Version="1.0.0-preview.6" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <PackageVersion Include="ErrorOr" Version="2.1.1" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />
