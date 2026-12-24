@@ -98,6 +98,10 @@ jobs:
       - name: Verify formatting
         run: dotnet format Jeninnet.CQRS.slnx --verify-no-changes --no-restore --severity info
 
+      - name: Analyzer messages gate
+        shell: pwsh
+        run: pwsh ./scripts/format/verify-analyzers.ps1
+
   legacy-consumer:
 
     name: Legacy TFM Consumer (Windows)
