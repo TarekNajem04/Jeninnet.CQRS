@@ -1,3 +1,9 @@
+#
+# Copyright (c) Jeninnet.
+# Part of the Jeninnet Platform.
+# Solution Repository: https://github.com/TarekNajem04/Jeninnet.CQRS
+# Licensed under the MIT License.
+#
 <#
 .SYNOPSIS
     Mandatory analyzer gate: fails when any active analyzer diagnostic remains.
