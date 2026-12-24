@@ -7,11 +7,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Jeninnet.CQRS" VersionOverride="1.0.0-preview.2" />
-        <PackageReference Include="Jeninnet.Validation" VersionOverride="1.0.0-preview.5" />
+        <PackageReference Include="Jeninnet.CQRS" VersionOverride="1.0.0-preview.3" />
+        <PackageReference Include="Jeninnet.Validation" VersionOverride="1.0.0-preview.6" />
         <PackageReference Include="Jeninnet.Localization.Core" VersionOverride="1.0.0" />
         <PackageReference Include="Jeninnet.Localization.Providers.Json" VersionOverride="1.0.0" />
-        <PackageReference Include="Jeninnet.FileQuery" VersionOverride="2.0.0" />
+        <PackageReference Include="Jeninnet.FileQuery" VersionOverride="2.1.0" />
         <PackageReference Include="Jeninnet.Assertions" VersionOverride="1.3.0" />
         <PackageReference Include="Microsoft.Extensions.Hosting" />
     </ItemGroup>
